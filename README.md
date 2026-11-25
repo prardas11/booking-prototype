@@ -35,6 +35,14 @@ On first launch the application seeds synthetic departments, courses, resources 
 
 These values are set in `src/booking_app/config.py`.
 
+## Generate synthetic semester data
+
+```text
+python -m booking_app.seed --db data/bookings.db --reset
+```
+
+The generator uses seed `42` by default; pass `--seed <integer>` to select another repeatable dataset. It creates a fixed 12-week semester (1 September–23 November 2025) with 3,000 bookings and 300 cancellations. Synthetic user labels avoid real personal data, peak bookings are concentrated Tuesday–Thursday from 13:00 to 17:00, and two resources are allocated few active bookings to model underuse. `--reset` replaces the selected database file.
+
 ## Run the tests
 
 ```text

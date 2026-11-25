@@ -1,0 +1,163 @@
+import re
+import sqlite3
+
+from booking_app.config import CLOSING_TIME, OPENING_TIME, UNDERUSED_THRESHOLD
+from booking_app.seed import seed_database
+
+
+def _counts(connection):
+    tables = (
+        "departments",
+        "courses",
+        "resource_types",
+        "resources",
+        "users",
+        "bookings",
+    )
+    return {
+        table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+        for table in tables
+    }
+
+
+def _seed_database(path, seed=73):
+    seed_database(path, seed=seed, reset=True)
+    connection = sqlite3.connect(path)
+    connection.row_factory = sqlite3.Row
+    return connection
+
+
+def test_same_seed_generates_identical_counts_and_records(tmp_path):
+    first = _seed_database(tmp_path / "first.db")
+    second = _seed_database(tmp_path / "second.db")
+    try:
+        assert _counts(first) == _counts(second) == {
+            "departments": 6,
+            "courses": 8,
+            "resource_types": 5,
+            "resources": 12,
+            "users": 200,
+            "bookings": 3000,
+        }
+        for table in (
+            "departments",
+            "courses",
+            "resource_types",
+            "resources",
+            "users",
+            "bookings",
+        ):
+            first_rows = first.execute(f"SELECT * FROM {table} ORDER BY id").fetchall()
+            second_rows = second.execute(f"SELECT * FROM {table} ORDER BY id").fetchall()
+            assert [tuple(row) for row in first_rows] == [
+                tuple(row) for row in second_rows
+            ]
+        assert first.execute(
+            "SELECT COUNT(*) FROM bookings b "
+            "JOIN booking_statuses s ON s.id = b.status_id "
+            "WHERE s.name = 'Cancelled'"
+        ).fetchone()[0] == 300
+    finally:
+        first.close()
+        second.close()
+
+
+def test_seeded_bookings_have_no_active_conflicts(tmp_path):
+    connection = _seed_database(tmp_path / "conflicts.db")
+    try:
+        conflicts = connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM bookings first
+            JOIN bookings second
+              ON second.resource_id = first.resource_id
+             AND second.booking_date = first.booking_date
+             AND second.id > first.id
+             AND first.start_time < second.end_time
+             AND first.end_time > second.start_time
+            JOIN booking_statuses first_status ON first_status.id = first.status_id
+            JOIN booking_statuses second_status ON second_status.id = second.status_id
+            WHERE first_status.name IN ('Booked', 'Attended', 'No-show')
+              AND second_status.name IN ('Booked', 'Attended', 'No-show')
+            """
+        ).fetchone()[0]
+        assert conflicts == 0
+    finally:
+        connection.close()
+
+
+def test_seeded_data_has_peak_and_underused_patterns_within_tolerance(tmp_path):
+    connection = _seed_database(tmp_path / "patterns.db")
+    try:
+        total_bookings = connection.execute(
+            "SELECT COUNT(*) FROM bookings"
+        ).fetchone()[0]
+        peak_bookings = connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM bookings
+            WHERE CAST(strftime('%w', booking_date) AS INTEGER) BETWEEN 2 AND 4
+              AND start_time >= '13:00'
+              AND start_time < '17:00'
+            """
+        ).fetchone()[0]
+
+        assert peak_bookings / total_bookings >= 0.45
+
+        resource_utilisation = connection.execute(
+            """
+            SELECT r.id,
+                   COALESCE(SUM(
+                       (CAST(substr(b.end_time, 1, 2) AS INTEGER) * 60
+                        + CAST(substr(b.end_time, 4, 2) AS INTEGER))
+                       - (CAST(substr(b.start_time, 1, 2) AS INTEGER) * 60
+                          + CAST(substr(b.start_time, 4, 2) AS INTEGER))
+                   ), 0) AS booked_minutes
+            FROM resources r
+            LEFT JOIN bookings b
+              ON b.resource_id = r.id
+             AND b.status_id IN (
+                 SELECT id FROM booking_statuses
+                 WHERE name IN ('Booked', 'Attended', 'No-show')
+             )
+            GROUP BY r.id
+            """
+        ).fetchall()
+        opening_minutes = 84 * (
+            int(CLOSING_TIME[:2]) * 60
+            + int(CLOSING_TIME[3:])
+            - int(OPENING_TIME[:2]) * 60
+            - int(OPENING_TIME[3:])
+        )
+        assert sum(
+            row["booked_minutes"] / opening_minutes < UNDERUSED_THRESHOLD
+            for row in resource_utilisation
+        ) >= 2
+    finally:
+        connection.close()
+
+
+def test_seeded_ids_follow_the_agreed_role_formats(tmp_path):
+    connection = _seed_database(tmp_path / "ids.db")
+    try:
+        ids_by_role = {
+            row["user_type"]: [
+                row["institutional_id"]
+                for row in connection.execute(
+                    "SELECT institutional_id FROM users WHERE user_type = ?",
+                    (row["user_type"],),
+                )
+            ]
+            for row in connection.execute("SELECT DISTINCT user_type FROM users")
+        }
+        assert all(
+            re.fullmatch(r"STU\d{6}", value) for value in ids_by_role["Student"]
+        )
+        assert all(
+            re.fullmatch(r"STF\d{6}", value) for value in ids_by_role["Staff"]
+        )
+        assert all(
+            re.fullmatch(r"MGR\d{6}", value) for value in ids_by_role["Manager"]
+        )
+    finally:
+        connection.close()
