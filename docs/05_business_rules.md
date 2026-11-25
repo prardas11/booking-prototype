@@ -1,0 +1,73 @@
+# Business Rules
+
+These rules define the expected behavior that the pytest suite should verify.
+“Manager” in the matrix means the Learning Resources Manager role.
+
+## Permissions
+
+| Rule | Action | Student | Staff | Manager |
+|---|---|---|---|---|
+| BR-01 | Create | Own bookings only | Any booking | Not allowed |
+| BR-02 | Read | Own bookings only | Any booking | Any booking |
+| BR-03 | Update | Own bookings only | Any booking | Not allowed |
+| BR-04 | Cancel | Own bookings only | Any booking | Not allowed |
+| BR-05 | Delete | Not allowed | Cancelled bookings only | Not allowed |
+| BR-06 | Run analytics | Not allowed | Not allowed | Allowed |
+| BR-07 | Export | Not allowed | Not allowed | Allowed |
+
+## Validation
+
+- **BR-08:** A booking can be created only for today or a future date no later than six calendar months ahead.
+- **BR-09:** When an existing booking's date is changed, the new date must meet BR-08; changing other fields on a historical booking does not make its date invalid.
+- **BR-10:** A booking's start and end times must both fall on a 30-minute boundary (`:00` or `:30`).
+- **BR-11:** A booking must start at or after 08:00 and end at or before 20:00, using the configurable opening hours in `config.py`.
+- **BR-12:** A booking's end time must be later than its start time on the same date.
+- **BR-13:** A booking's duration must be at least 30 minutes and no more than 4 hours.
+- **BR-14:** A booking reason must contain non-whitespace text and be no longer than 200 characters after surrounding whitespace is stripped.
+- **BR-15:** A Student institutional ID must match `STU` followed by six digits, a Staff ID must match `STF` followed by six digits, and a Manager ID must match `MGR` followed by six digits.
+
+## Status transitions
+
+- **BR-16:** A booking may transition from Booked to Cancelled at any time.
+- **BR-17:** A booking may transition from Booked to Attended or No-show only on or after its booking date.
+- **BR-18:** A Cancelled booking cannot transition to any other status.
+- **BR-19:** An Attended or No-show booking cannot transition to another status.
+
+## Conflicts
+
+- **BR-20:** A create or update that would leave a booking active must be rejected when another active booking for the same resource and date overlaps it under `new_start < existing_end AND new_end > existing_start`.
+- **BR-21:** Booked, Attended, and No-show bookings are active for conflict checks, while Cancelled bookings are excluded.
+- **BR-22:** Adjacent bookings do not conflict when one booking ends exactly when the other begins.
+- **BR-23:** An update's conflict check must exclude the booking being updated, so a booking does not conflict with itself.
+
+## Deletion
+
+- **BR-24:** Only Staff may delete a booking, and the booking must have Cancelled status.
+
+## Audit
+
+- **BR-25:** Every successful create, update, cancel, or delete action must write an audit_log row identifying the actor, action, and affected booking.
+
+## Analytics and privacy
+
+- **BR-26:** The utilisation rate for a resource and period is the minutes of its active bookings divided by its available opening minutes in that period.
+- **BR-27:** A resource is underused when its utilisation is below the configurable 20% threshold for the chosen period.
+- **BR-28:** The cancellation rate for a period is the number of cancelled bookings divided by all bookings in that period.
+- **BR-29:** Analytics and exports must never show an individual Student or Staff institutional ID or display name.
+- **BR-30:** A department or course group with fewer than five bookings must be displayed as “suppressed,” never as zero.
+
+## Design rationale
+
+- The permissions matrix applies least privilege: Students are limited to their own bookings, Staff handle operational changes, and the Learning Resources Manager can inspect reports without changing records.
+- Validation keeps bookings schedulable within a consistent timetable; the role-specific ID prefixes let tests distinguish synthetic Student, Staff, and Manager accounts without using real personal data.
+- Restricting deletion to Cancelled bookings preserves active reservations and historical demand; audit rows make successful changes traceable even when a booking is deleted.
+- The strict overlap comparison permits back-to-back use of a resource, and excluding the updated booking prevents a false self-conflict.
+- Utilisation and cancellation formulas follow the agreed definitions, while identifier exclusion and small-group suppression reduce disclosure risk in reports.
+
+## Assumptions
+
+- “Six months ahead” means six calendar months after today; if that date does not exist in the target month, use that month's last calendar day.
+- The institutional ID patterns are `STU` plus six digits for Students, `STF` plus six digits for Staff, and `MGR` plus six digits for Managers; IDs in the prototype are synthetic.
+- Manager export permission follows the Manager's agreed read-only access to reports; Students and Staff do not run analytics or export reports.
+- Staff deletion is limited to Cancelled bookings, as confirmed for this rule set, overriding the broader “any booking” permission in the earlier requirements.
+- A successful delete retains an audit_log row for the deleted booking, even if the database represents its booking reference as nullable after deletion.
