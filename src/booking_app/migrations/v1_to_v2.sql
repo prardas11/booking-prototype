@@ -1,0 +1,423 @@
+PRAGMA foreign_keys = OFF;
+BEGIN TRANSACTION;
+
+DROP TRIGGER IF EXISTS bookings_no_active_overlap_insert;
+DROP TRIGGER IF EXISTS bookings_no_active_overlap_update;
+
+CREATE TABLE department_new (
+    department_id INTEGER PRIMARY KEY,
+    department_name TEXT NOT NULL UNIQUE
+);
+
+INSERT INTO department_new (department_id, department_name)
+SELECT id, name
+FROM departments;
+
+INSERT INTO department_new (department_name)
+SELECT 'Legacy Department'
+WHERE NOT EXISTS (SELECT 1 FROM department_new);
+
+CREATE TABLE course_new (
+    course_id INTEGER PRIMARY KEY,
+    course_name TEXT NOT NULL,
+    department_id INTEGER NOT NULL,
+    FOREIGN KEY (department_id)
+        REFERENCES department_new (department_id) ON DELETE RESTRICT
+);
+
+INSERT INTO course_new (course_id, course_name, department_id)
+SELECT id, name, department_id
+FROM courses;
+
+CREATE TABLE users_new (
+    user_id INTEGER PRIMARY KEY,
+    department_id INTEGER NOT NULL,
+    user_institutional_id TEXT NOT NULL UNIQUE,
+    user_display_name TEXT NOT NULL,
+    user_email TEXT NOT NULL UNIQUE,
+    user_phone TEXT,
+    user_type TEXT NOT NULL CHECK (user_type IN ('Student', 'Staff', 'Manager')),
+    course_id INTEGER,
+    FOREIGN KEY (department_id)
+        REFERENCES department_new (department_id) ON DELETE RESTRICT,
+    FOREIGN KEY (course_id)
+        REFERENCES course_new (course_id) ON DELETE RESTRICT
+);
+
+INSERT INTO users_new (
+    user_id,
+    department_id,
+    user_institutional_id,
+    user_display_name,
+    user_email,
+    user_phone,
+    user_type,
+    course_id
+)
+SELECT
+    id,
+    department_id,
+    institutional_id,
+    display_name,
+    'legacy_' || lower(institutional_id) || '@example.invalid',
+    NULL,
+    user_type,
+    course_id
+FROM users;
+
+CREATE TABLE locations_new (
+    location_id INTEGER PRIMARY KEY,
+    location_name TEXT NOT NULL,
+    location_type TEXT NOT NULL,
+    floor INTEGER,
+    room_num TEXT,
+    step_free_access INTEGER NOT NULL DEFAULT 0 CHECK (step_free_access IN (0, 1))
+);
+
+INSERT INTO locations_new (
+    location_id,
+    location_name,
+    location_type,
+    floor,
+    room_num,
+    step_free_access
+)
+SELECT
+    id,
+    'Legacy Location',
+    'Room',
+    1,
+    'LEG-' || printf('%04d', id),
+    1
+FROM resources;
+
+CREATE TABLE resource_type_new (
+    resource_type_id INTEGER PRIMARY KEY,
+    resource_type_name TEXT NOT NULL UNIQUE
+        CHECK (resource_type_name IN (
+                'Study Room',
+                'Computer Lab',
+                'Specialist Equipment',
+                'Academic Support Session',
+                'Group-work Space'
+            )),
+    resource_max_capacity INTEGER NOT NULL CHECK (resource_max_capacity > 0)
+);
+
+INSERT INTO resource_type_new (
+    resource_type_id,
+    resource_type_name,
+    resource_max_capacity
+)
+SELECT
+    rt.id,
+    rt.name,
+    COALESCE(
+        (SELECT MAX(r.capacity) FROM resources r WHERE r.resource_type_id = rt.id),
+        1
+    )
+FROM resource_types rt;
+
+CREATE TABLE resources_new (
+    resource_id INTEGER PRIMARY KEY,
+    location_id INTEGER NOT NULL,
+    resource_type_id INTEGER NOT NULL,
+    department_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+    capacity INTEGER NOT NULL CHECK (capacity > 0),
+    weekday_open INTEGER NOT NULL DEFAULT 1 CHECK (weekday_open IN (0, 1)),
+    weekend_open INTEGER NOT NULL DEFAULT 0 CHECK (weekend_open IN (0, 1)),
+    open_time TEXT NOT NULL CHECK (
+        open_time GLOB '[0-2][0-9]:[0-5][0-9]'
+        AND substr(open_time, 1, 2) BETWEEN '00' AND '23'
+    ),
+    close_time TEXT NOT NULL CHECK (
+        close_time GLOB '[0-2][0-9]:[0-5][0-9]'
+        AND substr(close_time, 1, 2) BETWEEN '00' AND '23'
+        AND close_time > open_time
+    ),
+    UNIQUE (name, location_id),
+    FOREIGN KEY (location_id)
+        REFERENCES locations_new (location_id) ON DELETE RESTRICT,
+    FOREIGN KEY (resource_type_id)
+        REFERENCES resource_type_new (resource_type_id) ON DELETE RESTRICT,
+    FOREIGN KEY (department_id)
+        REFERENCES department_new (department_id) ON DELETE RESTRICT
+);
+
+INSERT INTO resources_new (
+    resource_id,
+    location_id,
+    resource_type_id,
+    department_id,
+    name,
+    is_active,
+    capacity,
+    weekday_open,
+    weekend_open,
+    open_time,
+    close_time
+)
+SELECT
+    id,
+    id,
+    resource_type_id,
+    COALESCE((SELECT MIN(department_id) FROM department_new), 1),
+    name,
+    is_active,
+    capacity,
+    1,
+    0,
+    '09:00',
+    '18:00'
+FROM resources;
+
+CREATE TABLE session_slot_new (
+    slot_id INTEGER PRIMARY KEY,
+    resource_id INTEGER NOT NULL,
+    session_date TEXT NOT NULL CHECK (
+        session_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+        AND date(session_date) IS NOT NULL
+        AND strftime('%Y-%m-%d', session_date) = session_date
+    ),
+    start_time TEXT NOT NULL CHECK (
+        start_time GLOB '[0-2][0-9]:[0-5][0-9]'
+        AND substr(start_time, 1, 2) BETWEEN '00' AND '23'
+    ),
+    end_time TEXT NOT NULL CHECK (
+        end_time GLOB '[0-2][0-9]:[0-5][0-9]'
+        AND substr(end_time, 1, 2) BETWEEN '00' AND '23'
+        AND end_time > start_time
+    ),
+    max_attendees INTEGER NOT NULL CHECK (max_attendees > 0),
+    UNIQUE (resource_id, session_date, start_time, end_time),
+    FOREIGN KEY (resource_id)
+        REFERENCES resources_new (resource_id) ON DELETE RESTRICT
+);
+
+CREATE TABLE booking_statuses_new (
+    booking_status_id INTEGER PRIMARY KEY,
+    booking_status_text TEXT NOT NULL UNIQUE
+        CHECK (booking_status_text IN ('Booked', 'Cancelled', 'Attended', 'No-show'))
+);
+
+INSERT INTO booking_statuses_new (booking_status_id, booking_status_text)
+SELECT id, name
+FROM booking_statuses;
+
+CREATE TABLE bookings_new (
+    booking_id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    booking_date TEXT NOT NULL CHECK (
+        booking_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+        AND date(booking_date) IS NOT NULL
+        AND strftime('%Y-%m-%d', booking_date) = booking_date
+    ),
+    start_time TEXT NOT NULL CHECK (
+        start_time GLOB '[0-2][0-9]:[0-5][0-9]'
+        AND substr(start_time, 1, 2) BETWEEN '00' AND '23'
+    ),
+    end_time TEXT NOT NULL CHECK (
+        end_time GLOB '[0-2][0-9]:[0-5][0-9]'
+        AND substr(end_time, 1, 2) BETWEEN '00' AND '23'
+        AND end_time > start_time
+    ),
+    booking_status_id INTEGER NOT NULL,
+    booking_reason TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    cancelled_at TEXT,
+    approved_by INTEGER,
+    course_id INTEGER,
+    slot_id INTEGER,
+    FOREIGN KEY (user_id)
+        REFERENCES users_new (user_id) ON DELETE RESTRICT,
+    FOREIGN KEY (booking_status_id)
+        REFERENCES booking_statuses_new (booking_status_id) ON DELETE RESTRICT,
+    FOREIGN KEY (approved_by)
+        REFERENCES users_new (user_id) ON DELETE SET NULL,
+    FOREIGN KEY (course_id)
+        REFERENCES course_new (course_id) ON DELETE SET NULL,
+    FOREIGN KEY (slot_id)
+        REFERENCES session_slot_new (slot_id) ON DELETE SET NULL
+);
+
+INSERT INTO bookings_new (
+    booking_id,
+    user_id,
+    booking_date,
+    start_time,
+    end_time,
+    booking_status_id,
+    booking_reason,
+    created_at,
+    updated_at,
+    cancelled_at,
+    approved_by,
+    course_id,
+    slot_id
+)
+SELECT
+    old.booking_id,
+    old.user_id,
+    old.booking_date,
+    old.start_time,
+    old.end_time,
+    old.status_id,
+    old.reason,
+    old.created_at,
+    old.updated_at,
+    old.cancelled_at,
+    old.approved_by,
+    old.course_id,
+    old.slot_id
+FROM (
+    SELECT
+        id AS booking_id,
+        user_id,
+        booking_date,
+        start_time,
+        end_time,
+        status_id,
+        reason,
+        created_at,
+        updated_at,
+        cancelled_at,
+        approved_by,
+        course_id,
+        slot_id
+    FROM bookings
+) old;
+
+CREATE TABLE booking_resource_new (
+    booking_id INTEGER NOT NULL,
+    resource_id INTEGER NOT NULL,
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    PRIMARY KEY (booking_id, resource_id),
+    FOREIGN KEY (booking_id)
+        REFERENCES bookings_new (booking_id) ON DELETE CASCADE,
+    FOREIGN KEY (resource_id)
+        REFERENCES resources_new (resource_id) ON DELETE RESTRICT
+);
+
+INSERT INTO booking_resource_new (booking_id, resource_id, quantity)
+SELECT id, resource_id, 1
+FROM bookings;
+
+CREATE TABLE audit_log_new (
+    id INTEGER PRIMARY KEY,
+    actor_user_id INTEGER NOT NULL,
+    action TEXT NOT NULL CHECK (action IN ('CREATE', 'UPDATE', 'CANCEL', 'DELETE', 'APPROVE')),
+    booking_id INTEGER,
+    change_summary TEXT,
+    changed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (actor_user_id)
+        REFERENCES users_new (user_id) ON DELETE RESTRICT,
+    FOREIGN KEY (booking_id)
+        REFERENCES bookings_new (booking_id) ON DELETE SET NULL
+);
+
+INSERT INTO audit_log_new (id, actor_user_id, action, booking_id, change_summary, changed_at)
+SELECT id, actor_user_id, action, booking_id, NULL, created_at
+FROM audit_log;
+
+DROP TABLE audit_log;
+DROP TABLE bookings;
+DROP TABLE booking_statuses;
+DROP TABLE resources;
+DROP TABLE resource_types;
+DROP TABLE users;
+DROP TABLE courses;
+DROP TABLE departments;
+
+ALTER TABLE department_new RENAME TO department;
+ALTER TABLE course_new RENAME TO course;
+ALTER TABLE users_new RENAME TO users;
+ALTER TABLE locations_new RENAME TO locations;
+ALTER TABLE resource_type_new RENAME TO resource_type;
+ALTER TABLE resources_new RENAME TO resources;
+ALTER TABLE session_slot_new RENAME TO session_slot;
+ALTER TABLE booking_statuses_new RENAME TO booking_statuses;
+ALTER TABLE bookings_new RENAME TO bookings;
+ALTER TABLE booking_resource_new RENAME TO booking_resource;
+ALTER TABLE audit_log_new RENAME TO audit_log;
+
+CREATE INDEX idx_users_department ON users (department_id);
+CREATE INDEX idx_users_course ON users (course_id);
+CREATE INDEX idx_course_department ON course (department_id);
+CREATE INDEX idx_resources_location ON resources (location_id);
+CREATE INDEX idx_resources_type ON resources (resource_type_id);
+CREATE INDEX idx_resources_department ON resources (department_id);
+CREATE INDEX idx_session_slot_resource_date ON session_slot (resource_id, session_date);
+CREATE INDEX idx_bookings_user_date ON bookings (user_id, booking_date);
+CREATE INDEX idx_bookings_status ON bookings (booking_status_id);
+CREATE INDEX idx_bookings_slot ON bookings (slot_id);
+CREATE INDEX idx_bookings_date_time_status
+    ON bookings (booking_date, start_time, end_time, booking_status_id);
+CREATE INDEX idx_booking_resource_resource ON booking_resource (resource_id);
+CREATE INDEX idx_booking_resource_resource_booking
+    ON booking_resource (resource_id, booking_id);
+CREATE INDEX idx_audit_log_booking ON audit_log (booking_id);
+CREATE INDEX idx_audit_log_actor_changed ON audit_log (actor_user_id, changed_at);
+
+CREATE TRIGGER bookings_no_active_overlap_insert
+BEFORE INSERT ON booking_resource
+WHEN (
+    SELECT status.booking_status_text
+    FROM bookings booking
+    JOIN booking_statuses status
+        ON status.booking_status_id = booking.booking_status_id
+    WHERE booking.booking_id = NEW.booking_id
+) <> 'Cancelled'
+ AND EXISTS (
+    SELECT 1
+    FROM bookings new_booking
+    JOIN booking_resource existing_booking_resource
+        ON existing_booking_resource.resource_id = NEW.resource_id
+    JOIN bookings existing_booking
+        ON existing_booking.booking_id = existing_booking_resource.booking_id
+    JOIN booking_statuses existing_status
+        ON existing_status.booking_status_id = existing_booking.booking_status_id
+    WHERE new_booking.booking_id = NEW.booking_id
+      AND existing_booking.booking_id <> NEW.booking_id
+      AND existing_booking.booking_date = new_booking.booking_date
+      AND existing_status.booking_status_text IN ('Booked', 'Attended', 'No-show')
+      AND new_booking.start_time < existing_booking.end_time
+      AND new_booking.end_time > existing_booking.start_time
+ )
+BEGIN
+    SELECT RAISE(ABORT, 'booking_conflict');
+END;
+
+CREATE TRIGGER bookings_no_active_overlap_update
+BEFORE UPDATE OF booking_date, start_time, end_time, booking_status_id ON bookings
+WHEN (
+    SELECT booking_status_text
+    FROM booking_statuses
+    WHERE booking_status_id = NEW.booking_status_id
+) <> 'Cancelled'
+ AND EXISTS (
+    SELECT 1
+    FROM booking_resource updated_booking_resource
+    JOIN booking_resource existing_booking_resource
+        ON existing_booking_resource.resource_id = updated_booking_resource.resource_id
+    JOIN bookings existing_booking
+        ON existing_booking.booking_id = existing_booking_resource.booking_id
+    JOIN booking_statuses existing_status
+        ON existing_status.booking_status_id = existing_booking.booking_status_id
+    WHERE updated_booking_resource.booking_id = NEW.booking_id
+      AND existing_booking.booking_id <> NEW.booking_id
+      AND existing_booking.booking_date = NEW.booking_date
+      AND existing_status.booking_status_text IN ('Booked', 'Attended', 'No-show')
+      AND NEW.start_time < existing_booking.end_time
+      AND NEW.end_time > existing_booking.start_time
+ )
+BEGIN
+    SELECT RAISE(ABORT, 'booking_conflict');
+END;
+
+PRAGMA user_version = 2;
+
+COMMIT;
+PRAGMA foreign_keys = ON;

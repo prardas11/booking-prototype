@@ -3,19 +3,100 @@ from pathlib import Path
 
 import pytest
 
-from booking_app.db import get_connection, initialize_database
+from booking_app.db import get_connection, initialize_database, migrate_database
 
 
 EXPECTED_TABLES = {
-    "departments",
-    "courses",
+    "department",
+    "course",
     "users",
-    "resource_types",
+    "locations",
+    "resource_type",
     "resources",
+    "session_slot",
     "booking_statuses",
     "bookings",
+    "booking_resource",
     "audit_log",
 }
+
+LEGACY_SCHEMA_SQL = """
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE departments (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE courses (
+    id INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    department_id INTEGER NOT NULL,
+    UNIQUE (id, department_id),
+    FOREIGN KEY (department_id) REFERENCES departments (id) ON DELETE RESTRICT
+);
+
+CREATE TABLE users (
+    id INTEGER PRIMARY KEY,
+    user_type TEXT NOT NULL,
+    institutional_id TEXT NOT NULL UNIQUE,
+    display_name TEXT NOT NULL,
+    department_id INTEGER NOT NULL,
+    course_id INTEGER,
+    FOREIGN KEY (department_id) REFERENCES departments (id) ON DELETE RESTRICT,
+    FOREIGN KEY (course_id, department_id)
+        REFERENCES courses (id, department_id) ON DELETE RESTRICT
+);
+
+CREATE TABLE resource_types (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE resources (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    resource_type_id INTEGER NOT NULL,
+    capacity INTEGER NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    FOREIGN KEY (resource_type_id)
+        REFERENCES resource_types (id) ON DELETE RESTRICT
+);
+
+CREATE TABLE booking_statuses (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE bookings (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    resource_id INTEGER NOT NULL,
+    booking_date TEXT NOT NULL,
+    start_time TEXT NOT NULL,
+    end_time TEXT NOT NULL,
+    status_id INTEGER NOT NULL,
+    reason TEXT,
+    created_at TEXT,
+    updated_at TEXT,
+    cancelled_at TEXT,
+    approved_by INTEGER,
+    course_id INTEGER,
+    slot_id INTEGER,
+    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE RESTRICT,
+    FOREIGN KEY (resource_id) REFERENCES resources (id) ON DELETE RESTRICT,
+    FOREIGN KEY (status_id) REFERENCES booking_statuses (id) ON DELETE RESTRICT
+);
+
+CREATE TABLE audit_log (
+    id INTEGER PRIMARY KEY,
+    actor_user_id INTEGER NOT NULL,
+    action TEXT NOT NULL,
+    booking_id INTEGER,
+    created_at TEXT
+);
+"""
 
 
 @pytest.fixture
@@ -28,41 +109,74 @@ def connection():
 
 def _insert_booking_prerequisites(connection):
     connection.execute(
-        "INSERT INTO departments (name) VALUES (?)",
+        "INSERT INTO department (department_name) VALUES (?)",
         ("Engineering",),
     )
     department_id = connection.execute(
-        "SELECT id FROM departments WHERE name = ?",
+        "SELECT department_id FROM department WHERE department_name = ?",
         ("Engineering",),
     ).fetchone()[0]
     connection.execute(
         """
-        INSERT INTO users (user_type, institutional_id, display_name, department_id)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO users (
+            department_id,
+            user_institutional_id,
+            user_display_name,
+            user_email,
+            user_phone,
+            user_type
+        )
+        VALUES (?, ?, ?, ?, ?, ?)
         """,
-        ("Student", "TEST001", "Test Student", department_id),
+        (
+            department_id,
+            "TEST001",
+            "Test Student",
+            "test.student@example.edu",
+            "07123000000",
+            "Student",
+        ),
     )
     user_id = connection.execute(
-        "SELECT id FROM users WHERE institutional_id = ?",
+        "SELECT user_id FROM users WHERE user_institutional_id = ?",
         ("TEST001",),
     ).fetchone()[0]
     resource_type_id = connection.execute(
-        "SELECT id FROM resource_types WHERE name = ?",
+        "SELECT resource_type_id FROM resource_type WHERE resource_type_name = ?",
         ("Study Room",),
     ).fetchone()[0]
     connection.execute(
         """
-        INSERT INTO resources (name, resource_type_id, capacity)
-        VALUES (?, ?, ?)
+        INSERT INTO locations (location_name, location_type, floor, room_num, step_free_access)
+        VALUES (?, ?, ?, ?, ?)
         """,
-        ("Room 1", resource_type_id, 4),
+        ("Main Library", "Room", 1, "L101", 1),
+    )
+    location_id = connection.execute(
+        "SELECT location_id FROM locations WHERE room_num = ?",
+        ("L101",),
+    ).fetchone()[0]
+    connection.execute(
+        """
+        INSERT INTO resources (
+            location_id,
+            resource_type_id,
+            department_id,
+            name,
+            capacity,
+            open_time,
+            close_time
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        (location_id, resource_type_id, department_id, "Room 1", 4, "09:00", "18:00"),
     )
     resource_id = connection.execute(
-        "SELECT id FROM resources WHERE name = ?",
+        "SELECT resource_id FROM resources WHERE name = ?",
         ("Room 1",),
     ).fetchone()[0]
     status_id = connection.execute(
-        "SELECT id FROM booking_statuses WHERE name = ?",
+        "SELECT booking_status_id FROM booking_statuses WHERE booking_status_text = ?",
         ("Booked",),
     ).fetchone()[0]
     return user_id, resource_id, status_id
@@ -76,22 +190,25 @@ def _insert_booking(
     start_time,
     end_time,
 ):
-    connection.execute(
+    cursor = connection.execute(
         """
         INSERT INTO bookings (
-            user_id, resource_id, booking_date, start_time, end_time, status_id, reason
+            user_id, booking_date, start_time, end_time, booking_status_id, booking_reason
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?)
         """,
         (
             user_id,
-            resource_id,
             "2026-04-15",
             start_time,
             end_time,
             status_id,
             "Study",
         ),
+    )
+    connection.execute(
+        "INSERT INTO booking_resource (booking_id, resource_id, quantity) VALUES (?, ?, ?)",
+        (cursor.lastrowid, resource_id, 1),
     )
 
 
@@ -122,8 +239,8 @@ def test_get_connection_enforces_foreign_keys(tmp_path: Path):
         assert connection.execute("SELECT 1 AS enabled").fetchone()["enabled"] == 1
         with pytest.raises(sqlite3.IntegrityError):
             connection.execute(
-                "INSERT INTO courses (code, name, department_id) VALUES (?, ?, ?)",
-                ("TEST101", "Test Course", 999),
+                "INSERT INTO course (course_name, department_id) VALUES (?, ?)",
+                ("Test Course", 999),
             )
     finally:
         connection.close()
@@ -147,10 +264,102 @@ def test_booking_end_time_must_be_after_start_time(
 def test_booking_statuses_contain_exactly_the_agreed_values(connection):
     statuses = {
         row[0]
-        for row in connection.execute("SELECT name FROM booking_statuses")
+        for row in connection.execute(
+            "SELECT booking_status_text FROM booking_statuses"
+        )
     }
 
     assert statuses == {"Booked", "Cancelled", "Attended", "No-show"}
+
+
+def test_session_slot_unique_constraint_rejects_duplicate_resource_interval(connection):
+    _, resource_id, _ = _insert_booking_prerequisites(connection)
+    connection.execute(
+        """
+        INSERT INTO session_slot (resource_id, session_date, start_time, end_time, max_attendees)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (resource_id, "2026-04-15", "09:00", "10:00", 4),
+    )
+
+    with pytest.raises(sqlite3.IntegrityError):
+        connection.execute(
+            """
+            INSERT INTO session_slot (resource_id, session_date, start_time, end_time, max_attendees)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (resource_id, "2026-04-15", "09:00", "10:00", 4),
+        )
+
+
+def test_migrate_database_upgrades_legacy_schema_and_data():
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    connection.executescript(LEGACY_SCHEMA_SQL)
+    connection.execute("INSERT INTO departments (id, name) VALUES (1, 'Engineering')")
+    connection.execute(
+        "INSERT INTO courses (id, code, name, department_id) VALUES (1, 'ENG101', 'Engineering Design', 1)"
+    )
+    connection.execute(
+        """
+        INSERT INTO users (id, user_type, institutional_id, display_name, department_id, course_id)
+        VALUES (1, 'Student', 'STU000001', 'Student One', 1, 1)
+        """
+    )
+    connection.execute(
+        "INSERT INTO resource_types (id, name) VALUES (1, 'Study Room')"
+    )
+    connection.execute(
+        "INSERT INTO resources (id, name, resource_type_id, capacity, is_active) VALUES (1, 'Room 1', 1, 4, 1)"
+    )
+    connection.execute("INSERT INTO booking_statuses (id, name) VALUES (1, 'Booked')")
+    connection.execute(
+        """
+        INSERT INTO bookings (
+            id, user_id, resource_id, booking_date, start_time, end_time, status_id,
+            reason, created_at, updated_at
+        )
+        VALUES (1, 1, 1, '2026-04-15', '09:00', '10:00', 1, 'Study', '2026-04-14 09:00:00', '2026-04-14 09:00:00')
+        """
+    )
+    connection.execute(
+        "INSERT INTO audit_log (id, actor_user_id, action, booking_id, created_at) VALUES (1, 1, 'CREATE', 1, '2026-04-14 09:00:00')"
+    )
+
+    assert migrate_database(connection) is True
+
+    tables = {
+        row[0]
+        for row in connection.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'"
+        )
+    }
+    assert EXPECTED_TABLES <= tables
+    assert connection.execute("PRAGMA user_version").fetchone()[0] == 2
+
+    migrated = connection.execute(
+        """
+        SELECT
+            u.user_email,
+            b.booking_reason,
+            br.resource_id,
+            s.booking_status_text,
+            a.changed_at
+        FROM bookings b
+        JOIN users u ON u.user_id = b.user_id
+        JOIN booking_resource br ON br.booking_id = b.booking_id
+        JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id
+        JOIN audit_log a ON a.booking_id = b.booking_id
+        WHERE b.booking_id = 1
+        """
+    ).fetchone()
+    assert migrated["user_email"] == "legacy_stu000001@example.invalid"
+    assert migrated["booking_reason"] == "Study"
+    assert migrated["resource_id"] == 1
+    assert migrated["booking_status_text"] == "Booked"
+    assert migrated["changed_at"] == "2026-04-14 09:00:00"
+
+    connection.close()
 
 
 def test_overlap_trigger_rejects_overlap_and_allows_adjacent_booking(connection):
@@ -163,3 +372,30 @@ def test_overlap_trigger_rejects_overlap_and_allows_adjacent_booking(connection)
         )
 
     _insert_booking(connection, user_id, resource_id, status_id, "10:00", "11:00")
+
+
+def test_overlap_trigger_on_update_rejects_conflicting_time_change(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    _insert_booking(connection, user_id, resource_id, status_id, "09:00", "10:00")
+    _insert_booking(connection, user_id, resource_id, status_id, "10:00", "11:00")
+
+    second_booking_id = connection.execute(
+        """
+        SELECT booking_id
+        FROM bookings
+        WHERE start_time = ? AND end_time = ?
+        ORDER BY booking_id DESC
+        LIMIT 1
+        """,
+        ("10:00", "11:00"),
+    ).fetchone()[0]
+
+    with pytest.raises(sqlite3.IntegrityError, match="booking_conflict"):
+        connection.execute(
+            """
+            UPDATE bookings
+            SET start_time = ?, end_time = ?
+            WHERE booking_id = ?
+            """,
+            ("09:30", "10:30", second_booking_id),
+        )
