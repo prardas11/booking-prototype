@@ -122,9 +122,23 @@ erDiagram
         DATETIME changed_at
     }
 ```
+| Table | Group | Main function | Key relationships | Supports |
+|---|---|---|---|---|
+| `user_data` | People | Stores all system users (students, staff, managers); `user_type` drives permissions | Links to `department` and `course`; referenced by `booking` (booker and approver) | Authorisation, department and course analytics |
+| `department` | People | Lookup of departments so names stay consistent | Referenced by `user_data`, `course`, and `resource` | Per-department demand and underuse |
+| `course` | People | Lookup of courses, each belonging to a department | Links to `department`; referenced by `user_data` and `booking` | Course-level demand analysis |
+| `resource` | Resources | Central catalogue of everything bookable (rooms, labs, equipment, sessions), with status, capacity, owning department, and opening hours | Links to `location`, `resource_type`, `department`; referenced by `booking_resource` and `session_slot` | Availability checks, utilisation, most-booked resources |
+| `resource_type` | Resources | Lookup that classifies resources (room, lab, equipment, session) | Referenced by `resource` | Grouping analytics by type |
+| `room_type` | Resources | Finer classification of rooms (currently overlaps `resource_type`; keep or fold) | Referenced by `resource` | Subtype analysis, if kept |
+| `location` | Resources | Physical position of a resource: building, floor, room number, step-free access | Referenced by `resource` | Location-based usage, accessibility |
+| `booking` | Bookings | One record per reservation: who, start and end, status, reason, cancellation time, approver, optional course and slot | Links to `user_data` (twice), `course`, `session_slot`; parent of `booking_resource` | CRUD, clash checks, busiest times, cancellations, trends |
+| `booking_resource` | Bookings | Junction table linking a booking to the resources it covers, with a quantity | Links `booking` and `resource` (composite key) | Clash and stock checks, equipment demand, co-booking patterns |
+| `session_slot` | Bookings | Predefined time slots for support sessions, with a maximum number of attendees | Links to `resource`; referenced by `booking` | Slot fill rate, enforcing fixed session times |
 
-`user_type` is constrained to `Student`, `Staff`, or `Manager`; `Manager` is
+`user_type` from `user_data` table is constrained to `Student`, `Staff`, or `Manager`; `Manager` is
 the stored value for the Learning Resources Manager role.
+
+
 
 ## SQLite schema and indexes
 
