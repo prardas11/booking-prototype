@@ -346,10 +346,27 @@ A session slot is a shared session: many bookings may reference the same
 - and a user holds at most one active booking per slot
   (`slot_duplicate_attendee`).
 
+Further triggers enforce rules that must hold even for direct SQL access:
+
+- moving a booking to another resource re-runs the overlap check
+  (`booking_resource_no_active_overlap_update`),
+- status changes follow BR-17 to BR-19 (`invalid_status_transition`),
+- only Cancelled bookings can be deleted (`delete_requires_cancelled`),
+- and active bookings must fall inside the resource's `open_time`/`close_time`,
+  respect `weekday_open`/`weekend_open`, and target an `is_active` resource
+  (`resource_closed`). Cancelled bookings are exempt, and changing only a
+  booking's status never re-checks hours.
+
+A booking may hold several resources (for example a room and equipment), so the
+database cannot require a resource at insert time. Instead,
+`booking_requires_resource` stops the last `booking_resource` row from being
+deleted while its booking exists, and the `bookings_without_resource` view
+exposes any booking that has none. The service layer must insert a booking and
+its resources in one transaction, and tests assert the view stays empty.
+
 The service layer must still enforce business rules that depend on context,
 including:
 
-- opening-day logic (`weekday_open` / `weekend_open`),
 - slot increments,
 - and authorisation rules for approval and cancellation.
 
@@ -366,6 +383,9 @@ Analytics must aggregate without returning institutional IDs, display names,
 email addresses, phone numbers, `user_id`, or `actor_user_id`. Department and
 course reports must suppress groups with fewer than five bookings as
 `"suppressed"`.
+`seminar_analytics_masked` applies that rule to `seminar_analytics_report`;
+reports shown to users should read the masked view. Weeks are Monday-start
+(`week_start`), and `total_booked_minutes` counts non-cancelled bookings only.
 
 ## Assumptions
 

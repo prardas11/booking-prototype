@@ -216,9 +216,10 @@ def _insert_lookups_and_resources(connection: sqlite3.Connection) -> None:
     connection.executemany(
         """
         INSERT INTO resources (
-            location_id, resource_type_id, department_id, name, capacity, open_time, close_time
+            location_id, resource_type_id, department_id, name, capacity,
+            weekend_open, open_time, close_time
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, 1, ?, ?)
         """,
         (
             (

@@ -275,3 +275,11 @@ def test_seeded_slots_have_multiple_attendees_within_capacity(tmp_path):
         ).fetchone()[0] == 0
     finally:
         connection.close()
+
+
+def test_seeded_bookings_all_have_a_resource(tmp_path):
+    connection = _seed_database(tmp_path / "orphans.db")
+    try:
+        assert connection.execute("SELECT COUNT(*) FROM bookings_without_resource").fetchone()[0] == 0
+    finally:
+        connection.close()

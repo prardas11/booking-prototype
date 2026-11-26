@@ -781,7 +781,7 @@ def test_seminar_analytics_report_aggregates_course_bookings(connection):
     assert analytics_row[2] == 1
     assert analytics_row[3] == 0
     assert analytics_row[4] == 0
-    assert analytics_row[5] == 180
+    assert analytics_row[5] == 60  # cancelled minutes excluded
     assert analytics_row[6] == 0
     assert analytics_row[7] == 1
 
@@ -858,21 +858,25 @@ def test_cancelled_slot_booking_frees_a_seat(connection):
     _insert_slot_booking(connection, second_user, resource_id, status_id, slot_id)
 
 
-def test_reactivating_cancelled_slot_booking_respects_capacity(connection):
+def test_moving_booking_into_a_full_slot_is_rejected(connection):
     user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
-    slot_id = _insert_slot(connection, resource_id, max_attendees=1)
+    full_slot = _insert_slot(connection, resource_id, max_attendees=1)
+    other_slot = _insert_slot(connection, resource_id, start="10:00", end="11:00")
     second_user = _insert_extra_user(connection, 1)
-    cancelled_id = connection.execute(
-        "SELECT booking_status_id FROM booking_statuses WHERE booking_status_text = 'Cancelled'"
-    ).fetchone()[0]
 
-    first = _insert_slot_booking(connection, user_id, resource_id, cancelled_id, slot_id)
-    _insert_slot_booking(connection, second_user, resource_id, status_id, slot_id)
+    _insert_slot_booking(connection, user_id, resource_id, status_id, full_slot)
+    moving = _insert_slot_booking(
+        connection, second_user, resource_id, status_id, other_slot, "10:00", "11:00"
+    )
 
     with pytest.raises(sqlite3.IntegrityError, match="slot_full"):
         connection.execute(
-            "UPDATE bookings SET booking_status_id = ? WHERE booking_id = ?",
-            (status_id, first),
+            """
+            UPDATE bookings
+            SET slot_id = ?, start_time = '09:00', end_time = '10:00'
+            WHERE booking_id = ?
+            """,
+            (full_slot, moving),
         )
 
 
@@ -915,3 +919,304 @@ def test_slot_attendees_still_conflict_with_adhoc_bookings(connection):
 
     with pytest.raises(sqlite3.IntegrityError, match="booking_conflict"):
         _insert_booking(connection, user_id, resource_id, status_id, "09:00", "10:00")
+
+
+def _status_id(connection, text):
+    return connection.execute(
+        "SELECT booking_status_id FROM booking_statuses WHERE booking_status_text = ?",
+        (text,),
+    ).fetchone()[0]
+
+
+def _booking_id(connection, user_id, resource_id, status_id, date="2026-04-15", start="09:00", end="10:00"):
+    booking_id = connection.execute(
+        """
+        INSERT INTO bookings (user_id, booking_date, start_time, end_time, booking_status_id)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (user_id, date, start, end, status_id),
+    ).lastrowid
+    connection.execute(
+        "INSERT INTO booking_resource (booking_id, resource_id, quantity) VALUES (?, ?, 1)",
+        (booking_id, resource_id),
+    )
+    return booking_id
+
+
+def _insert_second_resource(connection):
+    return connection.execute(
+        """
+        INSERT INTO resources (
+            location_id, resource_type_id, department_id, name, capacity, open_time, close_time
+        )
+        SELECT location_id, resource_type_id, department_id, 'Room 2', 4, '09:00', '18:00'
+        FROM resources LIMIT 1
+        """
+    ).lastrowid
+
+
+def test_moving_booking_to_another_resource_checks_conflicts(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    other_resource = _insert_second_resource(connection)
+    _booking_id(connection, user_id, resource_id, status_id)
+    moving = _booking_id(connection, user_id, other_resource, status_id)
+
+    with pytest.raises(sqlite3.IntegrityError, match="booking_conflict"):
+        connection.execute(
+            "UPDATE booking_resource SET resource_id = ? WHERE booking_id = ?",
+            (resource_id, moving),
+        )
+
+
+@pytest.mark.parametrize("terminal", ["Cancelled", "Attended", "No-show"])
+def test_terminal_statuses_cannot_transition(connection, terminal):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    booking_id = _booking_id(connection, user_id, resource_id, _status_id(connection, terminal))
+
+    with pytest.raises(sqlite3.IntegrityError, match="invalid_status_transition"):
+        connection.execute(
+            "UPDATE bookings SET booking_status_id = ? WHERE booking_id = ?",
+            (_status_id(connection, "Booked"), booking_id),
+        )
+
+
+def test_booked_can_be_cancelled_or_attended_on_or_after_its_date(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    cancelled = _booking_id(connection, user_id, resource_id, status_id, start="09:00", end="10:00")
+    attended = _booking_id(connection, user_id, resource_id, status_id, start="10:00", end="11:00")
+
+    connection.execute(
+        "UPDATE bookings SET booking_status_id = ? WHERE booking_id = ?",
+        (_status_id(connection, "Cancelled"), cancelled),
+    )
+    connection.execute(
+        "UPDATE bookings SET booking_status_id = ? WHERE booking_id = ?",
+        (_status_id(connection, "Attended"), attended),
+    )
+
+
+def test_future_booking_cannot_be_marked_attended_but_can_be_cancelled(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    booking_id = _booking_id(connection, user_id, resource_id, status_id, date="2099-01-05")
+
+    with pytest.raises(sqlite3.IntegrityError, match="invalid_status_transition"):
+        connection.execute(
+            "UPDATE bookings SET booking_status_id = ? WHERE booking_id = ?",
+            (_status_id(connection, "No-show"), booking_id),
+        )
+    connection.execute(
+        "UPDATE bookings SET booking_status_id = ? WHERE booking_id = ?",
+        (_status_id(connection, "Cancelled"), booking_id),
+    )
+
+
+def test_only_cancelled_bookings_can_be_deleted(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    booked = _booking_id(connection, user_id, resource_id, status_id, start="09:00", end="10:00")
+    cancelled = _booking_id(
+        connection, user_id, resource_id, _status_id(connection, "Cancelled"), start="09:00", end="10:00"
+    )
+
+    with pytest.raises(sqlite3.IntegrityError, match="delete_requires_cancelled"):
+        connection.execute("DELETE FROM bookings WHERE booking_id = ?", (booked,))
+    connection.execute("DELETE FROM bookings WHERE booking_id = ?", (cancelled,))
+
+
+@pytest.mark.parametrize(
+    ("date", "start", "end"),
+    [
+        ("2026-04-15", "08:30", "09:30"),  # before opening (09:00)
+        ("2026-04-15", "17:30", "18:30"),  # after closing (18:00)
+        ("2026-04-18", "10:00", "11:00"),  # Saturday, weekend_open = 0
+    ],
+)
+def test_booking_must_fall_within_resource_opening_hours(connection, date, start, end):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+
+    with pytest.raises(sqlite3.IntegrityError, match="resource_closed"):
+        _booking_id(connection, user_id, resource_id, status_id, date, start, end)
+
+
+def test_booking_at_opening_and_closing_boundaries_is_allowed(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    _booking_id(connection, user_id, resource_id, status_id, start="09:00", end="10:00")
+    _booking_id(connection, user_id, resource_id, status_id, start="17:00", end="18:00")
+
+
+def test_inactive_resource_rejects_new_and_moved_bookings(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    booking_id = _booking_id(connection, user_id, resource_id, status_id)
+    other_resource = _insert_second_resource(connection)
+    connection.execute("UPDATE resources SET is_active = 0 WHERE resource_id = ?", (other_resource,))
+
+    with pytest.raises(sqlite3.IntegrityError, match="resource_closed"):
+        _booking_id(connection, user_id, other_resource, status_id, start="11:00", end="12:00")
+    with pytest.raises(sqlite3.IntegrityError, match="resource_closed"):
+        connection.execute(
+            "UPDATE booking_resource SET resource_id = ? WHERE booking_id = ?",
+            (other_resource, booking_id),
+        )
+
+
+def test_rescheduling_outside_opening_hours_is_rejected(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    booking_id = _booking_id(connection, user_id, resource_id, status_id)
+
+    with pytest.raises(sqlite3.IntegrityError, match="resource_closed"):
+        connection.execute(
+            "UPDATE bookings SET start_time = '07:00', end_time = '08:00' WHERE booking_id = ?",
+            (booking_id,),
+        )
+
+
+def _insert_course_booking(connection, staff_id, resource_id, course_id, status_id, date, start, end):
+    booking_id = connection.execute(
+        """
+        INSERT INTO bookings (
+            user_id, booking_date, start_time, end_time, booking_status_id, course_id
+        )
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (staff_id, date, start, end, status_id, course_id),
+    ).lastrowid
+    connection.execute(
+        "INSERT INTO booking_resource (booking_id, resource_id, quantity) VALUES (?, ?, 1)",
+        (booking_id, resource_id),
+    )
+    return booking_id
+
+
+def _course_fixture(connection):
+    student_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    department_id = connection.execute("SELECT department_id FROM department").fetchone()[0]
+    course_id = connection.execute(
+        "INSERT INTO course (course_name, department_id) VALUES ('Course X', ?)",
+        (department_id,),
+    ).lastrowid
+    staff_id = connection.execute(
+        """
+        INSERT INTO users (
+            department_id, user_institutional_id, user_display_name, user_email, user_type
+        )
+        VALUES (?, 'STF000042', 'Staff 42', 'staff42@example.edu', 'Staff')
+        """,
+        (department_id,),
+    ).lastrowid
+    return staff_id, resource_id, course_id, status_id
+
+
+def test_analytics_view_does_not_double_count_multi_resource_bookings(connection):
+    staff_id, resource_id, course_id, status_id = _course_fixture(connection)
+    other_resource = _insert_second_resource(connection)
+    booking_id = _insert_course_booking(
+        connection, staff_id, resource_id, course_id, status_id, "2026-04-20", "09:00", "10:00"
+    )
+    connection.execute(
+        "INSERT INTO booking_resource (booking_id, resource_id, quantity) VALUES (?, ?, 1)",
+        (booking_id, other_resource),
+    )
+
+    row = connection.execute(
+        """
+        SELECT total_bookings, total_booked_minutes, distinct_resource_count
+        FROM seminar_analytics_report WHERE course_id = ?
+        """,
+        (course_id,),
+    ).fetchone()
+
+    assert tuple(row) == (1, 60, 2)
+
+
+def test_analytics_view_keeps_a_calendar_week_together_across_new_year(connection):
+    staff_id, resource_id, course_id, status_id = _course_fixture(connection)
+    # Mon 2025-12-29 and Fri 2026-01-02 belong to the same Monday-start week.
+    _insert_course_booking(
+        connection, staff_id, resource_id, course_id, status_id, "2025-12-29", "09:00", "10:00"
+    )
+    _insert_course_booking(
+        connection, staff_id, resource_id, course_id, status_id, "2026-01-02", "09:00", "10:00"
+    )
+
+    rows = connection.execute(
+        "SELECT week_start, total_bookings FROM seminar_analytics_report WHERE course_id = ?",
+        (course_id,),
+    ).fetchall()
+
+    assert [tuple(row) for row in rows] == [("2025-12-29", 2)]
+
+
+def test_masked_analytics_view_suppresses_groups_under_five_bookings(connection):
+    staff_id, resource_id, course_id, status_id = _course_fixture(connection)
+    for hour in range(9, 14):
+        _insert_course_booking(
+            connection, staff_id, resource_id, course_id, status_id,
+            "2026-04-20", f"{hour:02d}:00", f"{hour + 1:02d}:00",
+        )
+    for hour in range(9, 11):
+        _insert_course_booking(
+            connection, staff_id, resource_id, course_id, status_id,
+            "2026-04-27", f"{hour:02d}:00", f"{hour + 1:02d}:00",
+        )
+
+    cursor = connection.execute(
+        "SELECT * FROM seminar_analytics_masked WHERE course_id = ?", (course_id,)
+    )
+    columns = [column[0] for column in cursor.description]
+    rows = {row[4]: dict(zip(columns, row)) for row in cursor}
+
+    assert rows["2026-04-20"]["total_bookings"] == 5
+    assert rows["2026-04-20"]["total_booked_minutes"] == 300
+    small = rows["2026-04-27"]
+    assert small["total_bookings"] == "suppressed"
+    assert small["cancelled_count"] == "suppressed"
+    assert small["distinct_resource_count"] == "suppressed"
+
+
+def test_last_resource_of_a_booking_cannot_be_removed(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    booking_id = _booking_id(connection, user_id, resource_id, status_id)
+
+    with pytest.raises(sqlite3.IntegrityError, match="booking_requires_resource"):
+        connection.execute("DELETE FROM booking_resource WHERE booking_id = ?", (booking_id,))
+
+
+def test_one_of_several_resources_can_be_removed(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    equipment = _insert_second_resource(connection)
+    booking_id = _booking_id(connection, user_id, resource_id, status_id)
+    connection.execute(
+        "INSERT INTO booking_resource (booking_id, resource_id, quantity) VALUES (?, ?, 1)",
+        (booking_id, equipment),
+    )
+
+    connection.execute(
+        "DELETE FROM booking_resource WHERE booking_id = ? AND resource_id = ?",
+        (booking_id, equipment),
+    )
+    with pytest.raises(sqlite3.IntegrityError, match="booking_requires_resource"):
+        connection.execute("DELETE FROM booking_resource WHERE booking_id = ?", (booking_id,))
+
+
+def test_deleting_a_cancelled_booking_still_cascades_its_resources(connection):
+    user_id, resource_id, _ = _insert_booking_prerequisites(connection)
+    booking_id = _booking_id(
+        connection, user_id, resource_id, _status_id(connection, "Cancelled")
+    )
+
+    connection.execute("DELETE FROM bookings WHERE booking_id = ?", (booking_id,))
+
+    assert connection.execute("SELECT COUNT(*) FROM booking_resource").fetchone()[0] == 0
+
+
+def test_bookings_without_resource_view_lists_orphans(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    _booking_id(connection, user_id, resource_id, status_id)
+    orphan = connection.execute(
+        """
+        INSERT INTO bookings (user_id, booking_date, start_time, end_time, booking_status_id)
+        VALUES (?, '2026-04-15', '12:00', '13:00', ?)
+        """,
+        (user_id, status_id),
+    ).lastrowid
+
+    assert [row[0] for row in connection.execute("SELECT booking_id FROM bookings_without_resource")] == [orphan]

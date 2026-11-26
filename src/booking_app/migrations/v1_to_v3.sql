@@ -575,6 +575,179 @@ BEGIN
     SELECT RAISE(ABORT, 'slot_duplicate_attendee');
 END;
 
+CREATE TRIGGER booking_resource_no_active_overlap_update
+BEFORE UPDATE OF booking_id, resource_id ON booking_resource
+WHEN (
+    SELECT status.booking_status_text
+    FROM bookings booking
+    JOIN booking_statuses status
+        ON status.booking_status_id = booking.booking_status_id
+    WHERE booking.booking_id = NEW.booking_id
+) <> 'Cancelled'
+ AND EXISTS (
+    SELECT 1
+    FROM bookings new_booking
+    JOIN booking_resource existing_booking_resource
+        ON existing_booking_resource.resource_id = NEW.resource_id
+    JOIN bookings existing_booking
+        ON existing_booking.booking_id = existing_booking_resource.booking_id
+    JOIN booking_statuses existing_status
+        ON existing_status.booking_status_id = existing_booking.booking_status_id
+    WHERE new_booking.booking_id = NEW.booking_id
+      AND existing_booking.booking_id <> NEW.booking_id
+      AND NOT (
+            existing_booking_resource.booking_id = OLD.booking_id
+            AND existing_booking_resource.resource_id = OLD.resource_id
+      )
+      AND existing_booking.booking_date = new_booking.booking_date
+      AND existing_status.booking_status_text IN ('Booked', 'Attended', 'No-show')
+      AND new_booking.start_time < existing_booking.end_time
+      AND new_booking.end_time > existing_booking.start_time
+      AND (
+            new_booking.slot_id IS NULL
+            OR existing_booking.slot_id IS NULL
+            OR new_booking.slot_id <> existing_booking.slot_id
+      )
+ )
+BEGIN
+    SELECT RAISE(ABORT, 'booking_conflict');
+END;
+
+CREATE TRIGGER bookings_status_transition
+BEFORE UPDATE OF booking_status_id ON bookings
+WHEN NEW.booking_status_id <> OLD.booking_status_id
+ AND (
+    (
+        SELECT booking_status_text
+        FROM booking_statuses
+        WHERE booking_status_id = OLD.booking_status_id
+    ) IN ('Cancelled', 'Attended', 'No-show')
+    OR (
+        (
+            SELECT booking_status_text
+            FROM booking_statuses
+            WHERE booking_status_id = NEW.booking_status_id
+        ) IN ('Attended', 'No-show')
+        AND NEW.booking_date > date('now', 'localtime')
+    )
+ )
+BEGIN
+    SELECT RAISE(ABORT, 'invalid_status_transition');
+END;
+
+CREATE TRIGGER bookings_delete_requires_cancelled
+BEFORE DELETE ON bookings
+WHEN (
+    SELECT booking_status_text
+    FROM booking_statuses
+    WHERE booking_status_id = OLD.booking_status_id
+) <> 'Cancelled'
+BEGIN
+    SELECT RAISE(ABORT, 'delete_requires_cancelled');
+END;
+
+CREATE TRIGGER booking_resource_open_hours_insert
+BEFORE INSERT ON booking_resource
+WHEN EXISTS (
+    SELECT 1
+    FROM bookings booking
+    JOIN booking_statuses status
+        ON status.booking_status_id = booking.booking_status_id
+    JOIN resources resource
+        ON resource.resource_id = NEW.resource_id
+    WHERE booking.booking_id = NEW.booking_id
+      AND status.booking_status_text <> 'Cancelled'
+      AND (
+            resource.is_active = 0
+            OR booking.start_time < resource.open_time
+            OR booking.end_time > resource.close_time
+            OR (
+                strftime('%w', booking.booking_date) IN ('0', '6')
+                AND resource.weekend_open = 0
+            )
+            OR (
+                strftime('%w', booking.booking_date) NOT IN ('0', '6')
+                AND resource.weekday_open = 0
+            )
+      )
+)
+BEGIN
+    SELECT RAISE(ABORT, 'resource_closed');
+END;
+
+CREATE TRIGGER booking_resource_open_hours_update
+BEFORE UPDATE OF booking_id, resource_id ON booking_resource
+WHEN EXISTS (
+    SELECT 1
+    FROM bookings booking
+    JOIN booking_statuses status
+        ON status.booking_status_id = booking.booking_status_id
+    JOIN resources resource
+        ON resource.resource_id = NEW.resource_id
+    WHERE booking.booking_id = NEW.booking_id
+      AND status.booking_status_text <> 'Cancelled'
+      AND (
+            resource.is_active = 0
+            OR booking.start_time < resource.open_time
+            OR booking.end_time > resource.close_time
+            OR (
+                strftime('%w', booking.booking_date) IN ('0', '6')
+                AND resource.weekend_open = 0
+            )
+            OR (
+                strftime('%w', booking.booking_date) NOT IN ('0', '6')
+                AND resource.weekday_open = 0
+            )
+      )
+)
+BEGIN
+    SELECT RAISE(ABORT, 'resource_closed');
+END;
+
+CREATE TRIGGER bookings_open_hours_update
+BEFORE UPDATE OF booking_date, start_time, end_time ON bookings
+WHEN (
+    SELECT booking_status_text
+    FROM booking_statuses
+    WHERE booking_status_id = NEW.booking_status_id
+) <> 'Cancelled'
+ AND EXISTS (
+    SELECT 1
+    FROM booking_resource booking_resource
+    JOIN resources resource
+        ON resource.resource_id = booking_resource.resource_id
+    WHERE booking_resource.booking_id = NEW.booking_id
+      AND (
+            resource.is_active = 0
+            OR NEW.start_time < resource.open_time
+            OR NEW.end_time > resource.close_time
+            OR (
+                strftime('%w', NEW.booking_date) IN ('0', '6')
+                AND resource.weekend_open = 0
+            )
+            OR (
+                strftime('%w', NEW.booking_date) NOT IN ('0', '6')
+                AND resource.weekday_open = 0
+            )
+      )
+ )
+BEGIN
+    SELECT RAISE(ABORT, 'resource_closed');
+END;
+
+CREATE TRIGGER booking_resource_keeps_last_resource
+BEFORE DELETE ON booking_resource
+WHEN EXISTS (SELECT 1 FROM bookings WHERE booking_id = OLD.booking_id)
+ AND NOT EXISTS (
+    SELECT 1
+    FROM booking_resource other_resource
+    WHERE other_resource.booking_id = OLD.booking_id
+      AND other_resource.resource_id <> OLD.resource_id
+ )
+BEGIN
+    SELECT RAISE(ABORT, 'booking_requires_resource');
+END;
+
 CREATE TRIGGER bookings_course_booking_requires_staff_or_manager_insert
 BEFORE INSERT ON bookings
 WHEN NEW.course_id IS NOT NULL
@@ -620,32 +793,72 @@ JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id
 LEFT JOIN course c ON c.course_id = b.course_id;
 
 CREATE VIEW seminar_analytics_report AS
+WITH course_booking AS (
+    SELECT
+        b.booking_id,
+        b.course_id,
+        date(b.booking_date, 'weekday 0', '-6 days') AS week_start,
+        s.booking_status_text AS status_text,
+        b.slot_id,
+        (CAST(substr(b.end_time, 1, 2) AS INTEGER) * 60 + CAST(substr(b.end_time, 4, 2) AS INTEGER))
+        - (CAST(substr(b.start_time, 1, 2) AS INTEGER) * 60 + CAST(substr(b.start_time, 4, 2) AS INTEGER))
+            AS minutes
+    FROM bookings b
+    JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id
+    WHERE b.course_id IS NOT NULL
+)
 SELECT
     c.course_id,
     c.course_name,
     d.department_name,
-    strftime('%Y-%W', b.booking_date) AS year_week,
+    strftime('%Y-%W', cb.week_start) AS year_week,
+    cb.week_start,
     COUNT(*) AS total_bookings,
-    SUM(CASE WHEN s.booking_status_text = 'Booked' THEN 1 ELSE 0 END) AS booked_count,
-    SUM(CASE WHEN s.booking_status_text = 'Cancelled' THEN 1 ELSE 0 END) AS cancelled_count,
-    SUM(CASE WHEN s.booking_status_text = 'Attended' THEN 1 ELSE 0 END) AS attended_count,
-    SUM(CASE WHEN s.booking_status_text = 'No-show' THEN 1 ELSE 0 END) AS no_show_count,
-    SUM(
-        (CAST(substr(b.end_time, 1, 2) AS INTEGER) * 60 + CAST(substr(b.end_time, 4, 2) AS INTEGER))
-        - (CAST(substr(b.start_time, 1, 2) AS INTEGER) * 60 + CAST(substr(b.start_time, 4, 2) AS INTEGER))
-    ) AS total_booked_minutes,
-    SUM(CASE WHEN b.slot_id IS NOT NULL THEN 1 ELSE 0 END) AS slot_linked_count,
-    COUNT(DISTINCT br.resource_id) AS distinct_resource_count
-FROM bookings b
-JOIN course c ON c.course_id = b.course_id
+    SUM(CASE WHEN cb.status_text = 'Booked' THEN 1 ELSE 0 END) AS booked_count,
+    SUM(CASE WHEN cb.status_text = 'Cancelled' THEN 1 ELSE 0 END) AS cancelled_count,
+    SUM(CASE WHEN cb.status_text = 'Attended' THEN 1 ELSE 0 END) AS attended_count,
+    SUM(CASE WHEN cb.status_text = 'No-show' THEN 1 ELSE 0 END) AS no_show_count,
+    SUM(CASE WHEN cb.status_text <> 'Cancelled' THEN cb.minutes ELSE 0 END) AS total_booked_minutes,
+    SUM(CASE WHEN cb.slot_id IS NOT NULL THEN 1 ELSE 0 END) AS slot_linked_count,
+    (
+        SELECT COUNT(DISTINCT br.resource_id)
+        FROM course_booking cb2
+        JOIN booking_resource br ON br.booking_id = cb2.booking_id
+        WHERE cb2.course_id = cb.course_id
+          AND cb2.week_start = cb.week_start
+    ) AS distinct_resource_count
+FROM course_booking cb
+JOIN course c ON c.course_id = cb.course_id
 JOIN department d ON d.department_id = c.department_id
-JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id
-LEFT JOIN booking_resource br ON br.booking_id = b.booking_id
 GROUP BY
     c.course_id,
     c.course_name,
     d.department_name,
-    strftime('%Y-%W', b.booking_date);
+    cb.week_start;
+
+CREATE VIEW seminar_analytics_masked AS
+SELECT
+    course_id,
+    course_name,
+    department_name,
+    year_week,
+    week_start,
+    CASE WHEN total_bookings < 5 THEN 'suppressed' ELSE total_bookings END AS total_bookings,
+    CASE WHEN total_bookings < 5 THEN 'suppressed' ELSE booked_count END AS booked_count,
+    CASE WHEN total_bookings < 5 THEN 'suppressed' ELSE cancelled_count END AS cancelled_count,
+    CASE WHEN total_bookings < 5 THEN 'suppressed' ELSE attended_count END AS attended_count,
+    CASE WHEN total_bookings < 5 THEN 'suppressed' ELSE no_show_count END AS no_show_count,
+    CASE WHEN total_bookings < 5 THEN 'suppressed' ELSE total_booked_minutes END AS total_booked_minutes,
+    CASE WHEN total_bookings < 5 THEN 'suppressed' ELSE slot_linked_count END AS slot_linked_count,
+    CASE WHEN total_bookings < 5 THEN 'suppressed' ELSE distinct_resource_count END AS distinct_resource_count
+FROM seminar_analytics_report;
+
+CREATE VIEW bookings_without_resource AS
+SELECT b.booking_id, b.booking_date, b.start_time, b.end_time, b.booking_status_id
+FROM bookings b
+WHERE NOT EXISTS (
+    SELECT 1 FROM booking_resource br WHERE br.booking_id = b.booking_id
+);
 
 PRAGMA user_version = 3;
 
