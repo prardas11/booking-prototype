@@ -3,6 +3,8 @@ BEGIN TRANSACTION;
 
 DROP TRIGGER IF EXISTS bookings_no_active_overlap_insert;
 DROP TRIGGER IF EXISTS bookings_no_active_overlap_update;
+DROP TRIGGER IF EXISTS bookings_course_booking_requires_staff_or_manager_insert;
+DROP TRIGGER IF EXISTS bookings_course_booking_requires_staff_or_manager_update;
 
 CREATE TABLE department_new (
     department_id INTEGER PRIMARY KEY,
@@ -416,6 +418,50 @@ WHEN (
 BEGIN
     SELECT RAISE(ABORT, 'booking_conflict');
 END;
+
+CREATE TRIGGER bookings_course_booking_requires_staff_or_manager_insert
+BEFORE INSERT ON bookings
+WHEN NEW.course_id IS NOT NULL
+ AND COALESCE(
+        (SELECT user_type FROM users WHERE user_id = NEW.user_id),
+        ''
+    ) NOT IN ('Staff', 'Manager')
+BEGIN
+    SELECT RAISE(ABORT, 'course_booking_requires_staff_or_manager');
+END;
+
+CREATE TRIGGER bookings_course_booking_requires_staff_or_manager_update
+BEFORE UPDATE OF user_id, course_id ON bookings
+WHEN NEW.course_id IS NOT NULL
+ AND COALESCE(
+        (SELECT user_type FROM users WHERE user_id = NEW.user_id),
+        ''
+    ) NOT IN ('Staff', 'Manager')
+BEGIN
+    SELECT RAISE(ABORT, 'course_booking_requires_staff_or_manager');
+END;
+
+CREATE VIEW booking_report AS
+SELECT
+    b.booking_id,
+    b.booking_date,
+    b.start_time,
+    b.end_time,
+    s.booking_status_text,
+    b.user_id,
+    u.user_display_name AS booked_by_name,
+    u.user_type AS booked_by_type,
+    b.course_id,
+    c.course_name AS booked_for_course,
+    CASE
+        WHEN b.course_id IS NULL THEN 'Personal'
+        ELSE 'Course'
+    END AS booking_scope,
+    b.slot_id
+FROM bookings b
+JOIN users u ON u.user_id = b.user_id
+JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id
+LEFT JOIN course c ON c.course_id = b.course_id;
 
 PRAGMA user_version = 2;
 

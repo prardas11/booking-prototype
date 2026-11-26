@@ -210,3 +210,29 @@ def test_slot_based_bookings_match_session_slots(tmp_path):
         assert mismatches == 0
     finally:
         connection.close()
+
+
+def test_course_behalf_bookings_are_created_by_staff_or_manager(tmp_path):
+    connection = _seed_database(tmp_path / "course-bookings.db")
+    try:
+        course_bookings = connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM bookings
+            WHERE course_id IS NOT NULL
+            """
+        ).fetchone()[0]
+        assert course_bookings > 0
+
+        non_staff_or_manager = connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM bookings b
+            JOIN users u ON u.user_id = b.user_id
+            WHERE b.course_id IS NOT NULL
+              AND u.user_type NOT IN ('Staff', 'Manager')
+            """
+        ).fetchone()[0]
+        assert non_staff_or_manager == 0
+    finally:
+        connection.close()

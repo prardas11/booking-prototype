@@ -399,3 +399,257 @@ def test_overlap_trigger_on_update_rejects_conflicting_time_change(connection):
             """,
             ("09:30", "10:30", second_booking_id),
         )
+
+
+def test_course_booking_requires_staff_or_manager_on_insert(connection):
+    student_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    department_id = connection.execute(
+        "SELECT department_id FROM users WHERE user_id = ?",
+        (student_id,),
+    ).fetchone()[0]
+    connection.execute(
+        "INSERT INTO course (course_name, department_id) VALUES (?, ?)",
+        ("Seminar Course", department_id),
+    )
+    course_id = connection.execute(
+        "SELECT course_id FROM course WHERE course_name = ?",
+        ("Seminar Course",),
+    ).fetchone()[0]
+    connection.execute(
+        """
+        INSERT INTO users (
+            department_id,
+            user_institutional_id,
+            user_display_name,
+            user_email,
+            user_phone,
+            user_type
+        )
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (
+            department_id,
+            "STF999999",
+            "Test Staff",
+            "test.staff@example.edu",
+            "07234000000",
+            "Staff",
+        ),
+    )
+    staff_id = connection.execute(
+        "SELECT user_id FROM users WHERE user_institutional_id = ?",
+        ("STF999999",),
+    ).fetchone()[0]
+
+    with pytest.raises(
+        sqlite3.IntegrityError,
+        match="course_booking_requires_staff_or_manager",
+    ):
+        connection.execute(
+            """
+            INSERT INTO bookings (
+                user_id,
+                booking_date,
+                start_time,
+                end_time,
+                booking_status_id,
+                booking_reason,
+                course_id
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                student_id,
+                "2026-04-15",
+                "11:00",
+                "12:00",
+                status_id,
+                "Seminar",
+                course_id,
+            ),
+        )
+
+    cursor = connection.execute(
+        """
+        INSERT INTO bookings (
+            user_id,
+            booking_date,
+            start_time,
+            end_time,
+            booking_status_id,
+            booking_reason,
+            course_id
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            staff_id,
+            "2026-04-15",
+            "12:00",
+            "13:00",
+            status_id,
+            "Seminar",
+            course_id,
+        ),
+    )
+    connection.execute(
+        "INSERT INTO booking_resource (booking_id, resource_id, quantity) VALUES (?, ?, ?)",
+        (cursor.lastrowid, resource_id, 1),
+    )
+
+
+def test_course_booking_requires_staff_or_manager_on_update(connection):
+    student_id, _, status_id = _insert_booking_prerequisites(connection)
+    department_id = connection.execute(
+        "SELECT department_id FROM users WHERE user_id = ?",
+        (student_id,),
+    ).fetchone()[0]
+    connection.execute(
+        "INSERT INTO course (course_name, department_id) VALUES (?, ?)",
+        ("Update Course", department_id),
+    )
+    course_id = connection.execute(
+        "SELECT course_id FROM course WHERE course_name = ?",
+        ("Update Course",),
+    ).fetchone()[0]
+
+    booking_id = connection.execute(
+        """
+        INSERT INTO bookings (
+            user_id,
+            booking_date,
+            start_time,
+            end_time,
+            booking_status_id,
+            booking_reason
+        )
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (
+            student_id,
+            "2026-04-16",
+            "14:00",
+            "15:00",
+            status_id,
+            "Study",
+        ),
+    ).lastrowid
+
+    with pytest.raises(
+        sqlite3.IntegrityError,
+        match="course_booking_requires_staff_or_manager",
+    ):
+        connection.execute(
+            "UPDATE bookings SET course_id = ? WHERE booking_id = ?",
+            (course_id, booking_id),
+        )
+
+
+def test_booking_report_labels_personal_and_course_bookings(connection):
+    student_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    department_id = connection.execute(
+        "SELECT department_id FROM users WHERE user_id = ?",
+        (student_id,),
+    ).fetchone()[0]
+    connection.execute(
+        "INSERT INTO course (course_name, department_id) VALUES (?, ?)",
+        ("Report Course", department_id),
+    )
+    course_id = connection.execute(
+        "SELECT course_id FROM course WHERE course_name = ?",
+        ("Report Course",),
+    ).fetchone()[0]
+    connection.execute(
+        """
+        INSERT INTO users (
+            department_id,
+            user_institutional_id,
+            user_display_name,
+            user_email,
+            user_phone,
+            user_type
+        )
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (
+            department_id,
+            "STF888888",
+            "Report Staff",
+            "report.staff@example.edu",
+            "07234000001",
+            "Staff",
+        ),
+    )
+    staff_id = connection.execute(
+        "SELECT user_id FROM users WHERE user_institutional_id = ?",
+        ("STF888888",),
+    ).fetchone()[0]
+
+    personal_booking_id = connection.execute(
+        """
+        INSERT INTO bookings (
+            user_id,
+            booking_date,
+            start_time,
+            end_time,
+            booking_status_id,
+            booking_reason
+        )
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (
+            student_id,
+            "2026-04-17",
+            "09:00",
+            "10:00",
+            status_id,
+            "Personal Study",
+        ),
+    ).lastrowid
+    connection.execute(
+        "INSERT INTO booking_resource (booking_id, resource_id, quantity) VALUES (?, ?, ?)",
+        (personal_booking_id, resource_id, 1),
+    )
+
+    course_booking_id = connection.execute(
+        """
+        INSERT INTO bookings (
+            user_id,
+            booking_date,
+            start_time,
+            end_time,
+            booking_status_id,
+            booking_reason,
+            course_id
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            staff_id,
+            "2026-04-17",
+            "10:00",
+            "11:00",
+            status_id,
+            "Course Seminar",
+            course_id,
+        ),
+    ).lastrowid
+    connection.execute(
+        "INSERT INTO booking_resource (booking_id, resource_id, quantity) VALUES (?, ?, ?)",
+        (course_booking_id, resource_id, 1),
+    )
+
+    rows = connection.execute(
+        """
+        SELECT booking_id, booking_scope, booked_for_course
+        FROM booking_report
+        WHERE booking_id IN (?, ?)
+        ORDER BY booking_id
+        """,
+        (personal_booking_id, course_booking_id),
+    ).fetchall()
+
+    assert rows[0][1] == "Personal"
+    assert rows[0][2] is None
+    assert rows[1][1] == "Course"
+    assert rows[1][2] == "Report Course"
