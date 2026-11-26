@@ -401,7 +401,7 @@ def test_overlap_trigger_on_update_rejects_conflicting_time_change(connection):
         )
 
 
-def test_course_booking_requires_staff_or_manager_on_insert(connection):
+def test_course_booking_requires_staff_on_insert(connection):
     student_id, resource_id, status_id = _insert_booking_prerequisites(connection)
     department_id = connection.execute(
         "SELECT department_id FROM users WHERE user_id = ?",
@@ -443,7 +443,7 @@ def test_course_booking_requires_staff_or_manager_on_insert(connection):
 
     with pytest.raises(
         sqlite3.IntegrityError,
-        match="course_booking_requires_staff_or_manager",
+        match="course_booking_requires_staff",
     ):
         connection.execute(
             """
@@ -498,7 +498,7 @@ def test_course_booking_requires_staff_or_manager_on_insert(connection):
     )
 
 
-def test_course_booking_requires_staff_or_manager_on_update(connection):
+def test_course_booking_requires_staff_on_update(connection):
     student_id, _, status_id = _insert_booking_prerequisites(connection)
     department_id = connection.execute(
         "SELECT department_id FROM users WHERE user_id = ?",
@@ -537,7 +537,7 @@ def test_course_booking_requires_staff_or_manager_on_update(connection):
 
     with pytest.raises(
         sqlite3.IntegrityError,
-        match="course_booking_requires_staff_or_manager",
+        match="course_booking_requires_staff",
     ):
         connection.execute(
             "UPDATE bookings SET course_id = ? WHERE booking_id = ?",
@@ -1399,4 +1399,34 @@ def test_cancelled_at_is_rejected_on_non_cancelled_booking(connection):
             VALUES (?, '2026-04-15', '12:00', '13:00', ?, '2026-01-01 00:00:00')
             """,
             (user_id, status_id),
+        )
+
+
+def test_manager_cannot_book_on_behalf_of_a_course(connection):
+    staff_id, resource_id, course_id, status_id = _course_fixture(connection)
+    department_id = connection.execute("SELECT department_id FROM department").fetchone()[0]
+    manager_id = connection.execute(
+        """
+        INSERT INTO users (
+            department_id, user_institutional_id, user_display_name, user_email, user_type
+        )
+        VALUES (?, 'MGR000001', 'Manager', 'manager@example.edu', 'Manager')
+        """,
+        (department_id,),
+    ).lastrowid
+
+    with pytest.raises(sqlite3.IntegrityError, match="course_booking_requires_staff"):
+        _insert_course_booking(
+            connection, manager_id, resource_id, course_id, status_id, "2026-04-20", "09:00", "10:00"
+        )
+
+    booking_id = _insert_course_booking(
+        connection, staff_id, resource_id, course_id, status_id, "2026-04-20", "09:00", "10:00"
+    )
+    with pytest.raises(sqlite3.IntegrityError, match="course_booking_requires_staff"):
+        connection.execute("UPDATE bookings SET user_id = ? WHERE booking_id = ?", (manager_id, booking_id))
+    with pytest.raises(sqlite3.IntegrityError, match="user_has_course_bookings"):
+        connection.execute(
+            "UPDATE users SET user_type = 'Manager', user_institutional_id = 'MGR000009' WHERE user_id = ?",
+            (staff_id,),
         )

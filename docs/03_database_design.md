@@ -364,8 +364,10 @@ deleted or reassigned to another booking while its booking exists, and the `book
 exposes any booking that has none. The service layer must insert a booking and
 its resources in one transaction, and tests assert the view stays empty.
 
-Course bookings are protected from both sides: a user who has booked on behalf
-of a course cannot be changed to a Student (`user_has_course_bookings`), and a
+Only Staff may book on behalf of a course (`course_booking_requires_staff`;
+Managers are read-only, per BR-01). Course bookings are protected from both
+sides: a user who has booked on behalf of a course cannot be changed to another
+role (`user_has_course_bookings`), and a
 course that has bookings cannot be deleted (`bookings.course_id` is
 `ON DELETE RESTRICT`), so a course booking never silently becomes a personal one.
 

@@ -492,13 +492,13 @@ def seed_database(
         _insert_lookups_and_resources(connection)
         session_slots_by_resource = _insert_session_slots(connection)
         bookable_user_ids = _insert_users(connection, rng)
-        staff_or_manager_user_ids = [
+        staff_user_ids = [
             row["user_id"]
             for row in connection.execute(
                 """
                 SELECT user_id
                 FROM users
-                WHERE user_type IN ('Staff', 'Manager')
+                WHERE user_type = 'Staff'
                 ORDER BY user_id
                 """
             )
@@ -581,7 +581,7 @@ def seed_database(
                 and status != "Cancelled"
                 and course_booking_target > 0
             ):
-                user_id = rng.choice(staff_or_manager_user_ids)
+                user_id = rng.choice(staff_user_ids)
                 course_id = rng.choice(course_ids)
                 course_booking_target -= 1
 
@@ -589,7 +589,7 @@ def seed_database(
                 # A user attends a given slot at most once.
                 attendees = slot_attendees.setdefault(slot_id, set())
                 user_pool = (
-                    staff_or_manager_user_ids if course_id else bookable_user_ids
+                    staff_user_ids if course_id else bookable_user_ids
                 )
                 while user_id in attendees:
                     user_id = rng.choice(user_pool)

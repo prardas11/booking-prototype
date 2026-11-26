@@ -3,8 +3,8 @@ BEGIN TRANSACTION;
 
 DROP TRIGGER IF EXISTS bookings_no_active_overlap_insert;
 DROP TRIGGER IF EXISTS bookings_no_active_overlap_update;
-DROP TRIGGER IF EXISTS bookings_course_booking_requires_staff_or_manager_insert;
-DROP TRIGGER IF EXISTS bookings_course_booking_requires_staff_or_manager_update;
+DROP TRIGGER IF EXISTS bookings_course_booking_requires_staff_insert;
+DROP TRIGGER IF EXISTS bookings_course_booking_requires_staff_update;
 
 CREATE TABLE department_new (
     department_id INTEGER PRIMARY KEY,
@@ -860,31 +860,31 @@ BEGIN
     UPDATE bookings SET updated_at = CURRENT_TIMESTAMP WHERE booking_id = NEW.booking_id;
 END;
 
-CREATE TRIGGER bookings_course_booking_requires_staff_or_manager_insert
+CREATE TRIGGER bookings_course_booking_requires_staff_insert
 BEFORE INSERT ON bookings
 WHEN NEW.course_id IS NOT NULL
  AND COALESCE(
         (SELECT user_type FROM users WHERE user_id = NEW.user_id),
         ''
-    ) NOT IN ('Staff', 'Manager')
+    ) <> 'Staff'
 BEGIN
-    SELECT RAISE(ABORT, 'course_booking_requires_staff_or_manager');
+    SELECT RAISE(ABORT, 'course_booking_requires_staff');
 END;
 
-CREATE TRIGGER bookings_course_booking_requires_staff_or_manager_update
+CREATE TRIGGER bookings_course_booking_requires_staff_update
 BEFORE UPDATE OF user_id, course_id ON bookings
 WHEN NEW.course_id IS NOT NULL
  AND COALESCE(
         (SELECT user_type FROM users WHERE user_id = NEW.user_id),
         ''
-    ) NOT IN ('Staff', 'Manager')
+    ) <> 'Staff'
 BEGIN
-    SELECT RAISE(ABORT, 'course_booking_requires_staff_or_manager');
+    SELECT RAISE(ABORT, 'course_booking_requires_staff');
 END;
 
-CREATE TRIGGER users_course_booking_requires_staff_or_manager_update
+CREATE TRIGGER users_course_booking_requires_staff_update
 BEFORE UPDATE OF user_type ON users
-WHEN NEW.user_type NOT IN ('Staff', 'Manager')
+WHEN NEW.user_type <> 'Staff'
  AND EXISTS (
     SELECT 1
     FROM bookings
