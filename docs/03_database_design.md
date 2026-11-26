@@ -283,7 +283,7 @@ CREATE TABLE bookings (
     FOREIGN KEY (course_id)
         REFERENCES course (course_id) ON DELETE RESTRICT,
     FOREIGN KEY (slot_id)
-        REFERENCES session_slot (slot_id) ON DELETE SET NULL
+        REFERENCES session_slot (slot_id) ON DELETE RESTRICT
 );
 
 CREATE TABLE booking_resource (
@@ -370,6 +370,25 @@ sides: a user who has booked on behalf of a course cannot be changed to another
 role (`user_has_course_bookings`), and a
 course that has bookings cannot be deleted (`bookings.course_id` is
 `ON DELETE RESTRICT`), so a course booking never silently becomes a personal one.
+
+Calendar and session-slot lifecycle rules:
+
+- `resource_closure` lists closed dates, for every resource (`resource_id` NULL)
+  or one resource; bookings on a closed date are rejected with
+  `resource_closed`, and `bookings_needing_attention` lists future Booked
+  bookings that sit on a closed date or an inactive resource so staff can
+  contact the users,
+- a session slot cannot be deleted while bookings reference it
+  (`bookings.slot_id` is `ON DELETE RESTRICT`),
+- changing a slot's date or times moves all of its bookings with it, and the
+  whole change is rejected if any attendee's booking would clash or fall
+  outside opening hours,
+- a slot's resource cannot change once it has bookings (`slot_has_bookings`),
+  and `max_attendees` cannot drop below its current attendee count,
+- and `booking_export` is the identity-free view for exports (no user, name,
+  reason or approver), while `seminar_analytics_masked` lists every course for
+  every week in range, so a week with no bookings shows `suppressed` rather
+  than a missing row.
 
 Data-quality rules are also enforced in the database:
 

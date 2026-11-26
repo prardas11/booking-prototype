@@ -18,6 +18,7 @@ _CURRENT_TABLES = {
     "resource_type",
     "resources",
     "session_slot",
+    "resource_closure",
     "booking_statuses",
     "bookings",
     "booking_resource",

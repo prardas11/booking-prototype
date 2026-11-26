@@ -114,6 +114,7 @@ def _prepare_database(db_path: Path, reset: bool) -> sqlite3.Connection:
             "resource_type",
             "resources",
             "session_slot",
+            "resource_closure",
             "booking_statuses",
             "bookings",
             "booking_resource",

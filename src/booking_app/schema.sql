@@ -105,6 +105,24 @@ CREATE TABLE session_slot (
         REFERENCES resources (resource_id) ON DELETE RESTRICT
 );
 
+CREATE TABLE resource_closure (
+    closure_id INTEGER PRIMARY KEY,
+    closure_date TEXT NOT NULL CHECK (
+        closure_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+        AND date(closure_date) IS NOT NULL
+        AND strftime('%Y-%m-%d', closure_date) = closure_date
+    ),
+    resource_id INTEGER,
+    reason TEXT,
+    UNIQUE (closure_date, resource_id),
+    FOREIGN KEY (resource_id)
+        REFERENCES resources (resource_id) ON DELETE CASCADE
+);
+
+CREATE UNIQUE INDEX idx_resource_closure_all_resources
+    ON resource_closure (closure_date)
+    WHERE resource_id IS NULL;
+
 CREATE TABLE booking_statuses (
     booking_status_id INTEGER PRIMARY KEY,
     booking_status_text TEXT NOT NULL UNIQUE
@@ -145,7 +163,7 @@ CREATE TABLE bookings (
     FOREIGN KEY (course_id)
         REFERENCES course (course_id) ON DELETE RESTRICT,
     FOREIGN KEY (slot_id)
-        REFERENCES session_slot (slot_id) ON DELETE SET NULL
+        REFERENCES session_slot (slot_id) ON DELETE RESTRICT
 );
 
 CREATE TABLE booking_resource (
@@ -486,6 +504,12 @@ WHEN EXISTS (
       AND status.booking_status_text <> 'Cancelled'
       AND (
             resource.is_active = 0
+            OR EXISTS (
+                SELECT 1
+                FROM resource_closure closure
+                WHERE closure.closure_date = booking.booking_date
+                  AND (closure.resource_id IS NULL OR closure.resource_id = resource.resource_id)
+            )
             OR booking.start_time < resource.open_time
             OR booking.end_time > resource.close_time
             OR (
@@ -515,6 +539,12 @@ WHEN EXISTS (
       AND status.booking_status_text <> 'Cancelled'
       AND (
             resource.is_active = 0
+            OR EXISTS (
+                SELECT 1
+                FROM resource_closure closure
+                WHERE closure.closure_date = booking.booking_date
+                  AND (closure.resource_id IS NULL OR closure.resource_id = resource.resource_id)
+            )
             OR booking.start_time < resource.open_time
             OR booking.end_time > resource.close_time
             OR (
@@ -546,6 +576,12 @@ WHEN (
     WHERE booking_resource.booking_id = NEW.booking_id
       AND (
             resource.is_active = 0
+            OR EXISTS (
+                SELECT 1
+                FROM resource_closure closure
+                WHERE closure.closure_date = NEW.booking_date
+                  AND (closure.resource_id IS NULL OR closure.resource_id = resource.resource_id)
+            )
             OR NEW.start_time < resource.open_time
             OR NEW.end_time > resource.close_time
             OR (
@@ -683,6 +719,38 @@ BEGIN
     UPDATE bookings SET updated_at = CURRENT_TIMESTAMP WHERE booking_id = NEW.booking_id;
 END;
 
+CREATE TRIGGER session_slot_reschedule_attendees
+AFTER UPDATE OF session_date, start_time, end_time ON session_slot
+BEGIN
+    UPDATE bookings
+    SET booking_date = NEW.session_date,
+        start_time = NEW.start_time,
+        end_time = NEW.end_time
+    WHERE slot_id = NEW.slot_id;
+END;
+
+CREATE TRIGGER session_slot_resource_locked_update
+BEFORE UPDATE OF resource_id ON session_slot
+WHEN NEW.resource_id <> OLD.resource_id
+ AND EXISTS (SELECT 1 FROM bookings WHERE slot_id = OLD.slot_id)
+BEGIN
+    SELECT RAISE(ABORT, 'slot_has_bookings');
+END;
+
+CREATE TRIGGER session_slot_capacity_not_below_attendees_update
+BEFORE UPDATE OF max_attendees ON session_slot
+WHEN NEW.max_attendees < (
+    SELECT COUNT(*)
+    FROM bookings booking
+    JOIN booking_statuses status
+        ON status.booking_status_id = booking.booking_status_id
+    WHERE booking.slot_id = OLD.slot_id
+      AND status.booking_status_text IN ('Booked', 'Attended', 'No-show')
+)
+BEGIN
+    SELECT RAISE(ABORT, 'slot_full');
+END;
+
 CREATE TRIGGER bookings_course_booking_requires_staff_insert
 BEFORE INSERT ON bookings
 WHEN NEW.course_id IS NOT NULL
@@ -785,21 +853,87 @@ GROUP BY
     cb.week_start;
 
 CREATE VIEW seminar_analytics_masked AS
+WITH RECURSIVE week_range AS (
+    SELECT MIN(week_start) AS first_week, MAX(week_start) AS last_week
+    FROM seminar_analytics_report
+),
+week(week_start) AS (
+    SELECT first_week FROM week_range WHERE first_week IS NOT NULL
+    UNION ALL
+    SELECT date(week.week_start, '+7 days')
+    FROM week, week_range
+    WHERE week.week_start < week_range.last_week
+)
 SELECT
-    course_id,
-    course_name,
-    department_name,
-    year_week,
-    week_start,
-    CASE WHEN total_bookings < 5 THEN 'suppressed' ELSE total_bookings END AS total_bookings,
-    CASE WHEN total_bookings < 5 THEN 'suppressed' ELSE booked_count END AS booked_count,
-    CASE WHEN total_bookings < 5 THEN 'suppressed' ELSE cancelled_count END AS cancelled_count,
-    CASE WHEN total_bookings < 5 THEN 'suppressed' ELSE attended_count END AS attended_count,
-    CASE WHEN total_bookings < 5 THEN 'suppressed' ELSE no_show_count END AS no_show_count,
-    CASE WHEN total_bookings < 5 THEN 'suppressed' ELSE total_booked_minutes END AS total_booked_minutes,
-    CASE WHEN total_bookings < 5 THEN 'suppressed' ELSE slot_linked_count END AS slot_linked_count,
-    CASE WHEN total_bookings < 5 THEN 'suppressed' ELSE distinct_resource_count END AS distinct_resource_count
-FROM seminar_analytics_report;
+    c.course_id,
+    c.course_name,
+    d.department_name,
+    strftime('%Y-%W', week.week_start) AS year_week,
+    week.week_start,
+    CASE WHEN COALESCE(r.total_bookings, 0) < 5 THEN 'suppressed' ELSE r.total_bookings END AS total_bookings,
+    CASE WHEN COALESCE(r.total_bookings, 0) < 5 THEN 'suppressed' ELSE r.booked_count END AS booked_count,
+    CASE WHEN COALESCE(r.total_bookings, 0) < 5 THEN 'suppressed' ELSE r.cancelled_count END AS cancelled_count,
+    CASE WHEN COALESCE(r.total_bookings, 0) < 5 THEN 'suppressed' ELSE r.attended_count END AS attended_count,
+    CASE WHEN COALESCE(r.total_bookings, 0) < 5 THEN 'suppressed' ELSE r.no_show_count END AS no_show_count,
+    CASE WHEN COALESCE(r.total_bookings, 0) < 5 THEN 'suppressed' ELSE r.total_booked_minutes END AS total_booked_minutes,
+    CASE WHEN COALESCE(r.total_bookings, 0) < 5 THEN 'suppressed' ELSE r.slot_linked_count END AS slot_linked_count,
+    CASE WHEN COALESCE(r.total_bookings, 0) < 5 THEN 'suppressed' ELSE r.distinct_resource_count END AS distinct_resource_count
+FROM week
+CROSS JOIN course c
+JOIN department d ON d.department_id = c.department_id
+LEFT JOIN seminar_analytics_report r
+    ON r.course_id = c.course_id
+   AND r.week_start = week.week_start;
+
+CREATE VIEW booking_export AS
+SELECT
+    b.booking_id,
+    b.booking_date,
+    b.start_time,
+    b.end_time,
+    s.booking_status_text,
+    CASE WHEN b.course_id IS NULL THEN 'Personal' ELSE 'Course' END AS booking_scope,
+    b.slot_id,
+    (
+        SELECT GROUP_CONCAT(r.name, ', ')
+        FROM booking_resource br
+        JOIN resources r ON r.resource_id = br.resource_id
+        WHERE br.booking_id = b.booking_id
+    ) AS resource_names
+FROM bookings b
+JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id;
+
+CREATE VIEW bookings_needing_attention AS
+SELECT
+    b.booking_id,
+    br.resource_id,
+    b.booking_date,
+    b.start_time,
+    b.end_time,
+    'resource_inactive' AS reason
+FROM bookings b
+JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id
+JOIN booking_resource br ON br.booking_id = b.booking_id
+JOIN resources r ON r.resource_id = br.resource_id
+WHERE s.booking_status_text = 'Booked'
+  AND b.booking_date >= date('now', 'localtime')
+  AND r.is_active = 0
+UNION ALL
+SELECT
+    b.booking_id,
+    br.resource_id,
+    b.booking_date,
+    b.start_time,
+    b.end_time,
+    'closed_date' AS reason
+FROM bookings b
+JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id
+JOIN booking_resource br ON br.booking_id = b.booking_id
+JOIN resource_closure rc
+    ON rc.closure_date = b.booking_date
+   AND (rc.resource_id IS NULL OR rc.resource_id = br.resource_id)
+WHERE s.booking_status_text = 'Booked'
+  AND b.booking_date >= date('now', 'localtime');
 
 CREATE VIEW bookings_without_resource AS
 SELECT b.booking_id, b.booking_date, b.start_time, b.end_time, b.booking_status_id
