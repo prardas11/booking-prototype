@@ -283,3 +283,33 @@ def test_seeded_bookings_all_have_a_resource(tmp_path):
         assert connection.execute("SELECT COUNT(*) FROM bookings_without_resource").fetchone()[0] == 0
     finally:
         connection.close()
+
+
+def test_course_slots_are_exclusive_and_proxy_bookings_are_staff_made(tmp_path):
+    connection = _seed_database(tmp_path / "exclusive.db")
+    try:
+        shared_course_slots = connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM (
+                SELECT b.slot_id
+                FROM bookings b
+                JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id
+                WHERE b.slot_id IS NOT NULL AND s.booking_status_text <> 'Cancelled'
+                GROUP BY b.slot_id
+                HAVING COUNT(*) > 1 AND SUM(b.course_id IS NOT NULL) > 0
+            )
+            """
+        ).fetchone()[0]
+        assert shared_course_slots == 0
+
+        proxy = connection.execute(
+            """
+            SELECT COUNT(*), SUM(u.user_type <> 'Staff')
+            FROM bookings b JOIN users u ON u.user_id = b.user_id
+            WHERE b.booked_for_user_id IS NOT NULL
+            """
+        ).fetchone()
+        assert proxy[0] > 0 and proxy[1] == 0
+    finally:
+        connection.close()

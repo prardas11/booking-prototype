@@ -255,12 +255,15 @@ CREATE TABLE bookings_new (
     approved_by INTEGER,
     course_id INTEGER,
     slot_id INTEGER,
+    booked_for_user_id INTEGER,
     FOREIGN KEY (user_id)
         REFERENCES users_new (user_id) ON DELETE RESTRICT,
     FOREIGN KEY (booking_status_id)
         REFERENCES booking_statuses_new (booking_status_id) ON DELETE RESTRICT,
     FOREIGN KEY (approved_by)
         REFERENCES users_new (user_id) ON DELETE SET NULL,
+    FOREIGN KEY (booked_for_user_id)
+        REFERENCES users_new (user_id) ON DELETE RESTRICT,
     FOREIGN KEY (course_id)
         REFERENCES course_new (course_id) ON DELETE RESTRICT,
     FOREIGN KEY (slot_id)
@@ -377,6 +380,7 @@ CREATE INDEX idx_session_slot_resource_date ON session_slot (resource_id, sessio
 CREATE INDEX idx_bookings_user_date ON bookings (user_id, booking_date);
 CREATE INDEX idx_bookings_status ON bookings (booking_status_id);
 CREATE INDEX idx_bookings_slot ON bookings (slot_id);
+CREATE INDEX idx_bookings_booked_for ON bookings (booked_for_user_id);
 CREATE INDEX idx_bookings_date_time_status
     ON bookings (booking_date, start_time, end_time, booking_status_id);
 CREATE INDEX idx_booking_resource_resource ON booking_resource (resource_id);
@@ -516,22 +520,44 @@ WHEN NEW.slot_id IS NOT NULL
     WHERE booking_status_id = NEW.booking_status_id
  ) <> 'Cancelled'
  AND (
-    SELECT COUNT(*)
-    FROM bookings existing_booking
-    JOIN booking_statuses existing_status
-        ON existing_status.booking_status_id = existing_booking.booking_status_id
-    WHERE existing_booking.slot_id = NEW.slot_id
-      AND existing_status.booking_status_text IN ('Booked', 'Attended', 'No-show')
- ) >= COALESCE(
-    (SELECT max_attendees FROM session_slot WHERE slot_id = NEW.slot_id),
-    0
+    (
+        SELECT COUNT(*)
+        FROM bookings existing_booking
+        JOIN booking_statuses existing_status
+            ON existing_status.booking_status_id = existing_booking.booking_status_id
+        WHERE existing_booking.slot_id = NEW.slot_id
+          AND existing_status.booking_status_text IN ('Booked', 'Attended', 'No-show')
+    ) >= COALESCE(
+        (SELECT max_attendees FROM session_slot WHERE slot_id = NEW.slot_id),
+        0
+    )
+    OR (
+        NEW.course_id IS NOT NULL
+        AND EXISTS (
+            SELECT 1
+            FROM bookings existing_booking
+            JOIN booking_statuses existing_status
+                ON existing_status.booking_status_id = existing_booking.booking_status_id
+            WHERE existing_booking.slot_id = NEW.slot_id
+              AND existing_status.booking_status_text IN ('Booked', 'Attended', 'No-show')
+        )
+    )
+    OR EXISTS (
+        SELECT 1
+        FROM bookings existing_booking
+        JOIN booking_statuses existing_status
+            ON existing_status.booking_status_id = existing_booking.booking_status_id
+        WHERE existing_booking.slot_id = NEW.slot_id
+          AND existing_booking.course_id IS NOT NULL
+          AND existing_status.booking_status_text IN ('Booked', 'Attended', 'No-show')
+    )
  )
 BEGIN
     SELECT RAISE(ABORT, 'slot_full');
 END;
 
 CREATE TRIGGER bookings_slot_capacity_update
-BEFORE UPDATE OF slot_id, booking_status_id ON bookings
+BEFORE UPDATE OF slot_id, booking_status_id, course_id ON bookings
 WHEN NEW.slot_id IS NOT NULL
  AND (
     SELECT booking_status_text
@@ -539,16 +565,40 @@ WHEN NEW.slot_id IS NOT NULL
     WHERE booking_status_id = NEW.booking_status_id
  ) <> 'Cancelled'
  AND (
-    SELECT COUNT(*)
-    FROM bookings existing_booking
-    JOIN booking_statuses existing_status
-        ON existing_status.booking_status_id = existing_booking.booking_status_id
-    WHERE existing_booking.slot_id = NEW.slot_id
-      AND existing_booking.booking_id <> NEW.booking_id
-      AND existing_status.booking_status_text IN ('Booked', 'Attended', 'No-show')
- ) >= COALESCE(
-    (SELECT max_attendees FROM session_slot WHERE slot_id = NEW.slot_id),
-    0
+    (
+        SELECT COUNT(*)
+        FROM bookings existing_booking
+        JOIN booking_statuses existing_status
+            ON existing_status.booking_status_id = existing_booking.booking_status_id
+        WHERE existing_booking.slot_id = NEW.slot_id
+          AND existing_booking.booking_id <> NEW.booking_id
+          AND existing_status.booking_status_text IN ('Booked', 'Attended', 'No-show')
+    ) >= COALESCE(
+        (SELECT max_attendees FROM session_slot WHERE slot_id = NEW.slot_id),
+        0
+    )
+    OR (
+        NEW.course_id IS NOT NULL
+        AND EXISTS (
+            SELECT 1
+            FROM bookings existing_booking
+            JOIN booking_statuses existing_status
+                ON existing_status.booking_status_id = existing_booking.booking_status_id
+            WHERE existing_booking.slot_id = NEW.slot_id
+              AND existing_booking.booking_id <> NEW.booking_id
+              AND existing_status.booking_status_text IN ('Booked', 'Attended', 'No-show')
+        )
+    )
+    OR EXISTS (
+        SELECT 1
+        FROM bookings existing_booking
+        JOIN booking_statuses existing_status
+            ON existing_status.booking_status_id = existing_booking.booking_status_id
+        WHERE existing_booking.slot_id = NEW.slot_id
+          AND existing_booking.booking_id <> NEW.booking_id
+          AND existing_booking.course_id IS NOT NULL
+          AND existing_status.booking_status_text IN ('Booked', 'Attended', 'No-show')
+    )
  )
 BEGIN
     SELECT RAISE(ABORT, 'slot_full');
@@ -568,7 +618,8 @@ WHEN NEW.slot_id IS NOT NULL
     JOIN booking_statuses existing_status
         ON existing_status.booking_status_id = existing_booking.booking_status_id
     WHERE existing_booking.slot_id = NEW.slot_id
-      AND existing_booking.user_id = NEW.user_id
+      AND COALESCE(existing_booking.booked_for_user_id, existing_booking.user_id)
+          = COALESCE(NEW.booked_for_user_id, NEW.user_id)
       AND existing_status.booking_status_text IN ('Booked', 'Attended', 'No-show')
  )
 BEGIN
@@ -576,7 +627,7 @@ BEGIN
 END;
 
 CREATE TRIGGER bookings_slot_duplicate_attendee_update
-BEFORE UPDATE OF user_id, slot_id, booking_status_id ON bookings
+BEFORE UPDATE OF user_id, booked_for_user_id, slot_id, booking_status_id ON bookings
 WHEN NEW.slot_id IS NOT NULL
  AND (
     SELECT booking_status_text
@@ -589,12 +640,45 @@ WHEN NEW.slot_id IS NOT NULL
     JOIN booking_statuses existing_status
         ON existing_status.booking_status_id = existing_booking.booking_status_id
     WHERE existing_booking.slot_id = NEW.slot_id
-      AND existing_booking.user_id = NEW.user_id
+      AND COALESCE(existing_booking.booked_for_user_id, existing_booking.user_id)
+          = COALESCE(NEW.booked_for_user_id, NEW.user_id)
       AND existing_booking.booking_id <> NEW.booking_id
       AND existing_status.booking_status_text IN ('Booked', 'Attended', 'No-show')
  )
 BEGIN
     SELECT RAISE(ABORT, 'slot_duplicate_attendee');
+END;
+
+CREATE TRIGGER bookings_booked_for_requires_staff_insert
+BEFORE INSERT ON bookings
+WHEN NEW.booked_for_user_id IS NOT NULL
+ AND NEW.booked_for_user_id <> NEW.user_id
+ AND COALESCE((SELECT user_type FROM users WHERE user_id = NEW.user_id), '') <> 'Staff'
+BEGIN
+    SELECT RAISE(ABORT, 'booked_for_requires_staff');
+END;
+
+CREATE TRIGGER bookings_booked_for_requires_staff_update
+BEFORE UPDATE OF user_id, booked_for_user_id ON bookings
+WHEN NEW.booked_for_user_id IS NOT NULL
+ AND NEW.booked_for_user_id <> NEW.user_id
+ AND COALESCE((SELECT user_type FROM users WHERE user_id = NEW.user_id), '') <> 'Staff'
+BEGIN
+    SELECT RAISE(ABORT, 'booked_for_requires_staff');
+END;
+
+CREATE TRIGGER users_proxy_booking_requires_staff_update
+BEFORE UPDATE OF user_type ON users
+WHEN NEW.user_type <> 'Staff'
+ AND EXISTS (
+    SELECT 1
+    FROM bookings
+    WHERE user_id = NEW.user_id
+      AND booked_for_user_id IS NOT NULL
+      AND booked_for_user_id <> user_id
+ )
+BEGIN
+    SELECT RAISE(ABORT, 'user_has_proxy_bookings');
 END;
 
 CREATE TRIGGER booking_resource_no_active_overlap_update
@@ -979,11 +1063,14 @@ SELECT
         WHEN b.course_id IS NULL THEN 'Personal'
         ELSE 'Course'
     END AS booking_scope,
-    b.slot_id
+    b.slot_id,
+    b.booked_for_user_id,
+    bf.user_display_name AS booked_for_name
 FROM bookings b
 JOIN users u ON u.user_id = b.user_id
 JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id
-LEFT JOIN course c ON c.course_id = b.course_id;
+LEFT JOIN course c ON c.course_id = b.course_id
+LEFT JOIN users bf ON bf.user_id = b.booked_for_user_id;
 
 CREATE VIEW seminar_analytics_report AS
 WITH course_booking AS (

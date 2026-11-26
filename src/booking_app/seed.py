@@ -542,6 +542,14 @@ def seed_database(
         )
         statuses = _booking_statuses(rng)
         slot_attendees: dict[int, set[int]] = {}
+        course_slots: set[int] = set()
+        student_user_ids = [
+            row["user_id"]
+            for row in connection.execute(
+                "SELECT user_id FROM users WHERE user_type = 'Student' ORDER BY user_id"
+            )
+        ]
+        staff_user_id_set = set(staff_user_ids)
         rng.shuffle(resource_assignments)
         for resource_id, status in zip(resource_assignments, statuses):
             booking_status_id = (
@@ -565,6 +573,12 @@ def seed_database(
                 else:
                     booking_date, start_time, end_time = _choose_slot(rng)
                     slot_id = None
+                if (
+                    slot_id is not None
+                    and status != "Cancelled"
+                    and slot_id in course_slots
+                ):
+                    continue  # a course booking takes the whole slot
                 if status == "Cancelled" or not _has_active_conflict(
                     connection, resource_id, booking_date, start_time, end_time, slot_id
                 ):
@@ -576,25 +590,34 @@ def seed_database(
                 )
 
             user_id = rng.choice(bookable_user_ids)
+            booked_for_user_id = None
             course_id = None
             if (
                 slot_id is not None
                 and status != "Cancelled"
                 and course_booking_target > 0
+                and not slot_attendees.get(slot_id)
+                and rng.random() < 0.3  # most slots stay open to many attendees
             ):
                 user_id = rng.choice(staff_user_ids)
                 course_id = rng.choice(course_ids)
                 course_booking_target -= 1
+            elif user_id in staff_user_id_set and rng.random() < 0.5:
+                booked_for_user_id = rng.choice(student_user_ids)
 
             if slot_id is not None and status != "Cancelled":
-                # A user attends a given slot at most once.
                 attendees = slot_attendees.setdefault(slot_id, set())
-                user_pool = (
-                    staff_user_ids if course_id else bookable_user_ids
-                )
-                while user_id in attendees:
-                    user_id = rng.choice(user_pool)
-                attendees.add(user_id)
+                if course_id:
+                    course_slots.add(slot_id)
+                    attendees.add(user_id)
+                else:
+                    # A person attends a given slot at most once.
+                    while (booked_for_user_id or user_id) in attendees:
+                        if booked_for_user_id:
+                            booked_for_user_id = rng.choice(student_user_ids)
+                        else:
+                            user_id = rng.choice(bookable_user_ids)
+                    attendees.add(booked_for_user_id or user_id)
 
             booking_start = datetime.combine(
                 booking_date, time.fromisoformat(start_time)
@@ -629,9 +652,10 @@ def seed_database(
                     updated_at,
                     cancelled_at,
                     course_id,
-                    slot_id
+                    slot_id,
+                    booked_for_user_id
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     user_id,
@@ -647,6 +671,7 @@ def seed_database(
                     else None,
                     course_id,
                     slot_id,
+                    booked_for_user_id,
                 ),
             )
             connection.execute(

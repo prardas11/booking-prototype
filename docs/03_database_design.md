@@ -65,6 +65,7 @@ erDiagram
         INTEGER approved_by FK "nullable"
         INTEGER course_id FK "nullable"
         INTEGER slot_id FK "nullable"
+        INTEGER booked_for_user_id FK "nullable"
     }
 
     BOOKING_RESOURCE {
@@ -274,12 +275,15 @@ CREATE TABLE bookings (
     approved_by INTEGER,
     course_id INTEGER,
     slot_id INTEGER,
+    booked_for_user_id INTEGER,
     FOREIGN KEY (user_id)
         REFERENCES users (user_id) ON DELETE RESTRICT,
     FOREIGN KEY (booking_status_id)
         REFERENCES booking_statuses (booking_status_id) ON DELETE RESTRICT,
     FOREIGN KEY (approved_by)
         REFERENCES users (user_id) ON DELETE SET NULL,
+    FOREIGN KEY (booked_for_user_id)
+        REFERENCES users (user_id) ON DELETE RESTRICT,
     FOREIGN KEY (course_id)
         REFERENCES course (course_id) ON DELETE RESTRICT,
     FOREIGN KEY (slot_id)
@@ -320,6 +324,7 @@ CREATE INDEX idx_session_slot_resource_date ON session_slot (resource_id, sessio
 CREATE INDEX idx_bookings_user_date ON bookings (user_id, booking_date);
 CREATE INDEX idx_bookings_status ON bookings (booking_status_id);
 CREATE INDEX idx_bookings_slot ON bookings (slot_id);
+CREATE INDEX idx_bookings_booked_for ON bookings (booked_for_user_id);
 CREATE INDEX idx_booking_resource_resource ON booking_resource (resource_id);
 CREATE INDEX idx_audit_log_booking ON audit_log (booking_id);
 CREATE INDEX idx_audit_log_actor_changed ON audit_log (actor_user_id, changed_at);
@@ -370,6 +375,19 @@ sides: a user who has booked on behalf of a course cannot be changed to another
 role (`user_has_course_bookings`), and a
 course that has bookings cannot be deleted (`bookings.course_id` is
 `ON DELETE RESTRICT`), so a course booking never silently becomes a personal one.
+
+Course bookings and proxy bookings:
+
+- a course booking on a session slot takes the whole slot: it needs the slot to
+  have no other active booking, and once active it blocks everyone else
+  (`slot_full`); cancelling it frees the slot,
+- `bookings.user_id` is who made the booking and `booked_for_user_id` is who it
+  is for (NULL means the booker themself); only Staff may book for someone
+  else (`booked_for_requires_staff`), and a Staff user with such bookings cannot
+  change role (`user_has_proxy_bookings`),
+- and a slot attendee is the `booked_for_user_id`, falling back to `user_id`, so
+  one Staff member can book many students into a slot but no person attends it
+  twice.
 
 Calendar and session-slot lifecycle rules:
 

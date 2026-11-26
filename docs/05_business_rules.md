@@ -46,6 +46,8 @@ These rules define the expected behavior that the pytest suite should verify.
 - **BR-32:** A slot-backed booking must use the slot's resource, date, start time and end time exactly; otherwise it is rejected as `slot_mismatch`.
 - **BR-33:** A user may hold at most one active booking per slot (`slot_duplicate_attendee`).
 - **BR-34:** Slot-backed bookings are still checked against ad-hoc bookings of the same resource under BR-20; only bookings sharing the same slot are exempt from each other.
+- **BR-35:** A course booking on a session slot takes the whole slot: it requires the slot to have no other active booking, and blocks all other active bookings while it is active.
+- **BR-36:** A booking records who made it (`user_id`) and, optionally, who it is for (`booked_for_user_id`); only Staff may book for someone else. A slot attendee is the person it is for.
 
 ## Deletion
 

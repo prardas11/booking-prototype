@@ -1591,3 +1591,178 @@ def test_booking_export_has_no_identifying_columns(connection):
 
     assert not columns & {"user_id", "booked_by_name", "booking_reason", "approved_by"}
     assert dict(zip([c[0] for c in cursor.description], row))["resource_names"] == "Room 1"
+
+
+def _slot_course_fixture(connection, max_attendees=5):
+    staff_id, resource_id, course_id, status_id = _course_fixture(connection)
+    slot_id = _insert_slot(connection, resource_id, max_attendees=max_attendees)
+    return staff_id, resource_id, course_id, status_id, slot_id
+
+
+def _insert_slot_course_booking(connection, staff_id, resource_id, course_id, status_id, slot_id):
+    booking_id = connection.execute(
+        """
+        INSERT INTO bookings (
+            user_id, booking_date, start_time, end_time, booking_status_id, course_id, slot_id
+        )
+        VALUES (?, '2026-04-15', '09:00', '10:00', ?, ?, ?)
+        """,
+        (staff_id, status_id, course_id, slot_id),
+    ).lastrowid
+    connection.execute(
+        "INSERT INTO booking_resource (booking_id, resource_id, quantity) VALUES (?, ?, 1)",
+        (booking_id, resource_id),
+    )
+    return booking_id
+
+
+def test_course_booking_takes_the_whole_slot(connection):
+    staff_id, resource_id, course_id, status_id, slot_id = _slot_course_fixture(connection)
+    student = _insert_extra_user(connection, 1)
+    _insert_slot_course_booking(connection, staff_id, resource_id, course_id, status_id, slot_id)
+
+    with pytest.raises(sqlite3.IntegrityError, match="slot_full"):
+        _insert_slot_booking(connection, student, resource_id, status_id, slot_id)
+
+
+def test_course_booking_needs_an_empty_slot(connection):
+    staff_id, resource_id, course_id, status_id, slot_id = _slot_course_fixture(connection)
+    student = _insert_extra_user(connection, 1)
+    _insert_slot_booking(connection, student, resource_id, status_id, slot_id)
+
+    with pytest.raises(sqlite3.IntegrityError, match="slot_full"):
+        _insert_slot_course_booking(connection, staff_id, resource_id, course_id, status_id, slot_id)
+
+
+def test_cancelled_course_booking_frees_the_slot(connection):
+    staff_id, resource_id, course_id, status_id, slot_id = _slot_course_fixture(connection)
+    student = _insert_extra_user(connection, 1)
+    course_booking = _insert_slot_course_booking(
+        connection, staff_id, resource_id, course_id, status_id, slot_id
+    )
+    connection.execute(
+        "UPDATE bookings SET booking_status_id = ? WHERE booking_id = ?",
+        (_status_id(connection, "Cancelled"), course_booking),
+    )
+
+    _insert_slot_booking(connection, student, resource_id, status_id, slot_id)
+
+
+def test_marking_a_shared_slot_booking_as_course_is_rejected(connection):
+    staff_id, resource_id, course_id, status_id, slot_id = _slot_course_fixture(connection)
+    student = _insert_extra_user(connection, 1)
+    _insert_slot_booking(connection, student, resource_id, status_id, slot_id)
+    staff_booking = _insert_slot_booking(connection, staff_id, resource_id, status_id, slot_id)
+
+    with pytest.raises(sqlite3.IntegrityError, match="slot_full"):
+        connection.execute(
+            "UPDATE bookings SET course_id = ? WHERE booking_id = ?", (course_id, staff_booking)
+        )
+
+
+def test_staff_can_book_several_students_into_one_slot(connection):
+    staff_id, resource_id, _, status_id, slot_id = _slot_course_fixture(connection)
+    first, second = _insert_extra_user(connection, 1), _insert_extra_user(connection, 2)
+
+    for student in (first, second):
+        booking_id = connection.execute(
+            """
+            INSERT INTO bookings (
+                user_id, booked_for_user_id, booking_date, start_time, end_time,
+                booking_status_id, slot_id
+            )
+            VALUES (?, ?, '2026-04-15', '09:00', '10:00', ?, ?)
+            """,
+            (staff_id, student, status_id, slot_id),
+        ).lastrowid
+        connection.execute(
+            "INSERT INTO booking_resource (booking_id, resource_id, quantity) VALUES (?, ?, 1)",
+            (booking_id, resource_id),
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match="slot_duplicate_attendee"):
+        connection.execute(
+            """
+            INSERT INTO bookings (
+                user_id, booked_for_user_id, booking_date, start_time, end_time,
+                booking_status_id, slot_id
+            )
+            VALUES (?, ?, '2026-04-15', '09:00', '10:00', ?, ?)
+            """,
+            (staff_id, first, status_id, slot_id),
+        )
+
+
+def test_only_staff_can_book_for_someone_else(connection):
+    staff_id, resource_id, _, status_id = _course_fixture(connection)
+    student, other_student = _insert_extra_user(connection, 1), _insert_extra_user(connection, 2)
+
+    with pytest.raises(sqlite3.IntegrityError, match="booked_for_requires_staff"):
+        connection.execute(
+            """
+            INSERT INTO bookings (
+                user_id, booked_for_user_id, booking_date, start_time, end_time, booking_status_id
+            )
+            VALUES (?, ?, '2026-04-15', '09:00', '10:00', ?)
+            """,
+            (student, other_student, status_id),
+        )
+    # booking for yourself explicitly is fine, and staff may book for a student
+    for booker, subject, start, end in ((student, student, "09:00", "10:00"), (staff_id, student, "10:00", "11:00")):
+        booking_id = connection.execute(
+            """
+            INSERT INTO bookings (
+                user_id, booked_for_user_id, booking_date, start_time, end_time, booking_status_id
+            )
+            VALUES (?, ?, '2026-04-15', ?, ?, ?)
+            """,
+            (booker, subject, start, end, status_id),
+        ).lastrowid
+        connection.execute(
+            "INSERT INTO booking_resource (booking_id, resource_id, quantity) VALUES (?, ?, 1)",
+            (booking_id, resource_id),
+        )
+
+
+def test_staff_with_proxy_bookings_cannot_change_role(connection):
+    staff_id, resource_id, _, status_id = _course_fixture(connection)
+    student = _insert_extra_user(connection, 1)
+    booking_id = connection.execute(
+        """
+        INSERT INTO bookings (
+            user_id, booked_for_user_id, booking_date, start_time, end_time, booking_status_id
+        )
+        VALUES (?, ?, '2026-04-15', '09:00', '10:00', ?)
+        """,
+        (staff_id, student, status_id),
+    ).lastrowid
+    connection.execute(
+        "INSERT INTO booking_resource (booking_id, resource_id, quantity) VALUES (?, ?, 1)",
+        (booking_id, resource_id),
+    )
+
+    with pytest.raises(sqlite3.IntegrityError, match="user_has_proxy_bookings"):
+        connection.execute(
+            "UPDATE users SET user_type = 'Manager', user_institutional_id = 'MGR000050' WHERE user_id = ?",
+            (staff_id,),
+        )
+
+
+def test_booking_report_shows_who_the_booking_is_for(connection):
+    staff_id, resource_id, _, status_id = _course_fixture(connection)
+    student = _insert_extra_user(connection, 1)
+    connection.execute(
+        """
+        INSERT INTO bookings (
+            user_id, booked_for_user_id, booking_date, start_time, end_time, booking_status_id
+        )
+        VALUES (?, ?, '2026-04-15', '09:00', '10:00', ?)
+        """,
+        (staff_id, student, status_id),
+    )
+
+    row = connection.execute(
+        "SELECT booked_by_name, booked_for_name FROM booking_report"
+    ).fetchone()
+
+    assert tuple(row) == ("Staff 42", "Extra 1")
