@@ -12,6 +12,7 @@ def _counts(connection):
         "resource_type",
         "locations",
         "resources",
+        "session_slot",
         "users",
         "bookings",
         "booking_resource",
@@ -39,6 +40,7 @@ def test_same_seed_generates_identical_counts_and_records(tmp_path):
             "resource_type": 5,
             "locations": 12,
             "resources": 12,
+            "session_slot": 240,
             "users": 200,
             "bookings": 3000,
             "booking_resource": 3000,
@@ -49,6 +51,7 @@ def test_same_seed_generates_identical_counts_and_records(tmp_path):
             "resource_type": "resource_type_id",
             "locations": "location_id",
             "resources": "resource_id",
+            "session_slot": "slot_id",
             "users": "user_id",
             "bookings": "booking_id",
             "booking_resource": "booking_id, resource_id",
@@ -178,5 +181,32 @@ def test_seeded_ids_follow_the_agreed_role_formats(tmp_path):
         assert all(
             re.fullmatch(r"MGR\d{6}", value) for value in ids_by_role["Manager"]
         )
+    finally:
+        connection.close()
+
+
+def test_slot_based_bookings_match_session_slots(tmp_path):
+    connection = _seed_database(tmp_path / "slots.db")
+    try:
+        slot_bookings = connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM bookings
+            WHERE slot_id IS NOT NULL
+            """
+        ).fetchone()[0]
+        assert slot_bookings > 0
+
+        mismatches = connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM bookings b
+            JOIN session_slot s ON s.slot_id = b.slot_id
+            WHERE b.booking_date <> s.session_date
+               OR b.start_time <> s.start_time
+               OR b.end_time <> s.end_time
+            """
+        ).fetchone()[0]
+        assert mismatches == 0
     finally:
         connection.close()

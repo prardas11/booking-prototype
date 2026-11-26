@@ -65,6 +65,11 @@ BOOKING_REASONS = (
     "Academic support appointment",
 )
 
+SESSION_SLOTS = (
+    (time(9, 0), time(10, 0), 50),
+    (time(13, 0), time(14, 0), 50),
+)
+
 _ACTIVE_STATUSES = ("Booked", "Attended", "No-show")
 
 
@@ -329,6 +334,59 @@ def _booking_resource_ids(connection: sqlite3.Connection) -> list[int]:
     ]
 
 
+def _insert_session_slots(
+    connection: sqlite3.Connection,
+) -> dict[int, list[tuple[int, date, str, str]]]:
+    resource_ids = [
+        row["resource_id"]
+        for row in connection.execute(
+            """
+            SELECT r.resource_id
+            FROM resources r
+            JOIN resource_type rt ON rt.resource_type_id = r.resource_type_id
+            WHERE rt.resource_type_name = 'Academic Support Session'
+            ORDER BY r.resource_id
+            """
+        )
+    ]
+
+    slots_by_resource: dict[int, list[tuple[int, date, str, str]]] = {
+        resource_id: [] for resource_id in resource_ids
+    }
+    for resource_id in resource_ids:
+        for day_offset in range(SEMESTER_WEEKS * 7):
+            session_date = SEMESTER_START + timedelta(days=day_offset)
+            if session_date.weekday() >= 5:
+                continue
+            for start_time, end_time, max_attendees in SESSION_SLOTS:
+                start_text = start_time.strftime("%H:%M")
+                end_text = end_time.strftime("%H:%M")
+                cursor = connection.execute(
+                    """
+                    INSERT INTO session_slot (
+                        resource_id,
+                        session_date,
+                        start_time,
+                        end_time,
+                        max_attendees
+                    )
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (
+                        resource_id,
+                        session_date.isoformat(),
+                        start_text,
+                        end_text,
+                        max_attendees,
+                    ),
+                )
+                slots_by_resource[resource_id].append(
+                    (cursor.lastrowid, session_date, start_text, end_text)
+                )
+
+    return slots_by_resource
+
+
 def _choose_slot(rng: random.Random) -> tuple[date, str, str]:
     semester_days = SEMESTER_WEEKS * 7
     if rng.random() < 0.60:
@@ -426,6 +484,7 @@ def seed_database(
     connection = _prepare_database(database_path, reset)
     try:
         _insert_lookups_and_resources(connection)
+        session_slots_by_resource = _insert_session_slots(connection)
         bookable_user_ids = _insert_users(connection, rng)
         resources = _booking_resource_ids(connection)
         active_status_ids = {
@@ -459,13 +518,27 @@ def seed_database(
         statuses = _booking_statuses(rng)
         rng.shuffle(resource_assignments)
         for resource_id, status in zip(resource_assignments, statuses):
+            booking_status_id = (
+                cancelled_status_id
+                if status == "Cancelled"
+                else active_status_ids[status]
+            )
+            slot_id = None
+            slot_candidates = session_slots_by_resource.get(resource_id)
             for _ in range(1000):
-                booking_date, start_time, end_time = _choose_slot(rng)
-                booking_status_id = (
-                    cancelled_status_id
-                    if status == "Cancelled"
-                    else active_status_ids[status]
+                use_session_slot = bool(slot_candidates) and (
+                    status == "Cancelled" or rng.random() < 0.20
                 )
+                if use_session_slot:
+                    (
+                        slot_id,
+                        booking_date,
+                        start_time,
+                        end_time,
+                    ) = rng.choice(slot_candidates)
+                else:
+                    booking_date, start_time, end_time = _choose_slot(rng)
+                    slot_id = None
                 if status == "Cancelled" or not _has_active_conflict(
                     connection, resource_id, booking_date, start_time, end_time
                 ):
@@ -507,9 +580,10 @@ def seed_database(
                     booking_reason,
                     created_at,
                     updated_at,
-                    cancelled_at
+                    cancelled_at,
+                    slot_id
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     rng.choice(bookable_user_ids),
@@ -523,6 +597,7 @@ def seed_database(
                     cancelled_at.isoformat(sep=" ", timespec="seconds")
                     if cancelled_at
                     else None,
+                    slot_id,
                 ),
             )
             connection.execute(
