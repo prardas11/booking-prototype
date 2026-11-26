@@ -653,3 +653,134 @@ def test_booking_report_labels_personal_and_course_bookings(connection):
     assert rows[0][2] is None
     assert rows[1][1] == "Course"
     assert rows[1][2] == "Report Course"
+
+
+def test_seminar_analytics_report_aggregates_course_bookings(connection):
+    student_id, resource_id, _ = _insert_booking_prerequisites(connection)
+    department_id = connection.execute(
+        "SELECT department_id FROM users WHERE user_id = ?",
+        (student_id,),
+    ).fetchone()[0]
+    connection.execute(
+        "INSERT INTO course (course_name, department_id) VALUES (?, ?)",
+        ("Analytics Course", department_id),
+    )
+    course_id = connection.execute(
+        "SELECT course_id FROM course WHERE course_name = ?",
+        ("Analytics Course",),
+    ).fetchone()[0]
+    connection.execute(
+        """
+        INSERT INTO users (
+            department_id,
+            user_institutional_id,
+            user_display_name,
+            user_email,
+            user_phone,
+            user_type
+        )
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (
+            department_id,
+            "STF777777",
+            "Analytics Staff",
+            "analytics.staff@example.edu",
+            "07234000002",
+            "Staff",
+        ),
+    )
+    staff_id = connection.execute(
+        "SELECT user_id FROM users WHERE user_institutional_id = ?",
+        ("STF777777",),
+    ).fetchone()[0]
+    booked_status_id = connection.execute(
+        "SELECT booking_status_id FROM booking_statuses WHERE booking_status_text = ?",
+        ("Booked",),
+    ).fetchone()[0]
+    cancelled_status_id = connection.execute(
+        "SELECT booking_status_id FROM booking_statuses WHERE booking_status_text = ?",
+        ("Cancelled",),
+    ).fetchone()[0]
+
+    first_booking_id = connection.execute(
+        """
+        INSERT INTO bookings (
+            user_id,
+            booking_date,
+            start_time,
+            end_time,
+            booking_status_id,
+            booking_reason,
+            course_id
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            staff_id,
+            "2026-04-20",
+            "09:00",
+            "10:00",
+            booked_status_id,
+            "Seminar One",
+            course_id,
+        ),
+    ).lastrowid
+    connection.execute(
+        "INSERT INTO booking_resource (booking_id, resource_id, quantity) VALUES (?, ?, ?)",
+        (first_booking_id, resource_id, 1),
+    )
+
+    second_booking_id = connection.execute(
+        """
+        INSERT INTO bookings (
+            user_id,
+            booking_date,
+            start_time,
+            end_time,
+            booking_status_id,
+            booking_reason,
+            course_id
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            staff_id,
+            "2026-04-21",
+            "10:00",
+            "12:00",
+            cancelled_status_id,
+            "Seminar Two",
+            course_id,
+        ),
+    ).lastrowid
+    connection.execute(
+        "INSERT INTO booking_resource (booking_id, resource_id, quantity) VALUES (?, ?, ?)",
+        (second_booking_id, resource_id, 1),
+    )
+
+    analytics_row = connection.execute(
+        """
+        SELECT
+            total_bookings,
+            booked_count,
+            cancelled_count,
+            attended_count,
+            no_show_count,
+            total_booked_minutes,
+            slot_linked_count,
+            distinct_resource_count
+        FROM seminar_analytics_report
+        WHERE course_id = ?
+        """,
+        (course_id,),
+    ).fetchone()
+
+    assert analytics_row[0] == 2
+    assert analytics_row[1] == 1
+    assert analytics_row[2] == 1
+    assert analytics_row[3] == 0
+    assert analytics_row[4] == 0
+    assert analytics_row[5] == 180
+    assert analytics_row[6] == 0
+    assert analytics_row[7] == 1

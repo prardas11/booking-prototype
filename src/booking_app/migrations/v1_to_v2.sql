@@ -463,6 +463,34 @@ JOIN users u ON u.user_id = b.user_id
 JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id
 LEFT JOIN course c ON c.course_id = b.course_id;
 
+CREATE VIEW seminar_analytics_report AS
+SELECT
+    c.course_id,
+    c.course_name,
+    d.department_name,
+    strftime('%Y-%W', b.booking_date) AS year_week,
+    COUNT(*) AS total_bookings,
+    SUM(CASE WHEN s.booking_status_text = 'Booked' THEN 1 ELSE 0 END) AS booked_count,
+    SUM(CASE WHEN s.booking_status_text = 'Cancelled' THEN 1 ELSE 0 END) AS cancelled_count,
+    SUM(CASE WHEN s.booking_status_text = 'Attended' THEN 1 ELSE 0 END) AS attended_count,
+    SUM(CASE WHEN s.booking_status_text = 'No-show' THEN 1 ELSE 0 END) AS no_show_count,
+    SUM(
+        (CAST(substr(b.end_time, 1, 2) AS INTEGER) * 60 + CAST(substr(b.end_time, 4, 2) AS INTEGER))
+        - (CAST(substr(b.start_time, 1, 2) AS INTEGER) * 60 + CAST(substr(b.start_time, 4, 2) AS INTEGER))
+    ) AS total_booked_minutes,
+    SUM(CASE WHEN b.slot_id IS NOT NULL THEN 1 ELSE 0 END) AS slot_linked_count,
+    COUNT(DISTINCT br.resource_id) AS distinct_resource_count
+FROM bookings b
+JOIN course c ON c.course_id = b.course_id
+JOIN department d ON d.department_id = c.department_id
+JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id
+LEFT JOIN booking_resource br ON br.booking_id = b.booking_id
+GROUP BY
+    c.course_id,
+    c.course_name,
+    d.department_name,
+    strftime('%Y-%W', b.booking_date);
+
 PRAGMA user_version = 2;
 
 COMMIT;
