@@ -281,7 +281,7 @@ CREATE TABLE bookings (
     FOREIGN KEY (approved_by)
         REFERENCES users (user_id) ON DELETE SET NULL,
     FOREIGN KEY (course_id)
-        REFERENCES course (course_id) ON DELETE SET NULL,
+        REFERENCES course (course_id) ON DELETE RESTRICT,
     FOREIGN KEY (slot_id)
         REFERENCES session_slot (slot_id) ON DELETE SET NULL
 );
@@ -363,6 +363,11 @@ database cannot require a resource at insert time. Instead,
 deleted or reassigned to another booking while its booking exists, and the `bookings_without_resource` view
 exposes any booking that has none. The service layer must insert a booking and
 its resources in one transaction, and tests assert the view stays empty.
+
+Course bookings are protected from both sides: a user who has booked on behalf
+of a course cannot be changed to a Student (`user_has_course_bookings`), and a
+course that has bookings cannot be deleted (`bookings.course_id` is
+`ON DELETE RESTRICT`), so a course booking never silently becomes a personal one.
 
 The service layer must still enforce business rules that depend on context,
 including:

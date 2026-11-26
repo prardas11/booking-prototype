@@ -1233,3 +1233,39 @@ def test_last_resource_cannot_be_reassigned_to_another_booking(connection):
             "UPDATE booking_resource SET booking_id = ? WHERE booking_id = ?",
             (second, first),
         )
+
+
+def test_user_with_course_bookings_cannot_be_demoted_to_student(connection):
+    staff_id, resource_id, course_id, status_id = _course_fixture(connection)
+    _insert_course_booking(
+        connection, staff_id, resource_id, course_id, status_id, "2026-04-20", "09:00", "10:00"
+    )
+
+    with pytest.raises(sqlite3.IntegrityError, match="user_has_course_bookings"):
+        connection.execute("UPDATE users SET user_type = 'Student' WHERE user_id = ?", (staff_id,))
+
+
+def test_staff_without_course_bookings_can_change_type(connection):
+    staff_id, _, _, _ = _course_fixture(connection)
+
+    connection.execute("UPDATE users SET user_type = 'Student' WHERE user_id = ?", (staff_id,))
+    connection.execute("UPDATE users SET user_type = 'Manager' WHERE user_id = ?", (staff_id,))
+
+
+def test_course_with_bookings_cannot_be_deleted(connection):
+    staff_id, resource_id, course_id, status_id = _course_fixture(connection)
+    booking_id = _insert_course_booking(
+        connection, staff_id, resource_id, course_id, status_id, "2026-04-20", "09:00", "10:00"
+    )
+
+    with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
+        connection.execute("DELETE FROM course WHERE course_id = ?", (course_id,))
+    assert connection.execute(
+        "SELECT course_id FROM bookings WHERE booking_id = ?", (booking_id,)
+    ).fetchone()[0] == course_id
+
+
+def test_course_without_bookings_can_be_deleted(connection):
+    _, _, course_id, _ = _course_fixture(connection)
+
+    connection.execute("DELETE FROM course WHERE course_id = ?", (course_id,))

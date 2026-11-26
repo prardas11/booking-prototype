@@ -139,7 +139,7 @@ CREATE TABLE bookings (
     FOREIGN KEY (approved_by)
         REFERENCES users (user_id) ON DELETE SET NULL,
     FOREIGN KEY (course_id)
-        REFERENCES course (course_id) ON DELETE SET NULL,
+        REFERENCES course (course_id) ON DELETE RESTRICT,
     FOREIGN KEY (slot_id)
         REFERENCES session_slot (slot_id) ON DELETE SET NULL
 );
@@ -605,6 +605,19 @@ WHEN NEW.course_id IS NOT NULL
     ) NOT IN ('Staff', 'Manager')
 BEGIN
     SELECT RAISE(ABORT, 'course_booking_requires_staff_or_manager');
+END;
+
+CREATE TRIGGER users_course_booking_requires_staff_or_manager_update
+BEFORE UPDATE OF user_type ON users
+WHEN NEW.user_type NOT IN ('Staff', 'Manager')
+ AND EXISTS (
+    SELECT 1
+    FROM bookings
+    WHERE user_id = NEW.user_id
+      AND course_id IS NOT NULL
+ )
+BEGIN
+    SELECT RAISE(ABORT, 'user_has_course_bookings');
 END;
 
 CREATE VIEW booking_report AS
