@@ -360,7 +360,7 @@ Further triggers enforce rules that must hold even for direct SQL access:
 A booking may hold several resources (for example a room and equipment), so the
 database cannot require a resource at insert time. Instead,
 `booking_requires_resource` stops the last `booking_resource` row from being
-deleted while its booking exists, and the `bookings_without_resource` view
+deleted or reassigned to another booking while its booking exists, and the `bookings_without_resource` view
 exposes any booking that has none. The service layer must insert a booking and
 its resources in one transaction, and tests assert the view stays empty.
 

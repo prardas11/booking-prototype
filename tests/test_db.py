@@ -1220,3 +1220,16 @@ def test_bookings_without_resource_view_lists_orphans(connection):
     ).lastrowid
 
     assert [row[0] for row in connection.execute("SELECT booking_id FROM bookings_without_resource")] == [orphan]
+
+
+def test_last_resource_cannot_be_reassigned_to_another_booking(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    other_resource = _insert_second_resource(connection)
+    first = _booking_id(connection, user_id, resource_id, status_id)
+    second = _booking_id(connection, user_id, other_resource, status_id)
+
+    with pytest.raises(sqlite3.IntegrityError, match="booking_requires_resource"):
+        connection.execute(
+            "UPDATE booking_resource SET booking_id = ? WHERE booking_id = ?",
+            (second, first),
+        )

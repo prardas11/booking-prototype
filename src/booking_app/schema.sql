@@ -571,6 +571,20 @@ BEGIN
     SELECT RAISE(ABORT, 'booking_requires_resource');
 END;
 
+CREATE TRIGGER booking_resource_keeps_last_resource_update
+BEFORE UPDATE OF booking_id ON booking_resource
+WHEN NEW.booking_id <> OLD.booking_id
+ AND EXISTS (SELECT 1 FROM bookings WHERE booking_id = OLD.booking_id)
+ AND NOT EXISTS (
+    SELECT 1
+    FROM booking_resource other_resource
+    WHERE other_resource.booking_id = OLD.booking_id
+      AND other_resource.resource_id <> OLD.resource_id
+ )
+BEGIN
+    SELECT RAISE(ABORT, 'booking_requires_resource');
+END;
+
 CREATE TRIGGER bookings_course_booking_requires_staff_or_manager_insert
 BEFORE INSERT ON bookings
 WHEN NEW.course_id IS NOT NULL
