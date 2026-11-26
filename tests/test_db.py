@@ -130,7 +130,7 @@ def _insert_booking_prerequisites(connection):
         """,
         (
             department_id,
-            "TEST001",
+            "STU000001",
             "Test Student",
             "test.student@example.edu",
             "07123000000",
@@ -139,7 +139,7 @@ def _insert_booking_prerequisites(connection):
     )
     user_id = connection.execute(
         "SELECT user_id FROM users WHERE user_institutional_id = ?",
-        ("TEST001",),
+        ("STU000001",),
     ).fetchone()[0]
     resource_type_id = connection.execute(
         "SELECT resource_type_id FROM resource_type WHERE resource_type_name = ?",
@@ -973,7 +973,7 @@ def test_terminal_statuses_cannot_transition(connection, terminal):
     user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
     booking_id = _booking_id(connection, user_id, resource_id, _status_id(connection, terminal))
 
-    with pytest.raises(sqlite3.IntegrityError, match="invalid_status_transition"):
+    with pytest.raises(sqlite3.IntegrityError, match="invalid_status_transition|cancelled_at_requires_cancelled"):
         connection.execute(
             "UPDATE bookings SET booking_status_id = ? WHERE booking_id = ?",
             (_status_id(connection, "Booked"), booking_id),
@@ -1248,8 +1248,14 @@ def test_user_with_course_bookings_cannot_be_demoted_to_student(connection):
 def test_staff_without_course_bookings_can_change_type(connection):
     staff_id, _, _, _ = _course_fixture(connection)
 
-    connection.execute("UPDATE users SET user_type = 'Student' WHERE user_id = ?", (staff_id,))
-    connection.execute("UPDATE users SET user_type = 'Manager' WHERE user_id = ?", (staff_id,))
+    connection.execute(
+        "UPDATE users SET user_type = 'Student', user_institutional_id = 'STU000042' WHERE user_id = ?",
+        (staff_id,),
+    )
+    connection.execute(
+        "UPDATE users SET user_type = 'Manager', user_institutional_id = 'MGR000042' WHERE user_id = ?",
+        (staff_id,),
+    )
 
 
 def test_course_with_bookings_cannot_be_deleted(connection):
@@ -1269,3 +1275,128 @@ def test_course_without_bookings_can_be_deleted(connection):
     _, _, course_id, _ = _course_fixture(connection)
 
     connection.execute("DELETE FROM course WHERE course_id = ?", (course_id,))
+
+
+@pytest.mark.parametrize(
+    ("user_type", "institutional_id"),
+    [
+        ("Student", "junk"),
+        ("Student", "STF000001"),  # prefix of another role
+        ("Student", "STU12345"),  # too short
+        ("Staff", "STF1234567"),  # too long
+        ("Manager", "STU000001"),
+    ],
+)
+def test_institutional_id_must_match_role_format(connection, user_type, institutional_id):
+    department_id = _insert_booking_prerequisites(connection) and connection.execute(
+        "SELECT department_id FROM department"
+    ).fetchone()[0]
+
+    with pytest.raises(sqlite3.IntegrityError):
+        connection.execute(
+            """
+            INSERT INTO users (
+                department_id, user_institutional_id, user_display_name, user_email, user_type
+            )
+            VALUES (?, ?, 'X', 'x@example.edu', ?)
+            """,
+            (department_id, institutional_id, user_type),
+        )
+
+
+def test_user_email_is_unique_ignoring_case(connection):
+    user_id, _, _ = _insert_booking_prerequisites(connection)
+
+    with pytest.raises(sqlite3.IntegrityError, match="UNIQUE"):
+        connection.execute(
+            """
+            INSERT INTO users (
+                department_id, user_institutional_id, user_display_name, user_email, user_type
+            )
+            SELECT department_id, 'STU000777', 'Dup', UPPER(user_email), 'Student'
+            FROM users WHERE user_id = ?
+            """,
+            (user_id,),
+        )
+
+
+def test_booking_quantity_cannot_exceed_resource_capacity(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    booking_id = _booking_id(connection, user_id, resource_id, status_id)
+    other_resource = _insert_second_resource(connection)
+    # resource capacity is 4
+    with pytest.raises(sqlite3.IntegrityError, match="quantity_exceeds_capacity"):
+        connection.execute(
+            "INSERT INTO booking_resource (booking_id, resource_id, quantity) VALUES (?, ?, 5)",
+            (booking_id, other_resource),
+        )
+    connection.execute(
+        "INSERT INTO booking_resource (booking_id, resource_id, quantity) VALUES (?, ?, 4)",
+        (booking_id, other_resource),
+    )
+    with pytest.raises(sqlite3.IntegrityError, match="quantity_exceeds_capacity"):
+        connection.execute(
+            "UPDATE booking_resource SET quantity = 5 WHERE booking_id = ? AND resource_id = ?",
+            (booking_id, other_resource),
+        )
+
+
+def test_resource_capacity_cannot_exceed_resource_type_maximum(connection):
+    _, resource_id, _ = _insert_booking_prerequisites(connection)
+    # Study Room maximum is 12
+    with pytest.raises(sqlite3.IntegrityError, match="capacity_exceeds_type_maximum"):
+        connection.execute("UPDATE resources SET capacity = 13 WHERE resource_id = ?", (resource_id,))
+    connection.execute("UPDATE resources SET capacity = 12 WHERE resource_id = ?", (resource_id,))
+
+
+def test_cancelling_sets_cancelled_at_and_updated_at(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    booking_id = _booking_id(connection, user_id, resource_id, status_id)
+    connection.execute(
+        "UPDATE bookings SET created_at = '2000-01-01 00:00:00', updated_at = '2000-01-01 00:00:00' WHERE booking_id = ?",
+        (booking_id,),
+    )
+    assert connection.execute(
+        "SELECT cancelled_at FROM bookings WHERE booking_id = ?", (booking_id,)
+    ).fetchone()[0] is None
+
+    connection.execute(
+        "UPDATE bookings SET booking_status_id = ? WHERE booking_id = ?",
+        (_status_id(connection, "Cancelled"), booking_id),
+    )
+
+    cancelled_at, updated_at = connection.execute(
+        "SELECT cancelled_at, updated_at FROM bookings WHERE booking_id = ?", (booking_id,)
+    ).fetchone()
+    assert cancelled_at is not None
+    assert updated_at > "2000-01-01 00:00:00"
+
+
+def test_cancelled_booking_inserted_without_timestamp_gets_one(connection):
+    user_id, resource_id, _ = _insert_booking_prerequisites(connection)
+    booking_id = _booking_id(connection, user_id, resource_id, _status_id(connection, "Cancelled"))
+
+    assert connection.execute(
+        "SELECT cancelled_at FROM bookings WHERE booking_id = ?", (booking_id,)
+    ).fetchone()[0] is not None
+
+
+def test_cancelled_at_is_rejected_on_non_cancelled_booking(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    booking_id = _booking_id(connection, user_id, resource_id, status_id)
+
+    with pytest.raises(sqlite3.IntegrityError, match="cancelled_at_requires_cancelled"):
+        connection.execute(
+            "UPDATE bookings SET cancelled_at = '2026-01-01 00:00:00' WHERE booking_id = ?",
+            (booking_id,),
+        )
+    with pytest.raises(sqlite3.IntegrityError, match="cancelled_at_requires_cancelled"):
+        connection.execute(
+            """
+            INSERT INTO bookings (
+                user_id, booking_date, start_time, end_time, booking_status_id, cancelled_at
+            )
+            VALUES (?, '2026-04-15', '12:00', '13:00', ?, '2026-01-01 00:00:00')
+            """,
+            (user_id, status_id),
+        )

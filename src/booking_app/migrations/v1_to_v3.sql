@@ -34,9 +34,13 @@ FROM courses;
 CREATE TABLE users_new (
     user_id INTEGER PRIMARY KEY,
     department_id INTEGER NOT NULL,
-    user_institutional_id TEXT NOT NULL UNIQUE,
+    user_institutional_id TEXT NOT NULL UNIQUE CHECK (
+        (user_type = 'Student' AND user_institutional_id GLOB 'STU[0-9][0-9][0-9][0-9][0-9][0-9]')
+        OR (user_type = 'Staff' AND user_institutional_id GLOB 'STF[0-9][0-9][0-9][0-9][0-9][0-9]')
+        OR (user_type = 'Manager' AND user_institutional_id GLOB 'MGR[0-9][0-9][0-9][0-9][0-9][0-9]')
+    ),
     user_display_name TEXT NOT NULL,
-    user_email TEXT NOT NULL UNIQUE,
+    user_email TEXT NOT NULL COLLATE NOCASE UNIQUE,
     user_phone TEXT,
     user_type TEXT NOT NULL CHECK (user_type IN ('Student', 'Staff', 'Manager')),
     course_id INTEGER,
@@ -760,6 +764,100 @@ WHEN NEW.booking_id <> OLD.booking_id
  )
 BEGIN
     SELECT RAISE(ABORT, 'booking_requires_resource');
+END;
+
+CREATE TRIGGER resources_capacity_within_type_insert
+BEFORE INSERT ON resources
+WHEN NEW.capacity > (
+    SELECT resource_max_capacity
+    FROM resource_type
+    WHERE resource_type_id = NEW.resource_type_id
+)
+BEGIN
+    SELECT RAISE(ABORT, 'capacity_exceeds_type_maximum');
+END;
+
+CREATE TRIGGER resources_capacity_within_type_update
+BEFORE UPDATE OF capacity, resource_type_id ON resources
+WHEN NEW.capacity > (
+    SELECT resource_max_capacity
+    FROM resource_type
+    WHERE resource_type_id = NEW.resource_type_id
+)
+BEGIN
+    SELECT RAISE(ABORT, 'capacity_exceeds_type_maximum');
+END;
+
+CREATE TRIGGER booking_resource_quantity_within_capacity_insert
+BEFORE INSERT ON booking_resource
+WHEN NEW.quantity > (SELECT capacity FROM resources WHERE resource_id = NEW.resource_id)
+BEGIN
+    SELECT RAISE(ABORT, 'quantity_exceeds_capacity');
+END;
+
+CREATE TRIGGER booking_resource_quantity_within_capacity_update
+BEFORE UPDATE OF resource_id, quantity ON booking_resource
+WHEN NEW.quantity > (SELECT capacity FROM resources WHERE resource_id = NEW.resource_id)
+BEGIN
+    SELECT RAISE(ABORT, 'quantity_exceeds_capacity');
+END;
+
+CREATE TRIGGER bookings_cancelled_at_insert
+AFTER INSERT ON bookings
+WHEN NEW.cancelled_at IS NULL
+ AND (
+    SELECT booking_status_text
+    FROM booking_statuses
+    WHERE booking_status_id = NEW.booking_status_id
+ ) = 'Cancelled'
+BEGIN
+    UPDATE bookings SET cancelled_at = CURRENT_TIMESTAMP WHERE booking_id = NEW.booking_id;
+END;
+
+CREATE TRIGGER bookings_cancelled_at_update
+AFTER UPDATE OF booking_status_id ON bookings
+WHEN NEW.cancelled_at IS NULL
+ AND (
+    SELECT booking_status_text
+    FROM booking_statuses
+    WHERE booking_status_id = NEW.booking_status_id
+ ) = 'Cancelled'
+BEGIN
+    UPDATE bookings SET cancelled_at = CURRENT_TIMESTAMP WHERE booking_id = NEW.booking_id;
+END;
+
+CREATE TRIGGER bookings_cancelled_at_requires_cancelled_insert
+BEFORE INSERT ON bookings
+WHEN NEW.cancelled_at IS NOT NULL
+ AND (
+    SELECT booking_status_text
+    FROM booking_statuses
+    WHERE booking_status_id = NEW.booking_status_id
+ ) <> 'Cancelled'
+BEGIN
+    SELECT RAISE(ABORT, 'cancelled_at_requires_cancelled');
+END;
+
+CREATE TRIGGER bookings_cancelled_at_requires_cancelled_update
+BEFORE UPDATE OF cancelled_at, booking_status_id ON bookings
+WHEN NEW.cancelled_at IS NOT NULL
+ AND (
+    SELECT booking_status_text
+    FROM booking_statuses
+    WHERE booking_status_id = NEW.booking_status_id
+ ) <> 'Cancelled'
+BEGIN
+    SELECT RAISE(ABORT, 'cancelled_at_requires_cancelled');
+END;
+
+CREATE TRIGGER bookings_touch_updated_at
+AFTER UPDATE OF
+    user_id, booking_date, start_time, end_time, booking_status_id,
+    booking_reason, approved_by, course_id, slot_id
+ON bookings
+WHEN NEW.updated_at = OLD.updated_at
+BEGIN
+    UPDATE bookings SET updated_at = CURRENT_TIMESTAMP WHERE booking_id = NEW.booking_id;
 END;
 
 CREATE TRIGGER bookings_course_booking_requires_staff_or_manager_insert

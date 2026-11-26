@@ -165,9 +165,9 @@ CREATE TABLE course (
 CREATE TABLE users (
     user_id INTEGER PRIMARY KEY,
     department_id INTEGER NOT NULL,
-    user_institutional_id TEXT NOT NULL UNIQUE,
+    user_institutional_id TEXT NOT NULL UNIQUE,  -- prefix matches user_type: STU/STF/MGR + 6 digits
     user_display_name TEXT NOT NULL,
-    user_email TEXT NOT NULL UNIQUE,
+    user_email TEXT NOT NULL COLLATE NOCASE UNIQUE,
     user_phone TEXT,
     user_type TEXT NOT NULL CHECK (user_type IN ('Student', 'Staff', 'Manager')),
     course_id INTEGER,
@@ -368,6 +368,17 @@ Course bookings are protected from both sides: a user who has booked on behalf
 of a course cannot be changed to a Student (`user_has_course_bookings`), and a
 course that has bookings cannot be deleted (`bookings.course_id` is
 `ON DELETE RESTRICT`), so a course booking never silently becomes a personal one.
+
+Data-quality rules are also enforced in the database:
+
+- `users.user_institutional_id` must match its role (`STU`, `STF` or `MGR` plus
+  six digits), and `user_email` is unique ignoring case,
+- `booking_resource.quantity` cannot exceed `resources.capacity`
+  (`quantity_exceeds_capacity`), and `resources.capacity` cannot exceed the
+  type's `resource_max_capacity` (`capacity_exceeds_type_maximum`),
+- `cancelled_at` is filled automatically when a booking becomes Cancelled and
+  is rejected on any other status (`cancelled_at_requires_cancelled`),
+- and `updated_at` is refreshed whenever a booking's data columns change.
 
 The service layer must still enforce business rules that depend on context,
 including:
