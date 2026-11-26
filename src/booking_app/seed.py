@@ -434,7 +434,9 @@ def _has_active_conflict(
     booking_date: date,
     start_time: str,
     end_time: str,
+    slot_id: int | None = None,
 ) -> bool:
+    # Bookings that share a session slot are attendees of one session, not a clash.
     return (
         connection.execute(
             """
@@ -448,6 +450,7 @@ def _has_active_conflict(
                   AND s.booking_status_text IN (?, ?, ?)
                   AND ? < b.end_time
                   AND ? > b.start_time
+                  AND (? IS NULL OR b.slot_id IS NULL OR b.slot_id <> ?)
             )
             """,
             (
@@ -456,6 +459,8 @@ def _has_active_conflict(
                 *_ACTIVE_STATUSES,
                 start_time,
                 end_time,
+                slot_id,
+                slot_id,
             ),
         ).fetchone()[0]
         == 1
@@ -534,6 +539,7 @@ def seed_database(
             rng.choice(resources) for _ in range(CANCELLED_COUNT)
         )
         statuses = _booking_statuses(rng)
+        slot_attendees: dict[int, set[int]] = {}
         rng.shuffle(resource_assignments)
         for resource_id, status in zip(resource_assignments, statuses):
             booking_status_id = (
@@ -558,7 +564,7 @@ def seed_database(
                     booking_date, start_time, end_time = _choose_slot(rng)
                     slot_id = None
                 if status == "Cancelled" or not _has_active_conflict(
-                    connection, resource_id, booking_date, start_time, end_time
+                    connection, resource_id, booking_date, start_time, end_time, slot_id
                 ):
                     break
             else:
@@ -577,6 +583,16 @@ def seed_database(
                 user_id = rng.choice(staff_or_manager_user_ids)
                 course_id = rng.choice(course_ids)
                 course_booking_target -= 1
+
+            if slot_id is not None and status != "Cancelled":
+                # A user attends a given slot at most once.
+                attendees = slot_attendees.setdefault(slot_id, set())
+                user_pool = (
+                    staff_or_manager_user_ids if course_id else bookable_user_ids
+                )
+                while user_id in attendees:
+                    user_id = rng.choice(user_pool)
+                attendees.add(user_id)
 
             booking_start = datetime.combine(
                 booking_date, time.fromisoformat(start_time)

@@ -61,7 +61,7 @@ def migrate_database(connection: sqlite3.Connection) -> bool:
             "Database schema is neither current nor recognized legacy schema"
         )
 
-    migration_path = Path(__file__).with_name("migrations").joinpath("v1_to_v2.sql")
+    migration_path = Path(__file__).with_name("migrations").joinpath("v1_to_v3.sql")
     connection.executescript(migration_path.read_text(encoding="utf-8"))
     return True
 

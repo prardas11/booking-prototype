@@ -387,13 +387,18 @@ WHEN (
       AND existing_status.booking_status_text IN ('Booked', 'Attended', 'No-show')
       AND new_booking.start_time < existing_booking.end_time
       AND new_booking.end_time > existing_booking.start_time
+      AND (
+            new_booking.slot_id IS NULL
+            OR existing_booking.slot_id IS NULL
+            OR new_booking.slot_id <> existing_booking.slot_id
+      )
  )
 BEGIN
     SELECT RAISE(ABORT, 'booking_conflict');
 END;
 
 CREATE TRIGGER bookings_no_active_overlap_update
-BEFORE UPDATE OF booking_date, start_time, end_time, booking_status_id ON bookings
+BEFORE UPDATE OF booking_date, start_time, end_time, booking_status_id, slot_id ON bookings
 WHEN (
     SELECT booking_status_text
     FROM booking_statuses
@@ -414,9 +419,160 @@ WHEN (
       AND existing_status.booking_status_text IN ('Booked', 'Attended', 'No-show')
       AND NEW.start_time < existing_booking.end_time
       AND NEW.end_time > existing_booking.start_time
+      AND (
+            NEW.slot_id IS NULL
+            OR existing_booking.slot_id IS NULL
+            OR NEW.slot_id <> existing_booking.slot_id
+      )
  )
 BEGIN
     SELECT RAISE(ABORT, 'booking_conflict');
+END;
+
+CREATE TRIGGER bookings_slot_alignment_insert
+BEFORE INSERT ON bookings
+WHEN NEW.slot_id IS NOT NULL
+ AND NOT EXISTS (
+    SELECT 1
+    FROM session_slot slot
+    WHERE slot.slot_id = NEW.slot_id
+      AND slot.session_date = NEW.booking_date
+      AND slot.start_time = NEW.start_time
+      AND slot.end_time = NEW.end_time
+ )
+BEGIN
+    SELECT RAISE(ABORT, 'slot_mismatch');
+END;
+
+CREATE TRIGGER bookings_slot_alignment_update
+BEFORE UPDATE OF slot_id, booking_date, start_time, end_time ON bookings
+WHEN NEW.slot_id IS NOT NULL
+ AND NOT EXISTS (
+    SELECT 1
+    FROM session_slot slot
+    WHERE slot.slot_id = NEW.slot_id
+      AND slot.session_date = NEW.booking_date
+      AND slot.start_time = NEW.start_time
+      AND slot.end_time = NEW.end_time
+ )
+BEGIN
+    SELECT RAISE(ABORT, 'slot_mismatch');
+END;
+
+CREATE TRIGGER booking_resource_slot_resource_insert
+BEFORE INSERT ON booking_resource
+WHEN EXISTS (
+    SELECT 1
+    FROM bookings booking
+    JOIN session_slot slot ON slot.slot_id = booking.slot_id
+    WHERE booking.booking_id = NEW.booking_id
+      AND slot.resource_id <> NEW.resource_id
+)
+BEGIN
+    SELECT RAISE(ABORT, 'slot_mismatch');
+END;
+
+CREATE TRIGGER booking_resource_slot_resource_update
+BEFORE UPDATE OF booking_id, resource_id ON booking_resource
+WHEN EXISTS (
+    SELECT 1
+    FROM bookings booking
+    JOIN session_slot slot ON slot.slot_id = booking.slot_id
+    WHERE booking.booking_id = NEW.booking_id
+      AND slot.resource_id <> NEW.resource_id
+)
+BEGIN
+    SELECT RAISE(ABORT, 'slot_mismatch');
+END;
+
+CREATE TRIGGER bookings_slot_capacity_insert
+BEFORE INSERT ON bookings
+WHEN NEW.slot_id IS NOT NULL
+ AND (
+    SELECT booking_status_text
+    FROM booking_statuses
+    WHERE booking_status_id = NEW.booking_status_id
+ ) <> 'Cancelled'
+ AND (
+    SELECT COUNT(*)
+    FROM bookings existing_booking
+    JOIN booking_statuses existing_status
+        ON existing_status.booking_status_id = existing_booking.booking_status_id
+    WHERE existing_booking.slot_id = NEW.slot_id
+      AND existing_status.booking_status_text IN ('Booked', 'Attended', 'No-show')
+ ) >= COALESCE(
+    (SELECT max_attendees FROM session_slot WHERE slot_id = NEW.slot_id),
+    0
+ )
+BEGIN
+    SELECT RAISE(ABORT, 'slot_full');
+END;
+
+CREATE TRIGGER bookings_slot_capacity_update
+BEFORE UPDATE OF slot_id, booking_status_id ON bookings
+WHEN NEW.slot_id IS NOT NULL
+ AND (
+    SELECT booking_status_text
+    FROM booking_statuses
+    WHERE booking_status_id = NEW.booking_status_id
+ ) <> 'Cancelled'
+ AND (
+    SELECT COUNT(*)
+    FROM bookings existing_booking
+    JOIN booking_statuses existing_status
+        ON existing_status.booking_status_id = existing_booking.booking_status_id
+    WHERE existing_booking.slot_id = NEW.slot_id
+      AND existing_booking.booking_id <> NEW.booking_id
+      AND existing_status.booking_status_text IN ('Booked', 'Attended', 'No-show')
+ ) >= COALESCE(
+    (SELECT max_attendees FROM session_slot WHERE slot_id = NEW.slot_id),
+    0
+ )
+BEGIN
+    SELECT RAISE(ABORT, 'slot_full');
+END;
+
+CREATE TRIGGER bookings_slot_duplicate_attendee_insert
+BEFORE INSERT ON bookings
+WHEN NEW.slot_id IS NOT NULL
+ AND (
+    SELECT booking_status_text
+    FROM booking_statuses
+    WHERE booking_status_id = NEW.booking_status_id
+ ) <> 'Cancelled'
+ AND EXISTS (
+    SELECT 1
+    FROM bookings existing_booking
+    JOIN booking_statuses existing_status
+        ON existing_status.booking_status_id = existing_booking.booking_status_id
+    WHERE existing_booking.slot_id = NEW.slot_id
+      AND existing_booking.user_id = NEW.user_id
+      AND existing_status.booking_status_text IN ('Booked', 'Attended', 'No-show')
+ )
+BEGIN
+    SELECT RAISE(ABORT, 'slot_duplicate_attendee');
+END;
+
+CREATE TRIGGER bookings_slot_duplicate_attendee_update
+BEFORE UPDATE OF user_id, slot_id, booking_status_id ON bookings
+WHEN NEW.slot_id IS NOT NULL
+ AND (
+    SELECT booking_status_text
+    FROM booking_statuses
+    WHERE booking_status_id = NEW.booking_status_id
+ ) <> 'Cancelled'
+ AND EXISTS (
+    SELECT 1
+    FROM bookings existing_booking
+    JOIN booking_statuses existing_status
+        ON existing_status.booking_status_id = existing_booking.booking_status_id
+    WHERE existing_booking.slot_id = NEW.slot_id
+      AND existing_booking.user_id = NEW.user_id
+      AND existing_booking.booking_id <> NEW.booking_id
+      AND existing_status.booking_status_text IN ('Booked', 'Attended', 'No-show')
+ )
+BEGIN
+    SELECT RAISE(ABORT, 'slot_duplicate_attendee');
 END;
 
 CREATE TRIGGER bookings_course_booking_requires_staff_or_manager_insert
@@ -491,7 +647,7 @@ GROUP BY
     d.department_name,
     strftime('%Y-%W', b.booking_date);
 
-PRAGMA user_version = 2;
+PRAGMA user_version = 3;
 
 COMMIT;
 PRAGMA foreign_keys = ON;

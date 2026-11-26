@@ -35,10 +35,17 @@ These rules define the expected behavior that the pytest suite should verify.
 
 ## Conflicts
 
-- **BR-20:** A create or update that would leave a booking active must be rejected when another active booking for the same resource and date overlaps it under `new_start < existing_end AND new_end > existing_start`.
+- **BR-20:** A create or update that would leave a booking active must be rejected when another active booking for the same resource and date overlaps it under `new_start < existing_end AND new_end > existing_start`. Bookings that share the same session slot are attendees of one session and do not conflict with each other (see BR-31 to BR-34).
 - **BR-21:** Booked, Attended, and No-show bookings are active for conflict checks, while Cancelled bookings are excluded.
 - **BR-22:** Adjacent bookings do not conflict when one booking ends exactly when the other begins.
 - **BR-23:** An update's conflict check must exclude the booking being updated, so a booking does not conflict with itself.
+
+## Session slots
+
+- **BR-31:** A session slot admits up to its `max_attendees` active bookings (Booked, Attended, No-show); one booking is one seat, and Cancelled bookings free their seat. A booking that would exceed the limit is rejected as `slot_full`.
+- **BR-32:** A slot-backed booking must use the slot's resource, date, start time and end time exactly; otherwise it is rejected as `slot_mismatch`.
+- **BR-33:** A user may hold at most one active booking per slot (`slot_duplicate_attendee`).
+- **BR-34:** Slot-backed bookings are still checked against ad-hoc bookings of the same resource under BR-20; only bookings sharing the same slot are exempt from each other.
 
 ## Deletion
 

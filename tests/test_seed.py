@@ -99,6 +99,11 @@ def test_seeded_bookings_have_no_active_conflicts(tmp_path):
               AND first.end_time > second.start_time
               AND first_status.booking_status_text IN ('Booked', 'Attended', 'No-show')
               AND second_status.booking_status_text IN ('Booked', 'Attended', 'No-show')
+              AND (
+                    first.slot_id IS NULL
+                    OR second.slot_id IS NULL
+                    OR first.slot_id <> second.slot_id
+              )
             """
         ).fetchone()[0]
         assert conflicts == 0
@@ -234,5 +239,39 @@ def test_course_behalf_bookings_are_created_by_staff_or_manager(tmp_path):
             """
         ).fetchone()[0]
         assert non_staff_or_manager == 0
+    finally:
+        connection.close()
+
+
+def test_seeded_slots_have_multiple_attendees_within_capacity(tmp_path):
+    connection = _seed_database(tmp_path / "attendees.db")
+    try:
+        assert connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM (
+                SELECT slot_id
+                FROM bookings b
+                JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id
+                WHERE b.slot_id IS NOT NULL
+                  AND s.booking_status_text IN ('Booked', 'Attended', 'No-show')
+                GROUP BY slot_id
+                HAVING COUNT(*) > 1
+            )
+            """
+        ).fetchone()[0] > 0
+        assert connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM session_slot sl
+            WHERE (
+                SELECT COUNT(*)
+                FROM bookings b
+                JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id
+                WHERE b.slot_id = sl.slot_id
+                  AND s.booking_status_text IN ('Booked', 'Attended', 'No-show')
+            ) > sl.max_attendees
+            """
+        ).fetchone()[0] == 0
     finally:
         connection.close()

@@ -334,14 +334,24 @@ booking is deleted so the deletion event remains.
 resource/time intervals through the composite `UNIQUE` constraint on
 `(resource_id, session_date, start_time, end_time)`.
 
+A session slot is a shared session: many bookings may reference the same
+`slot_id`, one per attendee. Database triggers (schema version 3) enforce that:
+
+- bookings sharing a `slot_id` are exempt from each other's overlap check, while
+  overlaps with ad-hoc bookings or other slots still raise `booking_conflict`,
+- active bookings per slot never exceed `session_slot.max_attendees`
+  (`slot_full`),
+- a slot-backed booking's date, times and resource match the slot
+  (`slot_mismatch`), so `slot_id` cannot be used to dodge conflict checks,
+- and a user holds at most one active booking per slot
+  (`slot_duplicate_attendee`).
+
 The service layer must still enforce business rules that depend on context,
 including:
 
 - opening-day logic (`weekday_open` / `weekend_open`),
-- slot increments and per-slot attendee limits,
-- authorisation rules for approval and cancellation,
-- and consistent alignment between `bookings` date/time fields and `slot_id`
-  when a slot-backed booking is used.
+- slot increments,
+- and authorisation rules for approval and cancellation.
 
 ## Privacy
 

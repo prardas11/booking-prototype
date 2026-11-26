@@ -335,7 +335,7 @@ def test_migrate_database_upgrades_legacy_schema_and_data():
         )
     }
     assert EXPECTED_TABLES <= tables
-    assert connection.execute("PRAGMA user_version").fetchone()[0] == 2
+    assert connection.execute("PRAGMA user_version").fetchone()[0] == 3
 
     migrated = connection.execute(
         """
@@ -784,3 +784,134 @@ def test_seminar_analytics_report_aggregates_course_bookings(connection):
     assert analytics_row[5] == 180
     assert analytics_row[6] == 0
     assert analytics_row[7] == 1
+
+
+def _insert_slot(connection, resource_id, max_attendees=2, start="09:00", end="10:00"):
+    return connection.execute(
+        """
+        INSERT INTO session_slot (resource_id, session_date, start_time, end_time, max_attendees)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (resource_id, "2026-04-15", start, end, max_attendees),
+    ).lastrowid
+
+
+def _insert_slot_booking(connection, user_id, resource_id, status_id, slot_id, start="09:00", end="10:00"):
+    cursor = connection.execute(
+        """
+        INSERT INTO bookings (
+            user_id, booking_date, start_time, end_time, booking_status_id, slot_id
+        )
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (user_id, "2026-04-15", start, end, status_id, slot_id),
+    )
+    connection.execute(
+        "INSERT INTO booking_resource (booking_id, resource_id, quantity) VALUES (?, ?, 1)",
+        (cursor.lastrowid, resource_id),
+    )
+    return cursor.lastrowid
+
+
+def _insert_extra_user(connection, number):
+    department_id = connection.execute("SELECT department_id FROM department").fetchone()[0]
+    return connection.execute(
+        """
+        INSERT INTO users (
+            department_id, user_institutional_id, user_display_name, user_email, user_type
+        )
+        VALUES (?, ?, ?, ?, 'Student')
+        """,
+        (department_id, f"STU9{number:05d}", f"Extra {number}", f"extra{number}@example.edu"),
+    ).lastrowid
+
+
+def test_session_slot_allows_multiple_attendees_up_to_capacity(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    slot_id = _insert_slot(connection, resource_id, max_attendees=2)
+    second_user = _insert_extra_user(connection, 1)
+    third_user = _insert_extra_user(connection, 2)
+
+    _insert_slot_booking(connection, user_id, resource_id, status_id, slot_id)
+    _insert_slot_booking(connection, second_user, resource_id, status_id, slot_id)
+
+    with pytest.raises(sqlite3.IntegrityError, match="slot_full"):
+        _insert_slot_booking(connection, third_user, resource_id, status_id, slot_id)
+
+
+def test_cancelled_slot_booking_frees_a_seat(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    slot_id = _insert_slot(connection, resource_id, max_attendees=1)
+    second_user = _insert_extra_user(connection, 1)
+    cancelled_id = connection.execute(
+        "SELECT booking_status_id FROM booking_statuses WHERE booking_status_text = 'Cancelled'"
+    ).fetchone()[0]
+
+    booking_id = _insert_slot_booking(connection, user_id, resource_id, status_id, slot_id)
+    with pytest.raises(sqlite3.IntegrityError, match="slot_full"):
+        _insert_slot_booking(connection, second_user, resource_id, status_id, slot_id)
+
+    connection.execute(
+        "UPDATE bookings SET booking_status_id = ? WHERE booking_id = ?",
+        (cancelled_id, booking_id),
+    )
+    _insert_slot_booking(connection, second_user, resource_id, status_id, slot_id)
+
+
+def test_reactivating_cancelled_slot_booking_respects_capacity(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    slot_id = _insert_slot(connection, resource_id, max_attendees=1)
+    second_user = _insert_extra_user(connection, 1)
+    cancelled_id = connection.execute(
+        "SELECT booking_status_id FROM booking_statuses WHERE booking_status_text = 'Cancelled'"
+    ).fetchone()[0]
+
+    first = _insert_slot_booking(connection, user_id, resource_id, cancelled_id, slot_id)
+    _insert_slot_booking(connection, second_user, resource_id, status_id, slot_id)
+
+    with pytest.raises(sqlite3.IntegrityError, match="slot_full"):
+        connection.execute(
+            "UPDATE bookings SET booking_status_id = ? WHERE booking_id = ?",
+            (status_id, first),
+        )
+
+
+def test_same_user_cannot_attend_a_slot_twice(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    slot_id = _insert_slot(connection, resource_id, max_attendees=5)
+
+    _insert_slot_booking(connection, user_id, resource_id, status_id, slot_id)
+    with pytest.raises(sqlite3.IntegrityError, match="slot_duplicate_attendee"):
+        _insert_slot_booking(connection, user_id, resource_id, status_id, slot_id)
+
+
+def test_slot_booking_must_match_slot_time_and_resource(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    slot_id = _insert_slot(connection, resource_id)
+
+    with pytest.raises(sqlite3.IntegrityError, match="slot_mismatch"):
+        _insert_slot_booking(
+            connection, user_id, resource_id, status_id, slot_id, start="09:30", end="10:30"
+        )
+
+    location_id = connection.execute("SELECT location_id FROM locations").fetchone()[0]
+    other_resource = connection.execute(
+        """
+        INSERT INTO resources (
+            location_id, resource_type_id, department_id, name, capacity, open_time, close_time
+        )
+        SELECT location_id, resource_type_id, department_id, 'Room 2', 4, '09:00', '18:00'
+        FROM resources LIMIT 1
+        """
+    ).lastrowid
+    with pytest.raises(sqlite3.IntegrityError, match="slot_mismatch"):
+        _insert_slot_booking(connection, user_id, other_resource, status_id, slot_id)
+
+
+def test_slot_attendees_still_conflict_with_adhoc_bookings(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    slot_id = _insert_slot(connection, resource_id)
+    _insert_slot_booking(connection, user_id, resource_id, status_id, slot_id)
+
+    with pytest.raises(sqlite3.IntegrityError, match="booking_conflict"):
+        _insert_booking(connection, user_id, resource_id, status_id, "09:00", "10:00")
