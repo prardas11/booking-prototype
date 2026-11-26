@@ -5,7 +5,12 @@ from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 from booking_app.config import CLOSING_TIME, OPENING_TIME
-from booking_app.db import get_connection, initialize_database, migrate_database
+from booking_app.db import (
+    check_foreign_keys,
+    get_connection,
+    initialize_database,
+    migrate_database,
+)
 
 
 DEFAULT_SEED = 42
@@ -683,6 +688,7 @@ def seed_database(
             )
 
         connection.commit()
+        check_foreign_keys(connection)
         return {
             "departments": len(DEPARTMENTS),
             "courses": len(COURSES),

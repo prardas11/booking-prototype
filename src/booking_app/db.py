@@ -52,6 +52,20 @@ def _existing_tables(connection: sqlite3.Connection) -> set[str]:
     }
 
 
+def check_foreign_keys(connection: sqlite3.Connection) -> None:
+    """Raise if any row breaks a foreign key.
+
+    SQLite enforces foreign keys per connection, so a connection that did not
+    use get_connection() may have written orphan rows.
+    """
+    violations = connection.execute("PRAGMA foreign_key_check").fetchall()
+    if violations:
+        tables = ", ".join(sorted({row[0] for row in violations}))
+        raise sqlite3.IntegrityError(
+            f"{len(violations)} foreign key violation(s) found in: {tables}"
+        )
+
+
 def migrate_database(connection: sqlite3.Connection) -> bool:
     tables = _existing_tables(connection)
     if _CURRENT_TABLES <= tables:
@@ -64,6 +78,7 @@ def migrate_database(connection: sqlite3.Connection) -> bool:
 
     migration_path = Path(__file__).with_name("migrations").joinpath("v1_to_v3.sql")
     connection.executescript(migration_path.read_text(encoding="utf-8"))
+    check_foreign_keys(connection)
     return True
 
 

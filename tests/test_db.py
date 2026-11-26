@@ -3,7 +3,12 @@ from pathlib import Path
 
 import pytest
 
-from booking_app.db import get_connection, initialize_database, migrate_database
+from booking_app.db import (
+    check_foreign_keys,
+    get_connection,
+    initialize_database,
+    migrate_database,
+)
 
 
 EXPECTED_TABLES = {
@@ -1766,3 +1771,39 @@ def test_booking_report_shows_who_the_booking_is_for(connection):
     ).fetchone()
 
     assert tuple(row) == ("Staff 42", "Extra 1")
+
+
+def test_check_foreign_keys_passes_on_a_clean_database(connection):
+    check_foreign_keys(connection)
+
+
+def test_check_foreign_keys_detects_rows_written_without_enforcement(tmp_path: Path):
+    path = tmp_path / "orphans.sqlite3"
+    enforced = get_connection(path)
+    initialize_database(enforced)
+    enforced.close()
+
+    plain = sqlite3.connect(path)  # foreign keys are off on a plain connection
+    plain.execute("INSERT INTO booking_resource (booking_id, resource_id, quantity) VALUES (999, 999, 1)")
+    plain.commit()
+
+    with pytest.raises(sqlite3.IntegrityError, match="booking_resource"):
+        check_foreign_keys(plain)
+    plain.close()
+
+
+def test_audit_and_booking_timestamps_use_local_time(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    booking_id = _booking_id(connection, user_id, resource_id, status_id)
+    connection.execute(
+        "UPDATE bookings SET booking_status_id = ? WHERE booking_id = ?",
+        (_status_id(connection, "Cancelled"), booking_id),
+    )
+    expected = connection.execute("SELECT date('now', 'localtime')").fetchone()[0]
+
+    created_at, cancelled_at = connection.execute(
+        "SELECT created_at, cancelled_at FROM bookings WHERE booking_id = ?", (booking_id,)
+    ).fetchone()
+
+    assert created_at.startswith(expected)
+    assert cancelled_at.startswith(expected)

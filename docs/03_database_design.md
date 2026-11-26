@@ -269,8 +269,8 @@ CREATE TABLE bookings (
     ),
     booking_status_id INTEGER NOT NULL,
     booking_reason TEXT,
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     cancelled_at TEXT,
     approved_by INTEGER,
     course_id INTEGER,
@@ -307,7 +307,7 @@ CREATE TABLE audit_log (
     action TEXT NOT NULL CHECK (action IN ('CREATE', 'UPDATE', 'CANCEL', 'DELETE', 'APPROVE')),
     booking_id INTEGER,
     change_summary TEXT,
-    changed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    changed_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     FOREIGN KEY (actor_user_id)
         REFERENCES users (user_id) ON DELETE RESTRICT,
     FOREIGN KEY (booking_id)
@@ -408,6 +408,17 @@ Calendar and session-slot lifecycle rules:
   every week in range, so a week with no bookings shows `suppressed` rather
   than a missing row.
 
+Time and connections:
+
+- booking dates and times are naive local campus time, and the stamps
+  `created_at`, `updated_at`, `cancelled_at` and `changed_at` also use local
+  time (`datetime('now', 'localtime')`), so they agree with the "today" checks;
+  the one hour a year repeated by a clock change is accepted,
+- and SQLite enforces foreign keys per connection, so always open the database
+  with `get_connection()`. `check_foreign_keys()` runs `PRAGMA
+  foreign_key_check` and raises on any orphan row; the seed and the migration
+  call it, and the app should call it at startup.
+
 Data-quality rules are also enforced in the database:
 
 - `users.user_institutional_id` must match its role (`STU`, `STF` or `MGR` plus
@@ -450,3 +461,5 @@ reports shown to users should read the masked view. Weeks are Monday-start
 - `slot_id` in `bookings` is nullable to support both slot-backed and ad-hoc
   bookings during transition.
 - Audit rows are written in the same transaction as booking changes.
+- Differencing across a masked view and a visible total (for example department total minus visible courses) can reveal a suppressed count; complementary suppression is out of scope for this
+  prototype.

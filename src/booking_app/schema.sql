@@ -148,8 +148,8 @@ CREATE TABLE bookings (
     ),
     booking_status_id INTEGER NOT NULL,
     booking_reason TEXT,
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     cancelled_at TEXT,
     approved_by INTEGER,
     course_id INTEGER,
@@ -186,7 +186,7 @@ CREATE TABLE audit_log (
     action TEXT NOT NULL CHECK (action IN ('CREATE', 'UPDATE', 'CANCEL', 'DELETE', 'APPROVE')),
     booking_id INTEGER,
     change_summary TEXT,
-    changed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    changed_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     FOREIGN KEY (actor_user_id)
         REFERENCES users (user_id) ON DELETE RESTRICT,
     FOREIGN KEY (booking_id)
@@ -754,7 +754,7 @@ WHEN NEW.cancelled_at IS NULL
     WHERE booking_status_id = NEW.booking_status_id
  ) = 'Cancelled'
 BEGIN
-    UPDATE bookings SET cancelled_at = CURRENT_TIMESTAMP WHERE booking_id = NEW.booking_id;
+    UPDATE bookings SET cancelled_at = datetime('now', 'localtime') WHERE booking_id = NEW.booking_id;
 END;
 
 CREATE TRIGGER bookings_cancelled_at_update
@@ -766,7 +766,7 @@ WHEN NEW.cancelled_at IS NULL
     WHERE booking_status_id = NEW.booking_status_id
  ) = 'Cancelled'
 BEGIN
-    UPDATE bookings SET cancelled_at = CURRENT_TIMESTAMP WHERE booking_id = NEW.booking_id;
+    UPDATE bookings SET cancelled_at = datetime('now', 'localtime') WHERE booking_id = NEW.booking_id;
 END;
 
 CREATE TRIGGER bookings_cancelled_at_requires_cancelled_insert
@@ -800,7 +800,7 @@ AFTER UPDATE OF
 ON bookings
 WHEN NEW.updated_at = OLD.updated_at
 BEGIN
-    UPDATE bookings SET updated_at = CURRENT_TIMESTAMP WHERE booking_id = NEW.booking_id;
+    UPDATE bookings SET updated_at = datetime('now', 'localtime') WHERE booking_id = NEW.booking_id;
 END;
 
 CREATE TRIGGER session_slot_reschedule_attendees
