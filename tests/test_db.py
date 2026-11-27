@@ -237,6 +237,43 @@ def test_schema_creates_every_documented_table(connection):
     assert EXPECTED_TABLES <= tables
 
 
+def test_resource_type_rejects_unsupported_values(connection):
+    with pytest.raises(sqlite3.IntegrityError, match="resource_type_name IN"):
+        connection.execute(
+            "INSERT INTO resource_type (resource_type_name, resource_max_capacity) "
+            "VALUES (?, ?)",
+            ("Quiet Pod", 4),
+        )
+
+
+def test_user_type_rejects_unsupported_values(connection):
+    connection.execute(
+        "INSERT INTO department (department_name) VALUES (?)", ("Engineering",)
+    )
+    department_id = connection.execute(
+        "SELECT department_id FROM department WHERE department_name = ?",
+        ("Engineering",),
+    ).fetchone()[0]
+
+    with pytest.raises(sqlite3.IntegrityError):
+        connection.execute(
+            """
+            INSERT INTO users (
+                department_id, user_institutional_id, user_display_name,
+                user_email, user_type
+            )
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                department_id,
+                "STU000001",
+                "Invalid User",
+                "invalid@example.edu",
+                "Tutor",
+            ),
+        )
+
+
 def test_get_connection_enforces_foreign_keys(tmp_path: Path):
     connection = get_connection(tmp_path / "foreign-keys.sqlite3")
     try:
