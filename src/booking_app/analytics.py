@@ -273,9 +273,10 @@ def privacy_safe_group_summary(
                 lambda s: int((s == "Cancelled").sum())
             ),
         }
-    ).sort_values("active_bookings", ascending=False)
+    )
     if groups is not None:
         counts = counts.reindex(groups, fill_value=0)
+    counts = counts.sort_values("active_bookings", ascending=False)
     small = counts["total_bookings"] < config.SUPPRESSION_THRESHOLD
     table = counts.astype(object)
     table.loc[small, :] = config.SUPPRESSED_LABEL

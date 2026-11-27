@@ -96,10 +96,24 @@ def test_zero_booking_reference_group_is_suppressed():
     frame = analytics.bookings_frame([_row(department="Engineering")])
 
     table = analytics.privacy_safe_group_summary(
-        frame, "department", groups=["Engineering", "Arts"]
+        frame, "department", groups=["Engineering", "Arts", "History"]
     ).set_index("department")
 
     assert (table.loc["Arts"] == config.SUPPRESSED_LABEL).all()
+    assert (table.loc["History"] == config.SUPPRESSED_LABEL).all()
+
+
+def test_reference_groups_remain_sorted_by_active_bookings():
+    rows = [_row(department="Engineering")] + [
+        _row(department="Arts") for _ in range(2)
+    ]
+    frame = analytics.bookings_frame(rows)
+
+    table = analytics.privacy_safe_group_summary(
+        frame, "department", groups=["Engineering", "Arts"]
+    )
+
+    assert table["department"].tolist() == ["Arts", "Engineering"]
 
 
 def test_busiest_days_and_hours():
