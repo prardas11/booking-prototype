@@ -4,7 +4,9 @@ No permission or business-rule decisions are made here (see services/).
 """
 
 import sqlite3
+from contextlib import contextmanager
 from datetime import date
+from typing import Iterator
 
 from booking_app.models import (
     ACTIVE_STATUSES,
@@ -14,6 +16,35 @@ from booking_app.models import (
     Resource,
     User,
 )
+
+Connection = sqlite3.Connection
+
+
+class RepositoryIntegrityError(Exception):
+    """A SQLite integrity failure raised by a repository write."""
+
+
+class BookingMoveConflict(Exception):
+    """Both safe update orders conflict while moving a booking."""
+
+
+@contextmanager
+def write_transaction(connection: Connection) -> Iterator[None]:
+    """Run repository writes atomically while serializing concurrent writers."""
+    if connection.in_transaction:
+        connection.commit()
+    connection.execute("BEGIN IMMEDIATE")
+    try:
+        yield
+    except sqlite3.IntegrityError as error:
+        connection.rollback()
+        raise RepositoryIntegrityError(str(error)) from error
+    except BaseException:
+        connection.rollback()
+        raise
+    else:
+        connection.commit()
+
 
 _BOOKING_SELECT = """
 SELECT
@@ -83,6 +114,7 @@ def _to_user(row: sqlite3.Row) -> User:
 def fetch_user_by_institutional_id(
     connection: sqlite3.Connection, institutional_id: str
 ) -> User | None:
+    """Fetch a user by their institutional account identifier."""
     row = connection.execute(
         _USER_SELECT + " WHERE u.user_institutional_id = ?", (institutional_id,)
     ).fetchone()
@@ -90,11 +122,13 @@ def fetch_user_by_institutional_id(
 
 
 def fetch_user(connection: sqlite3.Connection, user_id: int) -> User | None:
+    """Fetch a user by database identifier."""
     row = connection.execute(_USER_SELECT + " WHERE u.user_id = ?", (user_id,)).fetchone()
     return _to_user(row) if row else None
 
 
 def fetch_users(connection: sqlite3.Connection, role: str | None = None) -> list[User]:
+    """Fetch all users, optionally filtered by role."""
     if role is None:
         rows = connection.execute(_USER_SELECT + " ORDER BY u.user_institutional_id")
     else:
@@ -111,6 +145,7 @@ def fetch_users(connection: sqlite3.Connection, role: str | None = None) -> list
 def fetch_resources(
     connection: sqlite3.Connection, *, active_only: bool = False
 ) -> list[Resource]:
+    """Fetch resources, optionally excluding inactive resources."""
     sql = """
         SELECT r.resource_id, r.name, rt.resource_type_name, d.department_name,
                r.capacity, r.open_time, r.close_time, r.weekday_open,
@@ -140,6 +175,7 @@ def fetch_resources(
 
 
 def fetch_departments(connection: sqlite3.Connection) -> list[str]:
+    """Fetch department names in display order."""
     return [
         row[0]
         for row in connection.execute(
@@ -149,6 +185,7 @@ def fetch_departments(connection: sqlite3.Connection) -> list[str]:
 
 
 def fetch_courses(connection: sqlite3.Connection) -> list[str]:
+    """Fetch course names in display order."""
     return [
         row[0]
         for row in connection.execute("SELECT course_name FROM course ORDER BY course_name")
@@ -174,6 +211,7 @@ def fetch_closures(
 def fetch_booking_date_bounds(
     connection: sqlite3.Connection,
 ) -> tuple[date, date] | None:
+    """Return the earliest and latest booking dates, if bookings exist."""
     row = connection.execute(
         "SELECT MIN(booking_date), MAX(booking_date) FROM bookings"
     ).fetchone()
@@ -186,6 +224,7 @@ def fetch_booking_date_bounds(
 
 
 def fetch_booking(connection: sqlite3.Connection, booking_id: int) -> Booking | None:
+    """Fetch one booking and its associated resource and user details."""
     row = connection.execute(
         _BOOKING_SELECT + " WHERE b.booking_id = ?", (booking_id,)
     ).fetchone()
@@ -198,6 +237,7 @@ def fetch_bookings(
     *,
     owner_id: int | None = None,
 ) -> list[Booking]:
+    """Fetch bookings matching the supplied filters and optional owner."""
     clauses: list[str] = []
     params: list[object] = []
     if owner_id is not None:
@@ -331,6 +371,7 @@ def update_booking_fields(
     reason: str | None = None,
     status: str | None = None,
 ) -> None:
+    """Update only supplied booking fields."""
     assignments: list[str] = []
     params: list[object] = []
     for column, value in (
@@ -356,6 +397,7 @@ def update_booking_fields(
 def update_booking_resource(
     connection: sqlite3.Connection, booking_id: int, resource_id: int
 ) -> None:
+    """Set the resource associated with a booking."""
     connection.execute(
         "UPDATE booking_resource SET resource_id = ? WHERE booking_id = ?",
         (resource_id, booking_id),
@@ -363,7 +405,61 @@ def update_booking_resource(
 
 
 def delete_booking(connection: sqlite3.Connection, booking_id: int) -> None:
+    """Delete a booking and its dependent resource row."""
     connection.execute("DELETE FROM bookings WHERE booking_id = ?", (booking_id,))
+
+
+def apply_booking_schedule(
+    connection: sqlite3.Connection,
+    booking_id: int,
+    resource_id: int | None,
+    *,
+    booking_date: str | None = None,
+    start_time: str | None = None,
+    end_time: str | None = None,
+    reason: str | None = None,
+    status: str | None = None,
+) -> None:
+    """Apply booking fields and resource changes using a conflict-safe savepoint."""
+    fields = {
+        "booking_date": booking_date,
+        "start_time": start_time,
+        "end_time": end_time,
+        "reason": reason,
+        "status": status,
+    }
+    if resource_id is None:
+        update_booking_fields(connection, booking_id, **fields)
+        return
+
+    def resource_first() -> None:
+        update_booking_resource(connection, booking_id, resource_id)
+        update_booking_fields(connection, booking_id, **fields)
+
+    def fields_first() -> None:
+        update_booking_fields(connection, booking_id, **fields)
+        update_booking_resource(connection, booking_id, resource_id)
+
+    connection.execute("SAVEPOINT move_booking")
+    try:
+        try:
+            resource_first()
+        except sqlite3.IntegrityError as first_error:
+            if "booking_conflict" not in str(first_error):
+                raise
+            connection.execute("ROLLBACK TO move_booking")
+            try:
+                fields_first()
+            except sqlite3.IntegrityError as second_error:
+                if "booking_conflict" in str(second_error):
+                    raise BookingMoveConflict(str(second_error)) from second_error
+                raise
+    except BaseException:
+        connection.execute("ROLLBACK TO move_booking")
+        connection.execute("RELEASE move_booking")
+        raise
+    else:
+        connection.execute("RELEASE move_booking")
 
 
 def insert_audit(
@@ -373,6 +469,7 @@ def insert_audit(
     booking_id: int,
     summary: str,
 ) -> None:
+    """Record an auditable action for a booking."""
     connection.execute(
         """
         INSERT INTO audit_log (actor_user_id, action, booking_id, change_summary)
@@ -383,6 +480,7 @@ def insert_audit(
 
 
 def fetch_audit_rows(connection: sqlite3.Connection, booking_id: int | None = None):
+    """Fetch audit records for all bookings or one booking."""
     if booking_id is None:
         return connection.execute("SELECT * FROM audit_log ORDER BY id").fetchall()
     return connection.execute(

@@ -9,7 +9,8 @@ can be tested without running the full Streamlit app.
 
 **Responsibilities**
 
-- Own SQLite connections, schema creation/migrations, and synthetic seed data.
+- Own SQLite connections, schema creation/migrations, synthetic seed data, and
+  transaction/savepoint control for writes.
 - Store bookings and seeded users, resources, departments, and courses.
 - Expose repository functions for parameterised SQL reads and writes, including
   aggregate queries used by analytics.
@@ -20,6 +21,9 @@ can be tested without running the full Streamlit app.
   service rules.
 - Contain Streamlit code, pandas presentation logic, or interpolate user input
   into SQL. All SQL values use `?` placeholders.
+
+Only `db.py`, `repositories.py`, and `seed.py` import `sqlite3`. Other layers
+use repository functions and do not depend on the database driver.
 
 **Main signatures**
 
@@ -61,6 +65,7 @@ of callers while allowing SQLite to do efficient grouping.
   Equipment, Academic Support Session, Group-work Space. Accept only these
   booking statuses: Booked, Cancelled, Attended, No-show.
 - Validate booking inputs and coordinate repository reads/writes.
+- Delegate transaction and savepoint handling to the repository layer.
 - Enforce the agreed roles on every operation: Student creates, reads, updates,
   and cancels only their own bookings; Staff creates, reads, updates, cancels,
   and deletes Cancelled bookings only; Learning Resources Manager has read-only access to
