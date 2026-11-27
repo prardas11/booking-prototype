@@ -51,9 +51,15 @@ def build_report(
             frame, resources, period, closures, config.UNDERUSED_THRESHOLD
         ),
         trends=analytics.booking_trends(frame, "W"),
-        pressure_weeks=analytics.pressure_weeks(frame),
-        departments=analytics.privacy_safe_group_summary(frame, "department"),
-        courses=analytics.privacy_safe_group_summary(frame, "course"),
+        pressure_weeks=analytics.pressure_weeks(frame, period),
+        departments=analytics.privacy_safe_group_summary(
+            frame, "department", repositories.fetch_departments(connection)
+        ),
+        courses=analytics.privacy_safe_group_summary(
+            frame,
+            "course",
+            [*repositories.fetch_courses(connection), analytics.NO_COURSE_LABEL],
+        ),
     )
 
 
