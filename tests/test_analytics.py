@@ -1,0 +1,110 @@
+from datetime import date
+
+import pytest
+
+from booking_app import analytics, config, repositories
+from booking_app.auth import PermissionDenied
+from booking_app.models import DateRange, Resource
+from booking_app.services import analytics_service
+
+WEEK = DateRange(date(2025, 9, 1), date(2025, 9, 7))  # Monday to Sunday
+
+
+def _row(day="2025-09-01", start="10:00", end="11:00", status="Booked", resource_id=1,
+         department="Engineering", course="Engineering Design"):
+    return {
+        "booking_date": day, "start_time": start, "end_time": end, "status": status,
+        "resource_id": resource_id, "resource_name": f"Room {resource_id}",
+        "resource_type": "Study Room", "department": department, "course": course,
+    }
+
+
+def _resource(resource_id=1, weekend_open=True):
+    return Resource(resource_id, f"Room {resource_id}", "Study Room", "Engineering", 4,
+                    "08:00", "20:00", True, weekend_open, True)
+
+
+def test_summary_and_cancellation_rate():
+    frame = analytics.bookings_frame([_row(), _row(status="Cancelled"), _row(status="Attended"), _row(status="No-show")])
+    s = analytics.summary(frame)
+    assert s == {"total_bookings": 4, "active_bookings": 3, "cancelled_bookings": 1, "cancellation_rate": 0.25}
+    table = analytics.cancellation_summary(frame)
+    assert table.iloc[0]["cancellation_rate"] == 0.25
+
+
+def test_utilisation_counts_shared_session_time_once_and_flags_underused():
+    rows = [
+        _row(start="09:00", end="10:00"),
+        _row(start="09:00", end="10:00"),          # second attendee of the same session
+        _row(start="09:30", end="11:00"),          # overlaps: union is 09:00-11:00
+        _row(start="12:00", end="13:00", status="Cancelled"),  # not active
+    ]
+    frame = analytics.bookings_frame(rows)
+    table = analytics.resource_utilisation(frame, [_resource(1), _resource(2, weekend_open=False)], WEEK)
+    room1 = table.set_index("resource_name").loc["Room 1"]
+    assert room1["booked_minutes"] == 120
+    assert room1["available_minutes"] == 7 * 720
+    assert room1["utilisation"] == pytest.approx(120 / (7 * 720))
+    assert bool(room1["underused"]) is True
+    room2 = table.set_index("resource_name").loc["Room 2"]
+    assert room2["available_minutes"] == 5 * 720  # weekdays only
+
+
+def test_closures_reduce_available_minutes():
+    closures = [("2025-09-02", None), ("2025-09-03", 1), ("2025-09-04", 2)]
+    assert analytics.available_minutes(_resource(1), WEEK, closures) == 5 * 720
+
+
+def test_small_groups_are_suppressed_not_zero():
+    rows = [_row(department="Engineering") for _ in range(6)] + [_row(department="Arts", course="History")] * 2
+    rows.append(_row(department="Engineering", status="Cancelled"))
+    frame = analytics.bookings_frame(rows)
+    table = analytics.privacy_safe_group_summary(frame, "department").set_index("department")
+    assert table.loc["Engineering", "total_bookings"] == 7
+    assert table.loc["Engineering", "active_bookings"] == 6
+    assert table.loc["Engineering", "cancelled_bookings"] == config.SUPPRESSED_LABEL
+    assert (table.loc["Arts"] == config.SUPPRESSED_LABEL).all()
+    assert 0 not in table.values
+
+
+def test_trends_use_monday_weeks_and_flag_pressure():
+    rows = []
+    for week_start, count in (("2025-09-01", 4), ("2025-09-08", 4), ("2025-09-15", 4), ("2025-09-22", 10)):
+        rows += [_row(day=week_start)] * count
+    rows.append(_row(day="2025-09-07"))  # Sunday belongs to the week of 1 September
+    weeks = analytics.pressure_weeks(analytics.bookings_frame(rows))
+    assert weeks["week_start"].dt.day_name().eq("Monday").all()
+    assert weeks["active_bookings"].tolist() == [5, 4, 4, 10]
+    assert weeks["pressure_week"].tolist() == [False, False, False, True]
+
+
+def test_busiest_days_and_hours():
+    frame = analytics.bookings_frame([_row(day="2025-09-02", start="13:00", end="14:00")] * 3 + [_row()])
+    days = analytics.busiest_days(frame).set_index("weekday")["active_bookings"]
+    assert days["Tuesday"] == 3 and days["Monday"] == 1 and days["Sunday"] == 0
+    hours = analytics.busiest_hours(frame).set_index("time")["active_bookings"]
+    assert hours["13:00"] == 3 and hours["10:00"] == 1 and len(hours) == 12
+
+
+def test_report_requires_manager_and_exports_no_identifiers(app_db, users):
+    for role in ("student", "staff"):
+        with pytest.raises(PermissionDenied):
+            analytics_service.build_report(app_db, users[role], WEEK)
+
+    repositories.insert_booking(app_db, user_id=1, resource_id=1, booking_date="2025-09-01",
+                                start_time="10:00", end_time="11:00", reason="Study")
+    app_db.commit()
+    report = analytics_service.build_report(app_db, users["manager"], WEEK)
+    assert report.summary["total_bookings"] == 1
+    with pytest.raises(PermissionDenied):
+        analytics_service.export_tables(report, users["staff"])
+    for table in analytics_service.export_tables(report, users["manager"]).values():
+        text = table.to_csv()
+        assert "STU" not in text and "Synthetic" not in text
+
+
+def test_empty_period_produces_empty_tables():
+    frame = analytics.bookings_frame([])
+    assert analytics.summary(frame)["cancellation_rate"] == 0.0
+    assert analytics.booking_trends(frame).empty
+    assert analytics.pressure_weeks(frame).empty
