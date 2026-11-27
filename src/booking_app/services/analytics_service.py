@@ -63,6 +63,11 @@ def export_csv(user, connection, export_name: str, start: date, end: date) -> st
         raise PermissionError("Only the Learning Resources Manager can export reports")
 
     rows = QUERIES[export_name](connection, start, end)
+    return rows_to_csv(export_name, rows)
+
+
+def rows_to_csv(export_name: str, rows) -> str:
+    """Apply the export's allow-list and suppression, then render CSV text."""
     rows = rows[EXPORT_COLUMNS[export_name]]  # allow-list: drop anything else
 
     if export_name in GROUPED_EXPORTS:
