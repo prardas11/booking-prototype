@@ -1,6 +1,7 @@
 # Local database files (never commit data)
 data/*.db
 *.db
+data/*.py
 
 # Python cache and virtual environments
 __pycache__/

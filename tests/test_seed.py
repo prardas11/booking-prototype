@@ -7,12 +7,15 @@ from booking_app.seed import seed_database
 
 def _counts(connection):
     tables = (
-        "departments",
-        "courses",
-        "resource_types",
+        "department",
+        "course",
+        "resource_type",
+        "locations",
         "resources",
+        "session_slot",
         "users",
         "bookings",
+        "booking_resource",
     )
     return {
         table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
@@ -32,30 +35,41 @@ def test_same_seed_generates_identical_counts_and_records(tmp_path):
     second = _seed_database(tmp_path / "second.db")
     try:
         assert _counts(first) == _counts(second) == {
-            "departments": 6,
-            "courses": 8,
-            "resource_types": 5,
+            "department": 6,
+            "course": 8,
+            "resource_type": 5,
+            "locations": 12,
             "resources": 12,
+            "session_slot": 240,
             "users": 200,
             "bookings": 3000,
+            "booking_resource": 3000,
         }
-        for table in (
-            "departments",
-            "courses",
-            "resource_types",
-            "resources",
-            "users",
-            "bookings",
-        ):
-            first_rows = first.execute(f"SELECT * FROM {table} ORDER BY id").fetchall()
-            second_rows = second.execute(f"SELECT * FROM {table} ORDER BY id").fetchall()
+        table_ordering = {
+            "department": "department_id",
+            "course": "course_id",
+            "resource_type": "resource_type_id",
+            "locations": "location_id",
+            "resources": "resource_id",
+            "session_slot": "slot_id",
+            "users": "user_id",
+            "bookings": "booking_id",
+            "booking_resource": "booking_id, resource_id",
+        }
+        for table, ordering in table_ordering.items():
+            first_rows = first.execute(
+                f"SELECT * FROM {table} ORDER BY {ordering}"
+            ).fetchall()
+            second_rows = second.execute(
+                f"SELECT * FROM {table} ORDER BY {ordering}"
+            ).fetchall()
             assert [tuple(row) for row in first_rows] == [
                 tuple(row) for row in second_rows
             ]
         assert first.execute(
             "SELECT COUNT(*) FROM bookings b "
-            "JOIN booking_statuses s ON s.id = b.status_id "
-            "WHERE s.name = 'Cancelled'"
+            "JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id "
+            "WHERE s.booking_status_text = 'Cancelled'"
         ).fetchone()[0] == 300
     finally:
         first.close()
@@ -69,16 +83,27 @@ def test_seeded_bookings_have_no_active_conflicts(tmp_path):
             """
             SELECT COUNT(*)
             FROM bookings first
+            JOIN booking_resource first_resource
+              ON first_resource.booking_id = first.booking_id
             JOIN bookings second
-              ON second.resource_id = first.resource_id
-             AND second.booking_date = first.booking_date
-             AND second.id > first.id
-             AND first.start_time < second.end_time
-             AND first.end_time > second.start_time
-            JOIN booking_statuses first_status ON first_status.id = first.status_id
-            JOIN booking_statuses second_status ON second_status.id = second.status_id
-            WHERE first_status.name IN ('Booked', 'Attended', 'No-show')
-              AND second_status.name IN ('Booked', 'Attended', 'No-show')
+              ON second.booking_date = first.booking_date
+             AND second.booking_id > first.booking_id
+            JOIN booking_resource second_resource
+              ON second_resource.booking_id = second.booking_id
+             AND second_resource.resource_id = first_resource.resource_id
+            JOIN booking_statuses first_status
+              ON first_status.booking_status_id = first.booking_status_id
+            JOIN booking_statuses second_status
+              ON second_status.booking_status_id = second.booking_status_id
+            WHERE first.start_time < second.end_time
+              AND first.end_time > second.start_time
+              AND first_status.booking_status_text IN ('Booked', 'Attended', 'No-show')
+              AND second_status.booking_status_text IN ('Booked', 'Attended', 'No-show')
+              AND (
+                    first.slot_id IS NULL
+                    OR second.slot_id IS NULL
+                    OR first.slot_id <> second.slot_id
+              )
             """
         ).fetchone()[0]
         assert conflicts == 0
@@ -106,7 +131,7 @@ def test_seeded_data_has_peak_and_underused_patterns_within_tolerance(tmp_path):
 
         resource_utilisation = connection.execute(
             """
-            SELECT r.id,
+            SELECT r.resource_id,
                    COALESCE(SUM(
                        (CAST(substr(b.end_time, 1, 2) AS INTEGER) * 60
                         + CAST(substr(b.end_time, 4, 2) AS INTEGER))
@@ -114,13 +139,15 @@ def test_seeded_data_has_peak_and_underused_patterns_within_tolerance(tmp_path):
                           + CAST(substr(b.start_time, 4, 2) AS INTEGER))
                    ), 0) AS booked_minutes
             FROM resources r
+            LEFT JOIN booking_resource br
+              ON br.resource_id = r.resource_id
             LEFT JOIN bookings b
-              ON b.resource_id = r.id
-             AND b.status_id IN (
-                 SELECT id FROM booking_statuses
-                 WHERE name IN ('Booked', 'Attended', 'No-show')
+              ON b.booking_id = br.booking_id
+             AND b.booking_status_id IN (
+                 SELECT booking_status_id FROM booking_statuses
+                 WHERE booking_status_text IN ('Booked', 'Attended', 'No-show')
              )
-            GROUP BY r.id
+            GROUP BY r.resource_id
             """
         ).fetchall()
         opening_minutes = 84 * (
@@ -142,9 +169,9 @@ def test_seeded_ids_follow_the_agreed_role_formats(tmp_path):
     try:
         ids_by_role = {
             row["user_type"]: [
-                row["institutional_id"]
+                row["user_institutional_id"]
                 for row in connection.execute(
-                    "SELECT institutional_id FROM users WHERE user_type = ?",
+                    "SELECT user_institutional_id FROM users WHERE user_type = ?",
                     (row["user_type"],),
                 )
             ]
@@ -159,5 +186,130 @@ def test_seeded_ids_follow_the_agreed_role_formats(tmp_path):
         assert all(
             re.fullmatch(r"MGR\d{6}", value) for value in ids_by_role["Manager"]
         )
+    finally:
+        connection.close()
+
+
+def test_slot_based_bookings_match_session_slots(tmp_path):
+    connection = _seed_database(tmp_path / "slots.db")
+    try:
+        slot_bookings = connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM bookings
+            WHERE slot_id IS NOT NULL
+            """
+        ).fetchone()[0]
+        assert slot_bookings > 0
+
+        mismatches = connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM bookings b
+            JOIN session_slot s ON s.slot_id = b.slot_id
+            WHERE b.booking_date <> s.session_date
+               OR b.start_time <> s.start_time
+               OR b.end_time <> s.end_time
+            """
+        ).fetchone()[0]
+        assert mismatches == 0
+    finally:
+        connection.close()
+
+
+def test_course_behalf_bookings_are_created_by_staff(tmp_path):
+    connection = _seed_database(tmp_path / "course-bookings.db")
+    try:
+        course_bookings = connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM bookings
+            WHERE course_id IS NOT NULL
+            """
+        ).fetchone()[0]
+        assert course_bookings > 0
+
+        non_staff = connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM bookings b
+            JOIN users u ON u.user_id = b.user_id
+            WHERE b.course_id IS NOT NULL
+              AND u.user_type <> 'Staff'
+            """
+        ).fetchone()[0]
+        assert non_staff == 0
+    finally:
+        connection.close()
+
+
+def test_seeded_slots_have_multiple_attendees_within_capacity(tmp_path):
+    connection = _seed_database(tmp_path / "attendees.db")
+    try:
+        assert connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM (
+                SELECT slot_id
+                FROM bookings b
+                JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id
+                WHERE b.slot_id IS NOT NULL
+                  AND s.booking_status_text IN ('Booked', 'Attended', 'No-show')
+                GROUP BY slot_id
+                HAVING COUNT(*) > 1
+            )
+            """
+        ).fetchone()[0] > 0
+        assert connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM session_slot sl
+            WHERE (
+                SELECT COUNT(*)
+                FROM bookings b
+                JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id
+                WHERE b.slot_id = sl.slot_id
+                  AND s.booking_status_text IN ('Booked', 'Attended', 'No-show')
+            ) > sl.max_attendees
+            """
+        ).fetchone()[0] == 0
+    finally:
+        connection.close()
+
+
+def test_seeded_bookings_all_have_a_resource(tmp_path):
+    connection = _seed_database(tmp_path / "orphans.db")
+    try:
+        assert connection.execute("SELECT COUNT(*) FROM bookings_without_resource").fetchone()[0] == 0
+    finally:
+        connection.close()
+
+
+def test_course_slots_are_exclusive_and_proxy_bookings_are_staff_made(tmp_path):
+    connection = _seed_database(tmp_path / "exclusive.db")
+    try:
+        shared_course_slots = connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM (
+                SELECT b.slot_id
+                FROM bookings b
+                JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id
+                WHERE b.slot_id IS NOT NULL AND s.booking_status_text <> 'Cancelled'
+                GROUP BY b.slot_id
+                HAVING COUNT(*) > 1 AND SUM(b.course_id IS NOT NULL) > 0
+            )
+            """
+        ).fetchone()[0]
+        assert shared_course_slots == 0
+
+        proxy = connection.execute(
+            """
+            SELECT COUNT(*), SUM(u.user_type <> 'Staff')
+            FROM bookings b JOIN users u ON u.user_id = b.user_id
+            WHERE b.booked_for_user_id IS NOT NULL
+            """
+        ).fetchone()
+        assert proxy[0] > 0 and proxy[1] == 0
     finally:
         connection.close()

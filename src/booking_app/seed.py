@@ -5,7 +5,12 @@ from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 from booking_app.config import CLOSING_TIME, OPENING_TIME
-from booking_app.db import get_connection, initialize_database
+from booking_app.db import (
+    check_foreign_keys,
+    get_connection,
+    initialize_database,
+    migrate_database,
+)
 
 
 DEFAULT_SEED = 42
@@ -24,14 +29,22 @@ DEPARTMENTS = (
 )
 
 COURSES = (
-    ("SCI101", "Applied Science", "Applied Sciences"),
-    ("SCI202", "Environmental Studies", "Applied Sciences"),
-    ("ART101", "Creative Practice", "Arts and Humanities"),
-    ("HUM202", "History and Culture", "Arts and Humanities"),
-    ("BUS101", "Business Studies", "Business and Management"),
-    ("ENG101", "Engineering Design", "Engineering"),
-    ("HLS101", "Health Sciences", "Health and Life Sciences"),
-    ("SOC101", "Social Policy", "Social Sciences"),
+    ("Applied Science", "Applied Sciences"),
+    ("Environmental Studies", "Applied Sciences"),
+    ("Creative Practice", "Arts and Humanities"),
+    ("History and Culture", "Arts and Humanities"),
+    ("Business Studies", "Business and Management"),
+    ("Engineering Design", "Engineering"),
+    ("Health Sciences", "Health and Life Sciences"),
+    ("Social Policy", "Social Sciences"),
+)
+
+RESOURCE_TYPES = (
+    ("Study Room", 12),
+    ("Computer Lab", 40),
+    ("Specialist Equipment", 6),
+    ("Academic Support Session", 30),
+    ("Group-work Space", 20),
 )
 
 RESOURCES = (
@@ -57,31 +70,28 @@ BOOKING_REASONS = (
     "Academic support appointment",
 )
 
+SESSION_SLOTS = (
+    (time(9, 0), time(10, 0), 50),
+    (time(13, 0), time(14, 0), 50),
+)
+
 _ACTIVE_STATUSES = ("Booked", "Attended", "No-show")
 
 
 def _insert_reference_data(connection: sqlite3.Connection) -> None:
-    if not connection.execute(
-        "SELECT EXISTS (SELECT 1 FROM resource_types)"
-    ).fetchone()[0]:
+    if not connection.execute("SELECT EXISTS (SELECT 1 FROM resource_type)").fetchone()[0]:
         connection.executemany(
-            "INSERT INTO resource_types (name) VALUES (?)",
-            (
-                (name,)
-                for name in (
-                    "Study Room",
-                    "Computer Lab",
-                    "Specialist Equipment",
-                    "Academic Support Session",
-                    "Group-work Space",
-                )
-            ),
+            """
+            INSERT INTO resource_type (resource_type_name, resource_max_capacity)
+            VALUES (?, ?)
+            """,
+            RESOURCE_TYPES,
         )
     if not connection.execute(
         "SELECT EXISTS (SELECT 1 FROM booking_statuses)"
     ).fetchone()[0]:
         connection.executemany(
-            "INSERT INTO booking_statuses (name) VALUES (?)",
+            "INSERT INTO booking_statuses (booking_status_text) VALUES (?)",
             ((name,) for name in ("Booked", "Cancelled", "Attended", "No-show")),
         )
 
@@ -101,87 +111,152 @@ def _prepare_database(db_path: Path, reset: bool) -> sqlite3.Connection:
     if not tables:
         initialize_database(connection)
     else:
-        application_tables = {
+        current_tables = {
+            "department",
+            "course",
+            "users",
+            "locations",
+            "resource_type",
+            "resources",
+            "session_slot",
+            "resource_closure",
+            "booking_statuses",
+            "bookings",
+            "booking_resource",
+            "audit_log",
+        }
+        legacy_tables = {
             "departments",
             "courses",
             "users",
+            "resource_types",
             "resources",
+            "booking_statuses",
             "bookings",
             "audit_log",
         }
-        required_tables = application_tables | {
-            "resource_types",
-            "booking_statuses",
-        }
-        if not required_tables <= tables:
+
+        if current_tables <= tables:
+            pass
+        elif legacy_tables <= tables:
+            migrate_database(connection)
+            tables = {
+                row["name"]
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                )
+            }
+            if not current_tables <= tables:
+                connection.close()
+                raise sqlite3.DatabaseError(
+                    f"{db_path} migration to current schema failed; use --reset to recreate it"
+                )
+        else:
             connection.close()
             raise sqlite3.DatabaseError(
                 f"{db_path} has an incomplete booking schema; use --reset to recreate it"
             )
+
         existing_data = any(
-            table in tables
-            and connection.execute(
+            connection.execute(
                 f"SELECT EXISTS (SELECT 1 FROM {table} LIMIT 1)"
             ).fetchone()[0]
-            for table in application_tables
+            for table in ("users", "resources", "bookings", "audit_log")
         )
         if existing_data:
             connection.close()
             raise FileExistsError(
                 f"{db_path} already contains application data; use --reset to replace it"
             )
+
     return connection
 
 
 def _insert_lookups_and_resources(connection: sqlite3.Connection) -> None:
     _insert_reference_data(connection)
     connection.executemany(
-        "INSERT INTO departments (name) VALUES (?)",
+        "INSERT INTO department (department_name) VALUES (?)",
         ((department,) for department in DEPARTMENTS),
     )
     department_ids = {
-        row["name"]: row["id"]
-        for row in connection.execute("SELECT id, name FROM departments")
+        row["department_name"]: row["department_id"]
+        for row in connection.execute(
+            "SELECT department_id, department_name FROM department"
+        )
     }
     connection.executemany(
         """
-        INSERT INTO courses (code, name, department_id)
-        VALUES (?, ?, ?)
+        INSERT INTO course (course_name, department_id)
+        VALUES (?, ?)
         """,
         (
-            (code, name, department_ids[department])
-            for code, name, department in COURSES
+            (name, department_ids[department])
+            for name, department in COURSES
         ),
     )
     resource_type_ids = {
-        row["name"]: row["id"]
-        for row in connection.execute("SELECT id, name FROM resource_types")
+        row["resource_type_name"]: row["resource_type_id"]
+        for row in connection.execute(
+            "SELECT resource_type_id, resource_type_name FROM resource_type"
+        )
     }
+
+    locations: list[int] = []
+    for index, _ in enumerate(RESOURCES, start=1):
+        cursor = connection.execute(
+            """
+            INSERT INTO locations (location_name, location_type, floor, room_num, step_free_access)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                "Main Library",
+                "Room",
+                (index % 4) + 1,
+                f"L{100 + index}",
+                1,
+            ),
+        )
+        locations.append(cursor.lastrowid)
+
+    departments = list(department_ids.values())
     connection.executemany(
         """
-        INSERT INTO resources (name, resource_type_id, capacity)
-        VALUES (?, ?, ?)
+        INSERT INTO resources (
+            location_id, resource_type_id, department_id, name, capacity,
+            weekend_open, open_time, close_time
+        )
+        VALUES (?, ?, ?, ?, ?, 1, ?, ?)
         """,
         (
-            (name, resource_type_ids[resource_type], capacity)
-            for name, resource_type, capacity in RESOURCES
+            (
+                locations[index],
+                resource_type_ids[resource_type],
+                departments[index % len(departments)],
+                name,
+                capacity,
+                OPENING_TIME,
+                CLOSING_TIME,
+            )
+            for index, (name, resource_type, capacity) in enumerate(RESOURCES)
         ),
     )
 
 
 def _insert_users(connection: sqlite3.Connection, rng: random.Random) -> list[int]:
     department_ids = {
-        row["name"]: row["id"]
-        for row in connection.execute("SELECT id, name FROM departments")
+        row["department_name"]: row["department_id"]
+        for row in connection.execute(
+            "SELECT department_id, department_name FROM department"
+        )
     }
     courses_by_department = {
         department: [
-            row["id"]
+            row["course_id"]
             for row in connection.execute(
                 """
-                SELECT id FROM courses
+                SELECT course_id FROM course
                 WHERE department_id = ?
-                ORDER BY id
+                ORDER BY course_id
                 """,
                 (department_id,),
             )
@@ -189,16 +264,18 @@ def _insert_users(connection: sqlite3.Connection, rng: random.Random) -> list[in
         for department, department_id in department_ids.items()
     }
     users = []
-    student_ids = []
+    seeded_user_ids = []
 
     for number in range(1, 191):
         department = rng.choice(DEPARTMENTS)
         users.append(
             (
-                "Student",
+                department_ids[department],
                 f"STU{number:06d}",
                 f"Synthetic Student {number:03d}",
-                department_ids[department],
+                f"student{number:03d}@example.edu",
+                f"07123{number:06d}",
+                "Student",
                 rng.choice(courses_by_department[department]),
             )
         )
@@ -206,19 +283,23 @@ def _insert_users(connection: sqlite3.Connection, rng: random.Random) -> list[in
         department = rng.choice(DEPARTMENTS)
         users.append(
             (
-                "Staff",
+                department_ids[department],
                 f"STF{number:06d}",
                 f"Synthetic Staff {number:03d}",
-                department_ids[department],
+                f"staff{number:03d}@example.edu",
+                f"07234{number:06d}",
+                "Staff",
                 None,
             )
         )
     users.append(
         (
-            "Manager",
+            department_ids[DEPARTMENTS[0]],
             "MGR000001",
             "Synthetic Manager 001",
-            department_ids[DEPARTMENTS[0]],
+            "manager001@example.edu",
+            "07345000001",
+            "Manager",
             None,
         )
     )
@@ -226,32 +307,91 @@ def _insert_users(connection: sqlite3.Connection, rng: random.Random) -> list[in
     connection.executemany(
         """
         INSERT INTO users (
-            user_type, institutional_id, display_name, department_id, course_id
+            department_id,
+            user_institutional_id,
+            user_display_name,
+            user_email,
+            user_phone,
+            user_type,
+            course_id
         )
-        VALUES (?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         """,
         users,
     )
-    student_ids.extend(
-        row["id"]
+    seeded_user_ids.extend(
+        row["user_id"]
         for row in connection.execute(
-            "SELECT id FROM users WHERE user_type = 'Student' ORDER BY id"
+            "SELECT user_id FROM users WHERE user_type = 'Student' ORDER BY user_id"
         )
     )
-    student_ids.extend(
-        row["id"]
+    seeded_user_ids.extend(
+        row["user_id"]
         for row in connection.execute(
-            "SELECT id FROM users WHERE user_type = 'Staff' ORDER BY id"
+            "SELECT user_id FROM users WHERE user_type = 'Staff' ORDER BY user_id"
         )
     )
-    return student_ids
+    return seeded_user_ids
 
 
 def _booking_resource_ids(connection: sqlite3.Connection) -> list[int]:
     return [
-        row["id"]
-        for row in connection.execute("SELECT id FROM resources ORDER BY id")
+        row["resource_id"]
+        for row in connection.execute("SELECT resource_id FROM resources ORDER BY resource_id")
     ]
+
+
+def _insert_session_slots(
+    connection: sqlite3.Connection,
+) -> dict[int, list[tuple[int, date, str, str]]]:
+    resource_ids = [
+        row["resource_id"]
+        for row in connection.execute(
+            """
+            SELECT r.resource_id
+            FROM resources r
+            JOIN resource_type rt ON rt.resource_type_id = r.resource_type_id
+            WHERE rt.resource_type_name = 'Academic Support Session'
+            ORDER BY r.resource_id
+            """
+        )
+    ]
+
+    slots_by_resource: dict[int, list[tuple[int, date, str, str]]] = {
+        resource_id: [] for resource_id in resource_ids
+    }
+    for resource_id in resource_ids:
+        for day_offset in range(SEMESTER_WEEKS * 7):
+            session_date = SEMESTER_START + timedelta(days=day_offset)
+            if session_date.weekday() >= 5:
+                continue
+            for start_time, end_time, max_attendees in SESSION_SLOTS:
+                start_text = start_time.strftime("%H:%M")
+                end_text = end_time.strftime("%H:%M")
+                cursor = connection.execute(
+                    """
+                    INSERT INTO session_slot (
+                        resource_id,
+                        session_date,
+                        start_time,
+                        end_time,
+                        max_attendees
+                    )
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (
+                        resource_id,
+                        session_date.isoformat(),
+                        start_text,
+                        end_text,
+                        max_attendees,
+                    ),
+                )
+                slots_by_resource[resource_id].append(
+                    (cursor.lastrowid, session_date, start_text, end_text)
+                )
+
+    return slots_by_resource
 
 
 def _choose_slot(rng: random.Random) -> tuple[date, str, str]:
@@ -301,19 +441,23 @@ def _has_active_conflict(
     booking_date: date,
     start_time: str,
     end_time: str,
+    slot_id: int | None = None,
 ) -> bool:
+    # Bookings that share a session slot are attendees of one session, not a clash.
     return (
         connection.execute(
             """
             SELECT EXISTS (
                 SELECT 1
                 FROM bookings b
-                JOIN booking_statuses s ON s.id = b.status_id
-                WHERE b.resource_id = ?
+                JOIN booking_resource br ON br.booking_id = b.booking_id
+                JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id
+                WHERE br.resource_id = ?
                   AND b.booking_date = ?
-                  AND s.name IN (?, ?, ?)
+                  AND s.booking_status_text IN (?, ?, ?)
                   AND ? < b.end_time
                   AND ? > b.start_time
+                  AND (? IS NULL OR b.slot_id IS NULL OR b.slot_id <> ?)
             )
             """,
             (
@@ -322,6 +466,8 @@ def _has_active_conflict(
                 *_ACTIVE_STATUSES,
                 start_time,
                 end_time,
+                slot_id,
+                slot_id,
             ),
         ).fetchone()[0]
         == 1
@@ -350,19 +496,46 @@ def seed_database(
     connection = _prepare_database(database_path, reset)
     try:
         _insert_lookups_and_resources(connection)
+        session_slots_by_resource = _insert_session_slots(connection)
         bookable_user_ids = _insert_users(connection, rng)
+        staff_user_ids = [
+            row["user_id"]
+            for row in connection.execute(
+                """
+                SELECT user_id
+                FROM users
+                WHERE user_type = 'Staff'
+                ORDER BY user_id
+                """
+            )
+        ]
+        course_ids = [
+            row["course_id"]
+            for row in connection.execute(
+                "SELECT course_id FROM course ORDER BY course_id"
+            )
+        ]
+        course_booking_target = 120
         resources = _booking_resource_ids(connection)
         active_status_ids = {
-            row["name"]: row["id"]
+            row["booking_status_text"]: row["booking_status_id"]
             for row in connection.execute(
-                "SELECT id, name FROM booking_statuses WHERE name IN (?, ?, ?)",
+                """
+                SELECT booking_status_id, booking_status_text
+                FROM booking_statuses
+                WHERE booking_status_text IN (?, ?, ?)
+                """,
                 _ACTIVE_STATUSES,
             )
         }
         cancelled_status_id = connection.execute(
-            "SELECT id FROM booking_statuses WHERE name = ?",
+            """
+            SELECT booking_status_id
+            FROM booking_statuses
+            WHERE booking_status_text = ?
+            """,
             ("Cancelled",),
-        ).fetchone()["id"]
+        ).fetchone()["booking_status_id"]
 
         resource_assignments = [
             resource_id
@@ -373,17 +546,46 @@ def seed_database(
             rng.choice(resources) for _ in range(CANCELLED_COUNT)
         )
         statuses = _booking_statuses(rng)
+        slot_attendees: dict[int, set[int]] = {}
+        course_slots: set[int] = set()
+        student_user_ids = [
+            row["user_id"]
+            for row in connection.execute(
+                "SELECT user_id FROM users WHERE user_type = 'Student' ORDER BY user_id"
+            )
+        ]
+        staff_user_id_set = set(staff_user_ids)
         rng.shuffle(resource_assignments)
         for resource_id, status in zip(resource_assignments, statuses):
+            booking_status_id = (
+                cancelled_status_id
+                if status == "Cancelled"
+                else active_status_ids[status]
+            )
+            slot_id = None
+            slot_candidates = session_slots_by_resource.get(resource_id)
             for _ in range(1000):
-                booking_date, start_time, end_time = _choose_slot(rng)
-                status_id = (
-                    cancelled_status_id
-                    if status == "Cancelled"
-                    else active_status_ids[status]
+                use_session_slot = bool(slot_candidates) and (
+                    status == "Cancelled" or rng.random() < 0.20
                 )
+                if use_session_slot:
+                    (
+                        slot_id,
+                        booking_date,
+                        start_time,
+                        end_time,
+                    ) = rng.choice(slot_candidates)
+                else:
+                    booking_date, start_time, end_time = _choose_slot(rng)
+                    slot_id = None
+                if (
+                    slot_id is not None
+                    and status != "Cancelled"
+                    and slot_id in course_slots
+                ):
+                    continue  # a course booking takes the whole slot
                 if status == "Cancelled" or not _has_active_conflict(
-                    connection, resource_id, booking_date, start_time, end_time
+                    connection, resource_id, booking_date, start_time, end_time, slot_id
                 ):
                     break
             else:
@@ -391,6 +593,36 @@ def seed_database(
                     "Could not find a conflict-free slot after 1000 attempts "
                     f"for resource {resource_id}"
                 )
+
+            user_id = rng.choice(bookable_user_ids)
+            booked_for_user_id = None
+            course_id = None
+            if (
+                slot_id is not None
+                and status != "Cancelled"
+                and course_booking_target > 0
+                and not slot_attendees.get(slot_id)
+                and rng.random() < 0.3  # most slots stay open to many attendees
+            ):
+                user_id = rng.choice(staff_user_ids)
+                course_id = rng.choice(course_ids)
+                course_booking_target -= 1
+            elif user_id in staff_user_id_set and rng.random() < 0.5:
+                booked_for_user_id = rng.choice(student_user_ids)
+
+            if slot_id is not None and status != "Cancelled":
+                attendees = slot_attendees.setdefault(slot_id, set())
+                if course_id:
+                    course_slots.add(slot_id)
+                    attendees.add(user_id)
+                else:
+                    # A person attends a given slot at most once.
+                    while (booked_for_user_id or user_id) in attendees:
+                        if booked_for_user_id:
+                            booked_for_user_id = rng.choice(student_user_ids)
+                        else:
+                            user_id = rng.choice(bookable_user_ids)
+                    attendees.add(booked_for_user_id or user_id)
 
             booking_start = datetime.combine(
                 booking_date, time.fromisoformat(start_time)
@@ -412,31 +644,51 @@ def seed_database(
                 )
                 updated_at = cancelled_at
 
-            connection.execute(
+            cursor = connection.execute(
                 """
                 INSERT INTO bookings (
-                    user_id, resource_id, booking_date, start_time, end_time,
-                    status_id, reason, created_at, updated_at, cancelled_at
+                    user_id,
+                    booking_date,
+                    start_time,
+                    end_time,
+                    booking_status_id,
+                    booking_reason,
+                    created_at,
+                    updated_at,
+                    cancelled_at,
+                    course_id,
+                    slot_id,
+                    booked_for_user_id
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    rng.choice(bookable_user_ids),
-                    resource_id,
+                    user_id,
                     booking_date.isoformat(),
                     start_time,
                     end_time,
-                    status_id,
+                    booking_status_id,
                     rng.choice(BOOKING_REASONS),
                     created_at.isoformat(sep=" ", timespec="seconds"),
                     updated_at.isoformat(sep=" ", timespec="seconds"),
                     cancelled_at.isoformat(sep=" ", timespec="seconds")
                     if cancelled_at
                     else None,
+                    course_id,
+                    slot_id,
+                    booked_for_user_id,
                 ),
+            )
+            connection.execute(
+                """
+                INSERT INTO booking_resource (booking_id, resource_id, quantity)
+                VALUES (?, ?, ?)
+                """,
+                (cursor.lastrowid, resource_id, 1),
             )
 
         connection.commit()
+        check_foreign_keys(connection)
         return {
             "departments": len(DEPARTMENTS),
             "courses": len(COURSES),

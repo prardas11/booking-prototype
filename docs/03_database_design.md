@@ -2,285 +2,464 @@
 
 The schema is for the `booking_app` package's SQLite data layer, consistent
 with [the architecture](./02_architecture.md). It uses reference tables for
-departments, courses, resource types, and booking statuses; `users`, `resources`,
-`bookings`, and `audit_log` reference those records by key. Reference tables
-should be seeded with the agreed resource types and statuses before bookings
-are inserted.
+`department`, `course`, `resource_type`, and `booking_statuses`; operational
+records in `users`, `resources`, `session_slot`, `bookings`, and
+`booking_resource`; and a separate `audit_log` for change history.
 
 ## Entity relationship diagram
 
 ```mermaid
 erDiagram
-    DEPARTMENTS ||--o{ COURSES : contains
-    DEPARTMENTS ||--o{ USERS : associates
-    COURSES o|--o{ USERS : enrols
-    RESOURCE_TYPES ||--o{ RESOURCES : classifies
-    USERS ||--o{ BOOKINGS : makes
-    RESOURCES ||--o{ BOOKINGS : receives
-    BOOKING_STATUSES ||--o{ BOOKINGS : describes
+    RESOURCES }o--|| LOCATIONS : references
+    BOOKINGS }o--|| USERS : references
+    BOOKING_RESOURCE ||--|| BOOKINGS : references
+    BOOKING_RESOURCE ||--|| RESOURCES : references
+    USERS }o--|| COURSE : references
+    COURSE }o--|| DEPARTMENT : references
+    BOOKINGS }o--|| COURSE : references
+    USERS }o--|| DEPARTMENT : references
+    RESOURCES }o--|| RESOURCE_TYPE : references
+    SESSION_SLOT }o--|| RESOURCES : references
+    BOOKINGS }o--|| SESSION_SLOT : references
+    RESOURCES }o--|| DEPARTMENT : references
+    BOOKINGS }o--|| BOOKING_STATUSES : references
     USERS ||--o{ AUDIT_LOG : performs
     BOOKINGS o|--o{ AUDIT_LOG : records
 
-    DEPARTMENTS {
-        INTEGER id PK
-        TEXT name UK
-    }
-    COURSES {
-        INTEGER id PK
-        TEXT code UK
-        TEXT name
-        INTEGER department_id FK
-    }
     USERS {
-        INTEGER id PK
-        TEXT user_type
-        TEXT institutional_id UK
-        TEXT display_name
+        INTEGER user_id PK
         INTEGER department_id FK
+        VARCHAR(255) user_institutional_id UK
+        VARCHAR(255) user_display_name
+        VARCHAR(255) user_email
+        VARCHAR(255) user_phone
+        VARCHAR(255) user_type
         INTEGER course_id FK "nullable"
     }
-    RESOURCE_TYPES {
-        INTEGER id PK
-        TEXT name UK
-    }
+
     RESOURCES {
-        INTEGER id PK
-        TEXT name
+        INTEGER resource_id PK
+        INTEGER location_id FK
         INTEGER resource_type_id FK
-        INTEGER capacity
+        INTEGER department_id FK
+        VARCHAR(255) name
         INTEGER is_active
+        INTEGER capacity
+        BOOLEAN weekday_open
+        BOOLEAN weekend_open
+        DATETIME open_time
+        DATETIME close_time
     }
-    BOOKING_STATUSES {
-        INTEGER id PK
-        TEXT name UK
-    }
+
     BOOKINGS {
-        INTEGER id PK
+        INTEGER booking_id PK
         INTEGER user_id FK
-        INTEGER resource_id FK
-        TEXT booking_date
-        TEXT start_time
-        TEXT end_time
-        INTEGER status_id FK
-        TEXT reason
-        TEXT created_at
-        TEXT updated_at
-        TEXT cancelled_at
+        DATE booking_date
+        TIMESTAMP start_time
+        TIMESTAMP end_time
+        INTEGER booking_status_id FK
+        VARCHAR(255) booking_reason
+        DATETIME created_at
+        DATETIME updated_at
+        DATETIME cancelled_at
+        INTEGER approved_by FK "nullable"
+        INTEGER course_id FK "nullable"
+        INTEGER slot_id FK "nullable"
+        INTEGER booked_for_user_id FK "nullable"
     }
+
+    BOOKING_RESOURCE {
+        INTEGER booking_id FK
+        INTEGER resource_id FK
+        INTEGER quantity
+    }
+
+    LOCATIONS {
+        INTEGER location_id PK
+        TEXT location_name
+        TEXT location_type
+        INTEGER floor
+        VARCHAR(255) room_num
+        BOOLEAN step_free_access
+    }
+
+    COURSE {
+        INTEGER course_id PK
+        VARCHAR(255) course_name
+        INTEGER department_id FK
+    }
+
+    DEPARTMENT {
+        INTEGER department_id PK
+        VARCHAR(255) department_name
+    }
+
+    RESOURCE_TYPE {
+        INTEGER resource_type_id PK
+        VARCHAR(255) resource_type_name
+        INTEGER resource_max_capacity
+    }
+
+    SESSION_SLOT {
+        INTEGER slot_id PK
+        INTEGER resource_id FK
+        DATE session_date
+        DATETIME start_time
+        TIMESTAMP end_time
+        INTEGER max_attendees
+    }
+
+    BOOKING_STATUSES {
+        INTEGER booking_status_id PK
+        TEXT booking_status_text
+    }
+
     AUDIT_LOG {
         INTEGER id PK
         INTEGER actor_user_id FK
         TEXT action
         INTEGER booking_id FK "nullable after booking deletion"
-        TEXT created_at
+        TEXT change_summary
+        DATETIME changed_at
     }
 ```
+| Table | Group | Main function | Key relationships | Supports |
+|---|---|---|---|---|
+| `user_data` | People | Stores all system users (students, staff, managers); `user_type` drives permissions | Links to `department` and `course`; referenced by `booking` (booker and approver) | Authorisation, department and course analytics |
+| `department` | People | Lookup of departments so names stay consistent | Referenced by `user_data`, `course`, and `resource` | Per-department demand and underuse |
+| `course` | People | Lookup of courses, each belonging to a department | Links to `department`; referenced by `user_data` and `booking` | Course-level demand analysis |
+| `resource` | Resources | Central catalogue of everything bookable (rooms, labs, equipment, sessions), with status, capacity, owning department, and opening hours | Links to `location`, `resource_type`, `department`; referenced by `booking_resource` and `session_slot` | Availability checks, utilisation, most-booked resources |
+| `resource_type` | Resources | Lookup that classifies resources (room, lab, equipment, session) | Referenced by `resource` | Grouping analytics by type |
+| `room_type` | Resources | Finer classification of rooms (currently overlaps `resource_type`; keep or fold) | Referenced by `resource` | Subtype analysis, if kept |
+| `location` | Resources | Physical position of a resource: building, floor, room number, step-free access | Referenced by `resource` | Location-based usage, accessibility |
+| `booking` | Bookings | One record per reservation: who, start and end, status, reason, cancellation time, approver, optional course and slot | Links to `user_data` (twice), `course`, `session_slot`; parent of `booking_resource` | CRUD, clash checks, busiest times, cancellations, trends |
+| `booking_resource` | Bookings | Junction table linking a booking to the resources it covers, with a quantity | Links `booking` and `resource` (composite key) | Clash and stock checks, equipment demand, co-booking patterns |
+| `session_slot` | Bookings | Predefined time slots for support sessions, with a maximum number of attendees | Links to `resource`; referenced by `booking` | Slot fill rate, enforcing fixed session times |
 
-`user_type` is constrained to `Student`, `Staff`, or `Manager`; `Manager` is
-the database value for the agreed Learning Resources Manager role. A composite
-foreign key ensures a user's optional course belongs to their stated
-department. This avoids storing a course/department pairing that contradicts
-the course's own department.
+`user_type` from `user_data` table is constrained to `Student`, `Staff`, or `Manager`; `Manager` is
+the stored value for the Learning Resources Manager role.
+
+
 
 ## SQLite schema and indexes
 
-Dates and times are stored as zero-padded `YYYY-MM-DD` and `HH:MM` text, so
-valid values sort chronologically as text while remaining straightforward to
-read and handle with Python's standard library.
+SQLite stores dates/times as text in this project. `DATE`, `DATETIME`, and
+`TIMESTAMP` values below are represented as ISO-8601 text (`YYYY-MM-DD` and
+`YYYY-MM-DD HH:MM:SS`) and validated with `CHECK` constraints where needed.
 
 ```sql
 PRAGMA foreign_keys = ON;
 
-CREATE TABLE departments (
-    id INTEGER PRIMARY KEY,
-    name TEXT NOT NULL UNIQUE
+CREATE TABLE department (
+    department_id INTEGER PRIMARY KEY,
+    department_name TEXT NOT NULL UNIQUE
 );
 
-CREATE TABLE courses (
-    id INTEGER PRIMARY KEY,
-    code TEXT NOT NULL UNIQUE,
-    name TEXT NOT NULL,
+CREATE TABLE course (
+    course_id INTEGER PRIMARY KEY,
+    course_name TEXT NOT NULL,
     department_id INTEGER NOT NULL,
-    UNIQUE (id, department_id),
-    FOREIGN KEY (department_id) REFERENCES departments (id) ON DELETE RESTRICT
+    FOREIGN KEY (department_id)
+        REFERENCES department (department_id) ON DELETE RESTRICT
 );
 
 CREATE TABLE users (
-    id INTEGER PRIMARY KEY,
-    user_type TEXT NOT NULL
-        CHECK (user_type IN ('Student', 'Staff', 'Manager')),
-    institutional_id TEXT NOT NULL UNIQUE,
-    display_name TEXT NOT NULL,
+    user_id INTEGER PRIMARY KEY,
     department_id INTEGER NOT NULL,
+    user_institutional_id TEXT NOT NULL UNIQUE,  -- prefix matches user_type: STU/STF/MGR + 6 digits
+    user_display_name TEXT NOT NULL,
+    user_email TEXT NOT NULL COLLATE NOCASE UNIQUE,
+    user_phone TEXT,
+    user_type TEXT NOT NULL CHECK (user_type IN ('Student', 'Staff', 'Manager')),
     course_id INTEGER,
-    FOREIGN KEY (department_id) REFERENCES departments (id) ON DELETE RESTRICT,
-    FOREIGN KEY (course_id, department_id)
-        REFERENCES courses (id, department_id) ON DELETE RESTRICT
+    FOREIGN KEY (department_id)
+        REFERENCES department (department_id) ON DELETE RESTRICT,
+    FOREIGN KEY (course_id)
+        REFERENCES course (course_id) ON DELETE RESTRICT
 );
 
-CREATE TABLE resource_types (
-    id INTEGER PRIMARY KEY,
-    name TEXT NOT NULL UNIQUE
-        CHECK (name IN (
-            'Study Room',
-            'Computer Lab',
-            'Specialist Equipment',
-            'Academic Support Session',
-            'Group-work Space'
-        ))
+CREATE TABLE locations (
+    location_id INTEGER PRIMARY KEY,
+    location_name TEXT NOT NULL,
+    location_type TEXT NOT NULL,
+    floor INTEGER,
+    room_num TEXT,
+    step_free_access INTEGER NOT NULL DEFAULT 0 CHECK (step_free_access IN (0, 1))
+);
+
+CREATE TABLE resource_type (
+    resource_type_id INTEGER PRIMARY KEY,
+    resource_type_name TEXT NOT NULL UNIQUE,
+    resource_max_capacity INTEGER NOT NULL CHECK (resource_max_capacity > 0)
 );
 
 CREATE TABLE resources (
-    id INTEGER PRIMARY KEY,
-    name TEXT NOT NULL,
+    resource_id INTEGER PRIMARY KEY,
+    location_id INTEGER NOT NULL,
     resource_type_id INTEGER NOT NULL,
-    capacity INTEGER NOT NULL CHECK (capacity > 0),
+    department_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
     is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
-    UNIQUE (name, resource_type_id),
+    capacity INTEGER NOT NULL CHECK (capacity > 0),
+    weekday_open INTEGER NOT NULL DEFAULT 1 CHECK (weekday_open IN (0, 1)),
+    weekend_open INTEGER NOT NULL DEFAULT 0 CHECK (weekend_open IN (0, 1)),
+    open_time TEXT NOT NULL CHECK (
+        open_time GLOB '[0-2][0-9]:[0-5][0-9]'
+        AND substr(open_time, 1, 2) BETWEEN '00' AND '23'
+    ),
+    close_time TEXT NOT NULL CHECK (
+        close_time GLOB '[0-2][0-9]:[0-5][0-9]'
+        AND substr(close_time, 1, 2) BETWEEN '00' AND '23'
+        AND close_time > open_time
+    ),
+    UNIQUE (name, location_id),
+    FOREIGN KEY (location_id)
+        REFERENCES locations (location_id) ON DELETE RESTRICT,
     FOREIGN KEY (resource_type_id)
-        REFERENCES resource_types (id) ON DELETE RESTRICT
+        REFERENCES resource_type (resource_type_id) ON DELETE RESTRICT,
+    FOREIGN KEY (department_id)
+        REFERENCES department (department_id) ON DELETE RESTRICT
+);
+
+CREATE TABLE session_slot (
+    slot_id INTEGER PRIMARY KEY,
+    resource_id INTEGER NOT NULL,
+    session_date TEXT NOT NULL CHECK (
+        session_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+        AND date(session_date) IS NOT NULL
+        AND strftime('%Y-%m-%d', session_date) = session_date
+    ),
+    start_time TEXT NOT NULL CHECK (
+        start_time GLOB '[0-2][0-9]:[0-5][0-9]'
+        AND substr(start_time, 1, 2) BETWEEN '00' AND '23'
+    ),
+    end_time TEXT NOT NULL CHECK (
+        end_time GLOB '[0-2][0-9]:[0-5][0-9]'
+        AND substr(end_time, 1, 2) BETWEEN '00' AND '23'
+        AND end_time > start_time
+    ),
+    max_attendees INTEGER NOT NULL CHECK (max_attendees > 0),
+    UNIQUE (resource_id, session_date, start_time, end_time),
+    FOREIGN KEY (resource_id)
+        REFERENCES resources (resource_id) ON DELETE RESTRICT
 );
 
 CREATE TABLE booking_statuses (
-    id INTEGER PRIMARY KEY,
-    name TEXT NOT NULL UNIQUE
-        CHECK (name IN ('Booked', 'Cancelled', 'Attended', 'No-show'))
+    booking_status_id INTEGER PRIMARY KEY,
+    booking_status_text TEXT NOT NULL UNIQUE
+        CHECK (booking_status_text IN ('Booked', 'Cancelled', 'Attended', 'No-show'))
 );
 
 CREATE TABLE bookings (
-    id INTEGER PRIMARY KEY,
+    booking_id INTEGER PRIMARY KEY,
     user_id INTEGER NOT NULL,
-    resource_id INTEGER NOT NULL,
-    booking_date TEXT NOT NULL
-        CHECK (
-            booking_date GLOB
-                '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
-            AND date(booking_date) IS NOT NULL
-            AND strftime('%Y-%m-%d', booking_date) = booking_date
-        ),
-    start_time TEXT NOT NULL
-        CHECK (
-            start_time GLOB '[0-2][0-9]:[0-5][0-9]'
-            AND substr(start_time, 1, 2) BETWEEN '00' AND '23'
-        ),
-    end_time TEXT NOT NULL
-        CHECK (
-            end_time GLOB '[0-2][0-9]:[0-5][0-9]'
-            AND substr(end_time, 1, 2) BETWEEN '00' AND '23'
-            AND end_time > start_time
-        ),
-    status_id INTEGER NOT NULL,
-    reason TEXT NOT NULL,
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    booking_date TEXT NOT NULL CHECK (
+        booking_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+        AND date(booking_date) IS NOT NULL
+        AND strftime('%Y-%m-%d', booking_date) = booking_date
+    ),
+    start_time TEXT NOT NULL CHECK (
+        start_time GLOB '[0-2][0-9]:[0-5][0-9]'
+        AND substr(start_time, 1, 2) BETWEEN '00' AND '23'
+    ),
+    end_time TEXT NOT NULL CHECK (
+        end_time GLOB '[0-2][0-9]:[0-5][0-9]'
+        AND substr(end_time, 1, 2) BETWEEN '00' AND '23'
+        AND end_time > start_time
+    ),
+    booking_status_id INTEGER NOT NULL,
+    booking_reason TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     cancelled_at TEXT,
-    FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE RESTRICT,
-    FOREIGN KEY (resource_id) REFERENCES resources (id) ON DELETE RESTRICT,
-    FOREIGN KEY (status_id) REFERENCES booking_statuses (id) ON DELETE RESTRICT
+    approved_by INTEGER,
+    course_id INTEGER,
+    slot_id INTEGER,
+    booked_for_user_id INTEGER,
+    FOREIGN KEY (user_id)
+        REFERENCES users (user_id) ON DELETE RESTRICT,
+    FOREIGN KEY (booking_status_id)
+        REFERENCES booking_statuses (booking_status_id) ON DELETE RESTRICT,
+    FOREIGN KEY (approved_by)
+        REFERENCES users (user_id) ON DELETE SET NULL,
+    FOREIGN KEY (booked_for_user_id)
+        REFERENCES users (user_id) ON DELETE RESTRICT,
+    FOREIGN KEY (course_id)
+        REFERENCES course (course_id) ON DELETE RESTRICT,
+    FOREIGN KEY (slot_id)
+        REFERENCES session_slot (slot_id) ON DELETE RESTRICT
+);
+
+CREATE TABLE booking_resource (
+    booking_id INTEGER NOT NULL,
+    resource_id INTEGER NOT NULL,
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    PRIMARY KEY (booking_id, resource_id),
+    FOREIGN KEY (booking_id)
+        REFERENCES bookings (booking_id) ON DELETE CASCADE,
+    FOREIGN KEY (resource_id)
+        REFERENCES resources (resource_id) ON DELETE RESTRICT
 );
 
 CREATE TABLE audit_log (
     id INTEGER PRIMARY KEY,
     actor_user_id INTEGER NOT NULL,
-    action TEXT NOT NULL CHECK (action IN ('CREATE', 'UPDATE', 'CANCEL', 'DELETE')),
+    action TEXT NOT NULL CHECK (action IN ('CREATE', 'UPDATE', 'CANCEL', 'DELETE', 'APPROVE')),
     booking_id INTEGER,
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (actor_user_id) REFERENCES users (id) ON DELETE RESTRICT,
-    FOREIGN KEY (booking_id) REFERENCES bookings (id) ON DELETE SET NULL
+    change_summary TEXT,
+    changed_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    FOREIGN KEY (actor_user_id)
+        REFERENCES users (user_id) ON DELETE RESTRICT,
+    FOREIGN KEY (booking_id)
+        REFERENCES bookings (booking_id) ON DELETE SET NULL
 );
 
-CREATE INDEX idx_bookings_resource_date_start
-    ON bookings (resource_id, booking_date, start_time, end_time, status_id);
-CREATE INDEX idx_bookings_date_start
-    ON bookings (booking_date, start_time);
-CREATE INDEX idx_bookings_status
-    ON bookings (status_id);
 CREATE INDEX idx_users_department ON users (department_id);
 CREATE INDEX idx_users_course ON users (course_id);
-CREATE INDEX idx_courses_department ON courses (department_id);
+CREATE INDEX idx_course_department ON course (department_id);
+CREATE INDEX idx_resources_location ON resources (location_id);
+CREATE INDEX idx_resources_type ON resources (resource_type_id);
+CREATE INDEX idx_resources_department ON resources (department_id);
+CREATE INDEX idx_session_slot_resource_date ON session_slot (resource_id, session_date);
+CREATE INDEX idx_bookings_user_date ON bookings (user_id, booking_date);
+CREATE INDEX idx_bookings_status ON bookings (booking_status_id);
+CREATE INDEX idx_bookings_slot ON bookings (slot_id);
+CREATE INDEX idx_bookings_booked_for ON bookings (booked_for_user_id);
+CREATE INDEX idx_booking_resource_resource ON booking_resource (resource_id);
 CREATE INDEX idx_audit_log_booking ON audit_log (booking_id);
-CREATE INDEX idx_audit_log_actor_created ON audit_log (actor_user_id, created_at);
-
-CREATE TRIGGER bookings_no_active_overlap_insert
-BEFORE INSERT ON bookings
-WHEN (SELECT name FROM booking_statuses WHERE id = NEW.status_id) <> 'Cancelled'
- AND EXISTS (
-    SELECT 1
-    FROM bookings AS existing
-    JOIN booking_statuses AS existing_status
-        ON existing_status.id = existing.status_id
-    WHERE existing.resource_id = NEW.resource_id
-      AND existing.booking_date = NEW.booking_date
-      AND existing_status.name IN ('Booked', 'Attended', 'No-show')
-      AND NEW.start_time < existing.end_time
-      AND NEW.end_time > existing.start_time
- )
-BEGIN
-    SELECT RAISE(ABORT, 'booking_conflict');
-END;
-
-CREATE TRIGGER bookings_no_active_overlap_update
-BEFORE UPDATE OF resource_id, booking_date, start_time, end_time, status_id
-ON bookings
-WHEN (SELECT name FROM booking_statuses WHERE id = NEW.status_id) <> 'Cancelled'
- AND EXISTS (
-    SELECT 1
-    FROM bookings AS existing
-    JOIN booking_statuses AS existing_status
-        ON existing_status.id = existing.status_id
-    WHERE existing.id <> OLD.id
-      AND existing.resource_id = NEW.resource_id
-      AND existing.booking_date = NEW.booking_date
-      AND existing_status.name IN ('Booked', 'Attended', 'No-show')
-      AND NEW.start_time < existing.end_time
-      AND NEW.end_time > existing.start_time
- )
-BEGIN
-    SELECT RAISE(ABORT, 'booking_conflict');
-END;
+CREATE INDEX idx_audit_log_actor_changed ON audit_log (actor_user_id, changed_at);
 ```
 
 The audit log keeps the actor and action; `booking_id` becomes `NULL` when a
-booking is deleted so the deletion event remains. Audit rows should be written
-by the service in the same transaction as the corresponding booking change.
+booking is deleted so the deletion event remains.
 
 ## Conflict prevention and validation
 
-The insert and update triggers enforce the overlap rule inside SQLite for
-concurrent writes: active statuses are Booked, Attended, and No-show, and
-adjacent intervals are allowed by the strict `<`/`>` comparisons; Cancelled
-bookings are excluded. This rule cannot be expressed as a simple `UNIQUE`
-constraint because a conflict depends on intersecting time ranges between
-multiple rows, rather than equality of a fixed set of columns.
+`session_slot` defines the canonical resource schedule and prevents duplicate
+resource/time intervals through the composite `UNIQUE` constraint on
+`(resource_id, session_date, start_time, end_time)`.
 
-The service layer must also check conflicts to provide a clear validation
-message and enforce user permissions. It owns configurable opening hours and
-30-minute slot rules (which should not be hard-coded into a general-purpose
-database schema), as well as ownership and role checks. SQLite checks the
-date/time text shape and ordering, but the service must ensure times fall
-within the configured opening window and on valid slot boundaries.
+A session slot is a shared session: many bookings may reference the same
+`slot_id`, one per attendee. Database triggers (schema version 3) enforce that:
+
+- bookings sharing a `slot_id` are exempt from each other's overlap check, while
+  overlaps with ad-hoc bookings or other slots still raise `booking_conflict`,
+- active bookings per slot never exceed `session_slot.max_attendees`
+  (`slot_full`),
+- a slot-backed booking's date, times and resource match the slot
+  (`slot_mismatch`), so `slot_id` cannot be used to dodge conflict checks,
+- and a user holds at most one active booking per slot
+  (`slot_duplicate_attendee`).
+
+Further triggers enforce rules that must hold even for direct SQL access:
+
+- moving a booking to another resource re-runs the overlap check
+  (`booking_resource_no_active_overlap_update`),
+- status changes follow BR-17 to BR-19 (`invalid_status_transition`),
+- only Cancelled bookings can be deleted (`delete_requires_cancelled`),
+- and active bookings must fall inside the resource's `open_time`/`close_time`,
+  respect `weekday_open`/`weekend_open`, and target an `is_active` resource
+  (`resource_closed`). Cancelled bookings are exempt, and changing only a
+  booking's status never re-checks hours.
+
+A booking may hold several resources (for example a room and equipment), so the
+database cannot require a resource at insert time. Instead,
+`booking_requires_resource` stops the last `booking_resource` row from being
+deleted or reassigned to another booking while its booking exists, and the `bookings_without_resource` view
+exposes any booking that has none. The service layer must insert a booking and
+its resources in one transaction, and tests assert the view stays empty.
+
+Only Staff may book on behalf of a course (`course_booking_requires_staff`;
+Managers are read-only, per BR-01). Course bookings are protected from both
+sides: a user who has booked on behalf of a course cannot be changed to another
+role (`user_has_course_bookings`), and a
+course that has bookings cannot be deleted (`bookings.course_id` is
+`ON DELETE RESTRICT`), so a course booking never silently becomes a personal one.
+
+Course bookings and proxy bookings:
+
+- a course booking on a session slot takes the whole slot: it needs the slot to
+  have no other active booking, and once active it blocks everyone else
+  (`slot_full`); cancelling it frees the slot,
+- `bookings.user_id` is who made the booking and `booked_for_user_id` is who it
+  is for (NULL means the booker themself); only Staff may book for someone
+  else (`booked_for_requires_staff`), and a Staff user with such bookings cannot
+  change role (`user_has_proxy_bookings`),
+- and a slot attendee is the `booked_for_user_id`, falling back to `user_id`, so
+  one Staff member can book many students into a slot but no person attends it
+  twice.
+
+Calendar and session-slot lifecycle rules:
+
+- `resource_closure` lists closed dates, for every resource (`resource_id` NULL)
+  or one resource; bookings on a closed date are rejected with
+  `resource_closed`, and `bookings_needing_attention` lists future Booked
+  bookings that sit on a closed date or an inactive resource so staff can
+  contact the users,
+- a session slot cannot be deleted while bookings reference it
+  (`bookings.slot_id` is `ON DELETE RESTRICT`),
+- changing a slot's date or times moves all of its bookings with it, and the
+  whole change is rejected if any attendee's booking would clash or fall
+  outside opening hours,
+- a slot's resource cannot change once it has bookings (`slot_has_bookings`),
+  and `max_attendees` cannot drop below its current attendee count,
+- and `booking_export` is the identity-free view for exports (no user, name,
+  reason or approver), while `seminar_analytics_masked` lists every course for
+  every week in range, so a week with no bookings shows `suppressed` rather
+  than a missing row.
+
+Time and connections:
+
+- booking dates and times are naive local campus time, and the stamps
+  `created_at`, `updated_at`, `cancelled_at` and `changed_at` also use local
+  time (`datetime('now', 'localtime')`), so they agree with the "today" checks;
+  the one hour a year repeated by a clock change is accepted,
+- and SQLite enforces foreign keys per connection, so always open the database
+  with `get_connection()`. `check_foreign_keys()` runs `PRAGMA
+  foreign_key_check` and raises on any orphan row; the seed and the migration
+  call it, and the app should call it at startup.
+
+Data-quality rules are also enforced in the database:
+
+- `users.user_institutional_id` must match its role (`STU`, `STF` or `MGR` plus
+  six digits), and `user_email` is unique ignoring case,
+- `booking_resource.quantity` cannot exceed `resources.capacity`
+  (`quantity_exceeds_capacity`), and `resources.capacity` cannot exceed the
+  type's `resource_max_capacity` (`capacity_exceeds_type_maximum`),
+- `cancelled_at` is filled automatically when a booking becomes Cancelled and
+  is rejected on any other status (`cancelled_at_requires_cancelled`),
+- and `updated_at` is refreshed whenever a booking's data columns change.
+
+The service layer must still enforce business rules that depend on context,
+including:
+
+- slot increments,
+- and authorisation rules for approval and cancellation.
 
 ## Privacy
 
-Personal or potentially identifying data is held in `users.institutional_id`,
-`users.display_name`, `users.department_id`, and `users.course_id`; bookings
-link these attributes through `bookings.user_id` and may contain personal
-details in `bookings.reason`. `audit_log.actor_user_id` identifies the staff
-or user who performed an action. Access to these columns belongs in the
-authorised booking/audit workflows, not analytics or exports.
+Personal or potentially identifying data is held in
+`users.user_institutional_id`, `users.user_display_name`, `users.user_email`,
+`users.user_phone`, `users.department_id`, and `users.course_id`; bookings link
+these attributes through `bookings.user_id` and may contain personal details in
+`bookings.booking_reason`. `audit_log.actor_user_id` identifies the user or
+staff member who performed an action.
 
-Analytics must aggregate without returning `institutional_id`, display names,
-`user_id`, or `actor_user_id`. Department and course reports must suppress
-groups with fewer than five bookings as `"suppressed"` rather than returning
-zero. This is applied by the analytics/report layer, in line with the
-architecture, rather than by a schema constraint.
+Analytics must aggregate without returning institutional IDs, display names,
+email addresses, phone numbers, `user_id`, or `actor_user_id`. Department and
+course reports must suppress groups with fewer than five bookings as
+`"suppressed"`.
+`seminar_analytics_masked` applies that rule to `seminar_analytics_report`;
+reports shown to users should read the masked view. Weeks are Monday-start
+(`week_start`), and `total_booked_minutes` counts non-cancelled bookings only.
 
 ## Assumptions
 
 - `Manager` is the stored `user_type` value for the agreed Learning Resources
-  Manager role because the required table definition specifies `Manager`.
-- `departments.name` and `courses.code` identify unique reference records;
-  resources are uniquely named within a resource type.
-- The database enforces overlap prevention and basic date/time formatting, but
-  the service enforces configurable opening hours, slot increments,
-  permissions, and privacy-safe analytics.
+  Manager role.
+- `booking_resource` supports multi-resource bookings and per-resource quantity.
+- `slot_id` in `bookings` is nullable to support both slot-backed and ad-hoc
+  bookings during transition.
+- Audit rows are written in the same transaction as booking changes.
+- Differencing across a masked view and a visible total (for example department total minus visible courses) can reveal a suppressed count; complementary suppression is out of scope for this
+  prototype.
