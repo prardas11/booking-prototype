@@ -1,3 +1,4 @@
+import importlib
 import sqlite3
 from pathlib import Path
 
@@ -9,6 +10,16 @@ from booking_app.db import (
     initialize_database,
     migrate_database,
 )
+
+
+def test_default_database_path_is_under_data(monkeypatch):
+    from booking_app import config
+
+    monkeypatch.delenv("BOOKING_DB_PATH", raising=False)
+    monkeypatch.setattr(config, "DB_PATH", config.DB_PATH)
+    importlib.reload(config)
+
+    assert config.DB_PATH == config.PROJECT_ROOT / "data" / "bookings.db"
 
 
 EXPECTED_TABLES = {
