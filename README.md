@@ -71,13 +71,13 @@ and times the analytics report in two separate steps: **retrieval** (the SQL
 reads) and **analysis** (every pandas table on the analytics page, including
 small-group suppression). Pass `--db <path>` to keep the database file.
 
-Measured in the development environment on 27 November 2026:
+Measured on a team laptop (Windows) on 27 November 2026:
 
 | Step | Time |
 |---|---|
-| Retrieval | 0.012 s |
-| Analysis | 0.124 s |
-| Total | 0.136 s |
+| Retrieval | 0.011 s |
+| Analysis | 0.110 s |
+| Total | 0.121 s |
 
 NFR-05 requires under 2 seconds. The automated tests check that the benchmark
 uses 3,000 bookings and reports both times, but deliberately set no time limit,
