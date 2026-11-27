@@ -26,3 +26,9 @@ def test_only_data_modules_import_sqlite3():
             importing_modules.append(str(path.relative_to(source_root)))
 
     assert importing_modules == []
+
+
+def test_unused_cli_module_is_not_shipped():
+    source_root = Path(__file__).resolve().parents[1] / "src" / "booking_app"
+
+    assert not (source_root / "cli.py").exists()

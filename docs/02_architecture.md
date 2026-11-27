@@ -225,9 +225,8 @@ flowchart TB
 ```
 
 The tree keeps the existing `booking_app` modules and tests, adding a dedicated
-Streamlit entry point and page modules. `cli.py` may remain as a developer
-utility, but the live demonstration starts with `streamlit run
-src/booking_app/app.py`.
+Streamlit entry point and page modules. The live demonstration starts with
+`streamlit run src/booking_app/app.py`.
 
 ## TDD and testability
 
