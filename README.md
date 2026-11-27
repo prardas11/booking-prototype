@@ -43,6 +43,25 @@ python -m booking_app.seed --db data/bookings.db --reset
 
 The generator uses seed `42` by default; pass `--seed <integer>` to select another repeatable dataset. It creates a fixed 12-week semester (1 September–23 November 2025) with 3,000 bookings and 300 cancellations. Synthetic user labels avoid real personal data, peak bookings are concentrated Tuesday–Thursday from 13:00 to 17:00, and two resources are allocated few active bookings to model underuse. `--reset` replaces the selected database file.
 
+## Export reports (Learning Resources Manager)
+
+CSV exports are produced by `export_csv()` in
+`src/booking_app/services/analytics_service.py`:
+
+```python
+from datetime import date
+from booking_app.services.analytics_service import export_csv
+
+csv_text = export_csv(manager, connection, "booking_summary", date(2025, 10, 1), date(2025, 10, 31))
+```
+
+Here `manager` is the logged-in Manager user and `connection` comes from
+`get_connection()`. Available exports are `booking_summary` and `course_session_demand`. Only a
+Manager account can export. Exports never include names, institutional IDs or
+internal keys, and groups with fewer than 5 bookings show “suppressed”. See
+[CSV exports](docs/04_ethics_privacy_usability.md#csv-exports-t4-03) for the
+full rules.
+
 ## Run the tests
 
 ```text
