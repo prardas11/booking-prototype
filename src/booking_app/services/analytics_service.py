@@ -1,6 +1,5 @@
 """Permission-checked analytics and report tables (BR-06, BR-07)."""
 
-import sqlite3
 from dataclasses import dataclass
 
 import pandas as pd
@@ -25,12 +24,12 @@ class AnalyticsReport:
     courses: pd.DataFrame
 
 
-def _frame(connection: sqlite3.Connection, period: DateRange) -> pd.DataFrame:
+def _frame(connection: repositories.Connection, period: DateRange) -> pd.DataFrame:
     return analytics.bookings_frame(repositories.fetch_analytics_rows(connection, period))
 
 
 def build_report(
-    connection: sqlite3.Connection, user: User, period: DateRange
+    connection: repositories.Connection, user: User, period: DateRange
 ) -> AnalyticsReport:
     auth.require(
         auth.can_view_analytics(user),
@@ -51,9 +50,15 @@ def build_report(
             frame, resources, period, closures, config.UNDERUSED_THRESHOLD
         ),
         trends=analytics.booking_trends(frame, "W"),
-        pressure_weeks=analytics.pressure_weeks(frame),
-        departments=analytics.privacy_safe_group_summary(frame, "department"),
-        courses=analytics.privacy_safe_group_summary(frame, "course"),
+        pressure_weeks=analytics.pressure_weeks(frame, period),
+        departments=analytics.privacy_safe_group_summary(
+            frame, "department", repositories.fetch_departments(connection)
+        ),
+        courses=analytics.privacy_safe_group_summary(
+            frame,
+            "course",
+            [*repositories.fetch_courses(connection), analytics.NO_COURSE_LABEL],
+        ),
     )
 
 

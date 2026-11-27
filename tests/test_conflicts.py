@@ -7,9 +7,10 @@ import pytest
 
 from booking_app import repositories
 from booking_app.db import get_connection
-from booking_app.models import BookingInput, BookingUpdate
+from booking_app.models import BookingUpdate
 from booking_app.services import booking_service
 from booking_app.services.booking_service import BookingError
+from conftest import booking_input as _input
 from booking_app.validation import (
     free_end_times,
     free_start_times,
@@ -17,11 +18,6 @@ from booking_app.validation import (
     merge_intervals,
     past_time_errors,
 )
-
-
-def _input(day, start, end, resource_id=1):
-    return BookingInput(resource_id=resource_id, booking_date=day, start_time=start,
-                        end_time=end, reason="Study")
 
 
 def _count(connection):
@@ -88,14 +84,6 @@ def test_adhoc_booking_cannot_overlap_a_timetabled_session(app_db, users, future
     app_db.commit()
     with pytest.raises(BookingError, match="already booked"):
         booking_service.create_booking(app_db, users["student"], _input(future_weekday, "09:30", "10:30"))
-
-
-def test_reschedule_into_a_taken_slot_is_rejected(app_db, users, future_weekday):
-    booking_service.create_booking(app_db, users["other_student"], _input(future_weekday, "14:00", "15:00"))
-    mine = booking_service.create_booking(app_db, users["student"], _input(future_weekday, "10:00", "11:00"))
-    with pytest.raises(BookingError, match="already booked"):
-        booking_service.update_booking(app_db, users["student"], mine.booking_id,
-                                       BookingUpdate(start_time="14:30", end_time="15:30"))
 
 
 def test_busy_intervals_merge_and_hide_cancelled(app_db, users, future_weekday):

@@ -1,6 +1,5 @@
 """Booking create/update/cancel/delete with permission, validation and audit rules."""
 
-import sqlite3
 from contextlib import contextmanager
 from datetime import date, datetime
 from typing import Iterator
@@ -37,7 +36,7 @@ _TRIGGER_MESSAGES = {
 }
 
 
-def _friendly(error: sqlite3.DatabaseError) -> BookingError:
+def _friendly(error: repositories.RepositoryIntegrityError) -> BookingError:
     for code, message in _TRIGGER_MESSAGES.items():
         if code in str(error):
             return BookingError(message)
@@ -45,21 +44,13 @@ def _friendly(error: sqlite3.DatabaseError) -> BookingError:
 
 
 @contextmanager
-def _write(connection: sqlite3.Connection) -> Iterator[None]:
-    """One IMMEDIATE transaction per write, so concurrent writers serialise."""
-    if connection.in_transaction:
-        connection.commit()
-    connection.execute("BEGIN IMMEDIATE")
+def _write(connection: repositories.Connection) -> Iterator[None]:
+    """Translate repository integrity failures into booking errors."""
     try:
-        yield
-    except sqlite3.IntegrityError as error:
-        connection.rollback()
+        with repositories.write_transaction(connection):
+            yield
+    except repositories.RepositoryIntegrityError as error:
         raise _friendly(error) from error
-    except BaseException:
-        connection.rollback()
-        raise
-    else:
-        connection.commit()
 
 
 def _conflict_message(conflicts: list[Booking]) -> str:
@@ -71,7 +62,7 @@ def _conflict_message(conflicts: list[Booking]) -> str:
 
 
 def _resource_errors(
-    connection: sqlite3.Connection, resource_id: int, booking_date: date
+    connection: repositories.Connection, resource_id: int, booking_date: date
 ) -> list[str]:
     resource = next(
         (r for r in repositories.fetch_resources(connection) if r.resource_id == resource_id),
@@ -88,7 +79,9 @@ def _resource_errors(
     return []
 
 
-def _get_for_change(connection: sqlite3.Connection, user: User, booking_id: int) -> Booking:
+def _get_for_change(
+    connection: repositories.Connection, user: User, booking_id: int
+) -> Booking:
     booking = repositories.fetch_booking(connection, booking_id)
     if booking is None or not auth.can_read(user, booking):
         raise BookingError(f"Booking {booking_id} was not found.")
@@ -96,7 +89,7 @@ def _get_for_change(connection: sqlite3.Connection, user: User, booking_id: int)
 
 
 def busy_intervals(
-    connection: sqlite3.Connection,
+    connection: repositories.Connection,
     resource_id: int,
     booking_date: date,
     *,
@@ -111,7 +104,7 @@ def busy_intervals(
 
 
 def create_booking(
-    connection: sqlite3.Connection,
+    connection: repositories.Connection,
     user: User,
     data: BookingInput,
     *,
@@ -174,7 +167,7 @@ def create_booking(
 
 
 def update_booking(
-    connection: sqlite3.Connection,
+    connection: repositories.Connection,
     user: User,
     booking_id: int,
     changes: BookingUpdate,
@@ -267,64 +260,32 @@ def update_booking(
         summary.append("reason updated")
 
     with _write(connection):
-        _apply_schedule_and_fields(
-            connection,
-            booking_id,
-            new_resource if resource_changed else None,
-            booking_date=new_date if date_changed else None,
-            start_time=new_start if time_changed else None,
-            end_time=new_end if time_changed else None,
-            reason=validation.clean_reason(changes.reason) if reason_changed else None,
-            status=new_status if status_changed else None,
-        )
+        try:
+            repositories.apply_booking_schedule(
+                connection,
+                booking_id,
+                new_resource if resource_changed else None,
+                booking_date=new_date if date_changed else None,
+                start_time=new_start if time_changed else None,
+                end_time=new_end if time_changed else None,
+                reason=validation.clean_reason(changes.reason) if reason_changed else None,
+                status=new_status if status_changed else None,
+            )
+        except repositories.BookingMoveConflict as error:
+            raise BookingError(
+                "This booking can't be moved to the new resource and time in one "
+                "step, because other bookings sit in between. Cancel it and create "
+                "a new booking instead."
+            ) from error
         repositories.insert_audit(
             connection, user.user_id, "UPDATE", booking_id, "; ".join(summary)
         )
     return repositories.fetch_booking(connection, booking_id)
 
 
-def _apply_schedule_and_fields(
-    connection: sqlite3.Connection, booking_id: int, new_resource: int | None, **fields
-) -> None:
-    """Write the changes.
-
-    The overlap triggers check the resource row and the time row separately, so
-    moving both at once is tried in both orders: the in-between state could
-    otherwise clash with a booking that the final state does not touch.
-    """
-    if new_resource is None:
-        repositories.update_booking_fields(connection, booking_id, **fields)
-        return
-
-    def resource_first():
-        repositories.update_booking_resource(connection, booking_id, new_resource)
-        repositories.update_booking_fields(connection, booking_id, **fields)
-
-    def fields_first():
-        repositories.update_booking_fields(connection, booking_id, **fields)
-        repositories.update_booking_resource(connection, booking_id, new_resource)
-
-    connection.execute("SAVEPOINT move_booking")
-    try:
-        resource_first()
-    except sqlite3.IntegrityError as first_error:
-        if "booking_conflict" not in str(first_error):
-            raise
-        connection.execute("ROLLBACK TO move_booking")
-        try:
-            fields_first()
-        except sqlite3.IntegrityError as second_error:
-            if "booking_conflict" in str(second_error):
-                raise BookingError(
-                    "This booking can't be moved to the new resource and time in one "
-                    "step, because other bookings sit in between. Cancel it and create "
-                    "a new booking instead."
-                ) from second_error
-            raise
-    connection.execute("RELEASE move_booking")
-
-
-def cancel_booking(connection: sqlite3.Connection, user: User, booking_id: int) -> Booking:
+def cancel_booking(
+    connection: repositories.Connection, user: User, booking_id: int
+) -> Booking:
     booking = _get_for_change(connection, user, booking_id)
     auth.require(auth.can_cancel(user, booking), "You can only cancel your own bookings.")
     if booking.status != "Booked":
@@ -335,7 +296,9 @@ def cancel_booking(connection: sqlite3.Connection, user: User, booking_id: int) 
     return repositories.fetch_booking(connection, booking_id)
 
 
-def delete_booking(connection: sqlite3.Connection, user: User, booking_id: int) -> None:
+def delete_booking(
+    connection: repositories.Connection, user: User, booking_id: int
+) -> None:
     booking = _get_for_change(connection, user, booking_id)
     auth.require(user.role == "Staff", "Only Staff can delete bookings.")
     if booking.status != "Cancelled":

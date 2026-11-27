@@ -56,4 +56,4 @@ The generator uses seed `42` by default; pass `--seed <integer>` to select anoth
 python -m pytest
 ```
 
-Tests use an in-memory SQLite database. The application database is `booking.sqlite3` in the project folder, and Git ignores it.
+Tests use an in-memory SQLite database. The application database is `data/bookings.db`, and Git ignores it.

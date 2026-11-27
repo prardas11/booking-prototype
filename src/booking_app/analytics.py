@@ -223,12 +223,29 @@ def booking_trends(frame: pd.DataFrame, frequency: Literal["D", "W"] = "W") -> p
 
 
 def pressure_weeks(
-    frame: pd.DataFrame, multiplier: float = config.PRESSURE_WEEK_MULTIPLIER
+    frame: pd.DataFrame,
+    period: DateRange | None = None,
+    multiplier: float = config.PRESSURE_WEEK_MULTIPLIER,
 ) -> pd.DataFrame:
     """Weeks whose active bookings exceed multiplier x the median week (FR-21)."""
     weekly = booking_trends(frame, "W")[["period_start", "active_bookings"]]
-    if weekly.empty:
-        return weekly.assign(pressure_week=pd.Series(dtype=bool))
+    if period is None:
+        if frame.empty:
+            return weekly.assign(pressure_week=pd.Series(dtype=bool))
+        start = frame["booking_date"].min().date()
+        end = frame["booking_date"].max().date()
+    else:
+        start, end = period.start, period.end
+
+    first_week = pd.Timestamp(start) - pd.Timedelta(days=start.weekday())
+    last_week = pd.Timestamp(end) - pd.Timedelta(days=end.weekday())
+    week_starts = pd.date_range(first_week, last_week, freq="W-MON")
+    weekly = (
+        weekly.set_index("period_start")
+        .reindex(week_starts, fill_value=0)
+        .rename_axis("period_start")
+        .reset_index()
+    )
     limit = weekly["active_bookings"].median() * multiplier
     weekly = weekly.rename(columns={"period_start": "week_start"})
     weekly["pressure_limit"] = limit
@@ -242,17 +259,24 @@ def suppress_small(values: pd.Series, threshold: int = config.SUPPRESSION_THRESH
 
 
 def privacy_safe_group_summary(
-    frame: pd.DataFrame, group_by: Literal["department", "course"]
+    frame: pd.DataFrame,
+    group_by: Literal["department", "course"],
+    groups: list[str] | None = None,
 ) -> pd.DataFrame:
     """Active and cancelled bookings per department or course, small groups suppressed (FR-22)."""
-    groups = frame.groupby(group_by)
+    grouped = frame.groupby(group_by)
     counts = pd.DataFrame(
         {
-            "total_bookings": groups.size(),
-            "active_bookings": groups["active"].sum().astype(int),
-            "cancelled_bookings": groups["status"].apply(lambda s: int((s == "Cancelled").sum())),
+            "total_bookings": grouped.size(),
+            "active_bookings": grouped["active"].sum().astype(int),
+            "cancelled_bookings": grouped["status"].apply(
+                lambda s: int((s == "Cancelled").sum())
+            ),
         }
-    ).sort_values("active_bookings", ascending=False)
+    )
+    if groups is not None:
+        counts = counts.reindex(groups, fill_value=0)
+    counts = counts.sort_values("active_bookings", ascending=False)
     small = counts["total_bookings"] < config.SUPPRESSION_THRESHOLD
     table = counts.astype(object)
     table.loc[small, :] = config.SUPPRESSED_LABEL

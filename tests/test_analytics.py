@@ -78,6 +78,44 @@ def test_trends_use_monday_weeks_and_flag_pressure():
     assert weeks["pressure_week"].tolist() == [False, False, False, True]
 
 
+def test_pressure_weeks_include_empty_calendar_weeks_in_median():
+    rows = [_row(day="2025-09-01"), _row(day="2025-09-15")]
+    period = DateRange(date(2025, 9, 1), date(2025, 9, 21))
+
+    weeks = analytics.pressure_weeks(analytics.bookings_frame(rows), period)
+
+    assert weeks["week_start"].dt.strftime("%Y-%m-%d").tolist() == [
+        "2025-09-01",
+        "2025-09-08",
+        "2025-09-15",
+    ]
+    assert weeks["active_bookings"].tolist() == [1, 0, 1]
+
+
+def test_zero_booking_reference_group_is_suppressed():
+    frame = analytics.bookings_frame([_row(department="Engineering")])
+
+    table = analytics.privacy_safe_group_summary(
+        frame, "department", groups=["Engineering", "Arts", "History"]
+    ).set_index("department")
+
+    assert (table.loc["Arts"] == config.SUPPRESSED_LABEL).all()
+    assert (table.loc["History"] == config.SUPPRESSED_LABEL).all()
+
+
+def test_reference_groups_remain_sorted_by_active_bookings():
+    rows = [_row(department="Engineering")] + [
+        _row(department="Arts") for _ in range(2)
+    ]
+    frame = analytics.bookings_frame(rows)
+
+    table = analytics.privacy_safe_group_summary(
+        frame, "department", groups=["Engineering", "Arts"]
+    )
+
+    assert table["department"].tolist() == ["Arts", "Engineering"]
+
+
 def test_busiest_days_and_hours():
     frame = analytics.bookings_frame([_row(day="2025-09-02", start="13:00", end="14:00")] * 3 + [_row()])
     days = analytics.busiest_days(frame).set_index("weekday")["active_bookings"]

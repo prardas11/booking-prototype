@@ -273,8 +273,6 @@ def _insert_users(connection: sqlite3.Connection, rng: random.Random) -> list[in
                 department_ids[department],
                 f"STU{number:06d}",
                 f"Synthetic Student {number:03d}",
-                f"student{number:03d}@example.edu",
-                f"07123{number:06d}",
                 "Student",
                 rng.choice(courses_by_department[department]),
             )
@@ -286,8 +284,6 @@ def _insert_users(connection: sqlite3.Connection, rng: random.Random) -> list[in
                 department_ids[department],
                 f"STF{number:06d}",
                 f"Synthetic Staff {number:03d}",
-                f"staff{number:03d}@example.edu",
-                f"07234{number:06d}",
                 "Staff",
                 None,
             )
@@ -297,8 +293,6 @@ def _insert_users(connection: sqlite3.Connection, rng: random.Random) -> list[in
             department_ids[DEPARTMENTS[0]],
             "MGR000001",
             "Synthetic Manager 001",
-            "manager001@example.edu",
-            "07345000001",
             "Manager",
             None,
         )
@@ -311,13 +305,22 @@ def _insert_users(connection: sqlite3.Connection, rng: random.Random) -> list[in
             user_institutional_id,
             user_display_name,
             user_email,
-            user_phone,
             user_type,
             course_id
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?)
         """,
-        users,
+        (
+            (
+                department_id,
+                institutional_id,
+                display_name,
+                f"{institutional_id.lower()}@example.invalid",
+                user_type,
+                course_id,
+            )
+            for department_id, institutional_id, display_name, user_type, course_id in users
+        ),
     )
     seeded_user_ids.extend(
         row["user_id"]

@@ -4,16 +4,11 @@ import pytest
 
 from booking_app import repositories
 from booking_app.auth import PermissionDenied
-from booking_app.models import BookingInput, BookingUpdate
+from booking_app.models import BookingUpdate
 from booking_app.services import booking_service
 from booking_app.services.booking_service import BookingError
 from booking_app.validation import ValidationError
-from conftest import next_weekday
-
-
-def _input(day, start="10:00", end="11:00", resource_id=1, reason="Revision", **extra):
-    return BookingInput(resource_id=resource_id, booking_date=day, start_time=start,
-                        end_time=end, reason=reason, **extra)
+from conftest import booking_input as _input, next_weekday
 
 
 def _audit_actions(connection):
@@ -117,7 +112,7 @@ def test_update_does_not_conflict_with_itself(app_db, users, future_weekday):
 def test_update_into_conflict_is_rejected(app_db, users, future_weekday):
     booking_service.create_booking(app_db, users["other_student"], _input(future_weekday, "12:00", "13:00"))
     mine = booking_service.create_booking(app_db, users["student"], _input(future_weekday, "10:00", "11:00"))
-    with pytest.raises(BookingError):
+    with pytest.raises(BookingError, match="already booked"):
         booking_service.update_booking(
             app_db, users["student"], mine.booking_id,
             BookingUpdate(start_time="12:30", end_time="13:30"),
