@@ -18,6 +18,13 @@ py -3.11 -m venv .venv
 python -m pip install -e ".[dev]"
 ```
 
+If `import pandas` fails on Windows with "An Application Control policy has blocked
+this file" (Smart App Control), install pandas 2.2, whose files Windows accepts:
+
+```text
+python -m pip install "pandas>=2.2,<2.3"
+```
+
 ## Run the app
 
 ```text
@@ -45,22 +52,13 @@ The generator uses seed `42` by default; pass `--seed <integer>` to select anoth
 
 ## Export reports (Learning Resources Manager)
 
-CSV exports are produced by `export_csv()` in
-`src/booking_app/services/analytics_service.py`:
-
-```python
-from datetime import date
-from booking_app.services.analytics_service import export_csv
-
-csv_text = export_csv(manager, connection, "booking_summary", date(2025, 10, 1), date(2025, 10, 31))
-```
-
-Here `manager` is the logged-in Manager user and `connection` comes from
-`get_connection()`. Available exports are `booking_summary` and `course_session_demand`. Only a
-Manager account can export. Exports never include names, institutional IDs or
-internal keys, and groups with fewer than 5 bookings show “suppressed”. See
-[CSV exports](docs/04_ethics_privacy_usability.md#csv-exports-t4-03) for the
-full rules.
+Log in as the Manager and open **Reports**. Pick a period, then download any
+table as CSV, or all eight as one ZIP file. Exports never include names,
+institutional IDs or internal keys: each is limited to an explicit column
+allow-list (`EXPORT_COLUMNS` in `src/booking_app/services/analytics_service.py`),
+and department or course groups with fewer than 5 bookings show “suppressed”.
+See [CSV exports](docs/04_ethics_privacy_usability.md#csv-exports-t4-03) for
+the full rules.
 
 ## Benchmark analytics (NFR-05)
 
@@ -69,22 +67,22 @@ python -m booking_app.benchmark
 ```
 
 The benchmark seeds exactly 3,000 synthetic bookings into a temporary database
-and times two steps separately for every export: **retrieval** (the SQL
-queries) and **analysis** (the column allow-list, small-group suppression and
-CSV rendering). Pass `--db <path>` to keep the database file.
+and times the analytics report in two separate steps: **retrieval** (the SQL
+reads) and **analysis** (every pandas table on the analytics page, including
+small-group suppression). Pass `--db <path>` to keep the database file.
 
-Measured on a team laptop on 27 November 2026:
+Measured in the development environment on 27 November 2026:
 
 | Step | Time |
 |---|---|
-| Retrieval | 0.023 s |
-| Analysis | 0.008 s |
-| Total | 0.031 s |
+| Retrieval | 0.012 s |
+| Analysis | 0.124 s |
+| Total | 0.136 s |
 
 NFR-05 requires under 2 seconds. The automated tests check that the benchmark
 uses 3,000 bookings and reports both times, but deliberately set no time limit,
-because timings vary between machines. Re-run the benchmark when new analytics
-functions are added.
+because timings vary between machines. Re-run the benchmark when analytics
+functions change.
 
 ## Run the tests
 
@@ -92,4 +90,4 @@ functions are added.
 python -m pytest
 ```
 
-Tests use an in-memory SQLite database. The application database is `booking.sqlite3` in the project folder, and Git ignores it.
+Tests use an in-memory SQLite database. The application database is `data/bookings.db`, and Git ignores it.

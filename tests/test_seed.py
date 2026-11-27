@@ -190,6 +190,21 @@ def test_seeded_ids_follow_the_agreed_role_formats(tmp_path):
         connection.close()
 
 
+def test_seeded_users_use_reserved_email_placeholders_without_phone(tmp_path):
+    connection = _seed_database(tmp_path / "contacts.db")
+    try:
+        assert connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM users
+            WHERE user_email <> lower(user_institutional_id) || '@example.invalid'
+               OR user_phone IS NOT NULL
+            """
+        ).fetchone()[0] == 0
+    finally:
+        connection.close()
+
+
 def test_slot_based_bookings_match_session_slots(tmp_path):
     connection = _seed_database(tmp_path / "slots.db")
     try:

@@ -12,51 +12,52 @@ not enforce a safeguard.
 | Retention | No retention period or automatic deletion/anonymisation process is defined; identifiable booking and audit data could remain indefinitely. | Adopt a prototype rule: keep identifiable booking records for 12 months after the booking date, then delete them or irreversibly anonymise them; purge audit events after 12 months as well. This period preserves a full annual demand cycle while limiting unnecessary retention. Add and test a scheduled/manual cleanup process before storing real data. | Future work |
 | Anonymisation of reports and exports | Small groups or repeated filtered reports can reveal who used a resource. Booking and audit tables contain user-linked keys. | Every CSV export is built from an explicit column allow-list that contains no names, institutional IDs, contact details or internal keys. Grouped exports show every group with fewer than 5 bookings (including 0) as “suppressed”. Only the Learning Resources Manager can export. See [CSV exports](#csv-exports-t4-03). Complementary suppression is not yet applied. | Implemented for CSV exports (T4-03) |
 | Fair representation by course and department | If course or department demand is not available, decision-makers may miss where pressure falls or exclude courses from planning. Suppression can also hide legitimate low-volume demand if presented as zero. | Include demand summaries for every course and department in the reporting period, with groups under 5 bookings labelled “suppressed.” The schema has department/course reference tables, but the analytics implementation must ensure no course is silently omitted and explain suppression to readers. | Documented only |
-| Accessible charts and controls | Colour-only distinctions, unclear labels, or mouse-only controls can make charts and the booking interface unusable for some people. | Charts in `visualization.py` never rely on colour alone: bar charts write each value beside its bar (suppressed groups show the word “suppressed” and no bar), and line charts give every series its own marker and line style plus a legend. Colours come from a colour-blind-safe palette. Every chart has a title and axis label. Keyboard access to forms, navigation and filters still has to be checked once the Streamlit pages are built. | Charts implemented (T4-02); keyboard check pending |
+| Accessibility (NFR-06) | Core forms, navigation, and reports may be inaccessible to people who rely on keyboards, labels, or non-colour cues. | No chart relies on colour alone (T4-02): bar charts write each value as text, the heatmap writes the count in every cell, underused resources are labelled “▼ underused” and pressure weeks “▲ pressure”. Colours come from a colour-blind-safe palette with separate light and dark steps, and every chart is paired with a table on the page. Keyboard use of the Streamlit forms, navigation and filters has not yet been checked. | Charts done (T4-02); keyboard check pending |
 | Usability and safe data entry | Free-text reasons and unclear validation may encourage unnecessary disclosure or lead to incorrect bookings. | Keep the reason limited to the booking purpose, label required fields, and explain validation errors in plain language. The schema requires a reason, but the form and its validation are not implemented. | Documented only |
 
 ## CSV exports (T4-03)
 
-All exports go through `export_csv()` in
-`src/booking_app/services/analytics_service.py`. It applies the same steps to
-every export, so no export can skip a privacy rule:
+The Reports page offers eight CSV exports. All of them come from
+`export_tables()` in `src/booking_app/services/analytics_service.py`, so every
+export passes the same checks:
 
 1. **Role check:** only the Learning Resources Manager may export (BR-07).
-   Students and Staff receive a `PermissionError`.
-2. **Date-bounded query:** `src/booking_app/analytics_repository.py` reads from
-   the `booking_export` and `seminar_analytics_masked` views with parameterised
-   SQL. Neither view contains user details.
-3. **Column allow-list:** only the columns listed in `EXPORT_COLUMNS` are
-   written, in that order. Any other column a query returns is dropped (BR-29).
-4. **Small-group suppression:** in grouped exports, every figure for a group
-   with fewer than `SMALL_GROUP_THRESHOLD` (5) bookings, including 0, is shown
-   as “suppressed”. Group labels such as the course name stay visible (BR-30).
+   Students and Staff receive `PermissionDenied`.
+2. **No identifiers at source:** analytics rows are read by
+   `repositories.fetch_analytics_rows()`, which selects no user IDs, names or
+   contact details.
+3. **Column allow-list:** each export is cut to the columns listed for it in
+   `EXPORT_COLUMNS`, in that order. Any other column is dropped, and an empty
+   period still produces the allow-listed headers (BR-29).
+4. **Small-group suppression:** in the department and course exports, any group
+   with fewer than 5 bookings, including 0, shows “suppressed” instead of a
+   number. Within larger groups, active or cancelled counts under 5 are also
+   suppressed (BR-30, `analytics.privacy_safe_group_summary()`).
 
-| Export | One row per | Columns | Suppression |
-|---|---|---|---|
-| `booking_summary` | Booking | booking_date, start_time, end_time, booking_status_text, booking_scope, resource_names | None: rows carry no user details |
-| `course_session_demand` | Course per week | course_name, department_name, week_start, total_bookings, booked_count, cancelled_count, attended_count, no_show_count, total_booked_minutes | All figures hidden when total_bookings is under 5 |
+| Export | Allow-listed columns |
+|---|---|
+| `resource_utilisation` | resource_name, resource_type, booked_minutes, available_minutes, utilisation, underused |
+| `resource_frequency` | resource_name, resource_type, active_bookings |
+| `cancellations` | group, total_bookings, cancelled_bookings, cancellation_rate |
+| `weekly_demand` | week_start, active_bookings, pressure_limit, pressure_week |
+| `busiest_days` | weekday, active_bookings |
+| `busiest_times` | time, active_bookings |
+| `department_demand` | department, total_bookings, active_bookings, cancelled_bookings |
+| `course_demand` | course, total_bookings, active_bookings, cancelled_bookings |
 
-**Why `booking_id` and other keys are excluded:** an internal key such as
+**Why no column ending in `_id` is exported:** an internal key such as
 `booking_id` or `user_id` can be joined back to the bookings or users table to
-identify a person, so no column ending in `_id` is exported.
+identify a person.
 
-**Tests:** `tests/test_exports.py` was committed before the code, following
-test-driven development. It checks that each allow-list has no ID or personal
-columns, that each CSV header matches its allow-list exactly, that no CSV text
-contains an institutional ID, seeded display name or e-mail address, that zero
-and small groups are suppressed, that exports respect the selected period, and
-that only the Manager can export.
+**Tests:** `tests/test_exports.py` checks that every export has an allow-list,
+that no allow-list contains an ID or personal column, that each export's
+columns match its allow-list exactly, that no CSV contains an institutional ID,
+seeded display name or e-mail address, that small and zero groups are
+suppressed, that an empty period keeps its headers, and that only the Manager
+can export.
 
-**Known limitations**
-
-- Complementary suppression is not applied: a total shown elsewhere could let
-  a reader work out a hidden group's figure.
-- The seed data contains only 15 course bookings, so every row of
-  `course_session_demand` is currently suppressed.
-- The Streamlit reports page that offers these CSVs as downloads is not yet
-  built; it should call `export_csv()` and must not suppress or filter columns
-  itself.
+**Known limitation:** complementary suppression is not applied, so a total
+shown elsewhere could let a reader work out a hidden group's figure.
 
 ## Assumptions
 

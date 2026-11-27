@@ -1029,4 +1029,4 @@ WHERE NOT EXISTS (
     SELECT 1 FROM booking_resource br WHERE br.booking_id = b.booking_id
 );
 
-PRAGMA user_version = 3;
+PRAGMA user_version = 4;

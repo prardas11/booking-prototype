@@ -1,0 +1,111 @@
+"""Analytics page for the Learning Resources Manager."""
+
+import matplotlib.pyplot as plt
+import streamlit as st
+
+from booking_app import auth, config, ui, visualization
+from booking_app.models import User
+from booking_app.services import analytics_service
+
+
+def _chart(fig) -> None:
+    st.pyplot(fig, width="stretch")
+    plt.close(fig)
+
+
+def render_analytics_page(connection, user: User) -> None:
+    st.title("Analytics")
+    if not auth.can_view_analytics(user):
+        st.error("Analytics are available to the Learning Resources Manager only.", icon="🚫")
+        return
+
+    period = ui.period_picker(connection, "analytics")
+    if period is None:
+        return
+    report = analytics_service.build_report(connection, user, period)
+    dark = ui.is_dark()
+    s = report.summary
+    st.caption(
+        f"{period.start:%d %b %Y} – {period.end:%d %b %Y} ({period.days} days). "
+        "Active = Booked, Attended or No-show. No individual IDs are shown."
+    )
+    if s["total_bookings"] == 0:
+        st.info("There are no bookings in this period. Choose another period above.")
+        return
+
+    underused = int(report.utilisation["underused"].sum())
+    cols = st.columns(5)
+    cols[0].metric("Total bookings", f"{s['total_bookings']:,}")
+    cols[1].metric("Active bookings", f"{s['active_bookings']:,}")
+    cols[2].metric("Cancelled", f"{s['cancelled_bookings']:,}")
+    cols[3].metric("Cancellation rate", ui.percent(s["cancellation_rate"]))
+    cols[4].metric(f"Underused (<{config.UNDERUSED_THRESHOLD:.0%})", f"{underused} of {len(report.utilisation)}")
+
+    st.subheader("Resource utilisation")
+    st.caption("Booked time as a share of each resource's opening minutes. Shared session places count once.")
+    _chart(visualization.utilisation_chart(report.utilisation, config.UNDERUSED_THRESHOLD, dark=dark))
+    with st.expander("Utilisation table"):
+        table = report.utilisation.assign(
+            utilisation=lambda t: t["utilisation"].map(ui.percent),
+            underused=lambda t: t["underused"].map({True: "▼ Yes", False: "No"}),
+        )
+        st.dataframe(table, hide_index=True, width="stretch")
+
+    st.subheader("Most booked resources")
+    freq = report.resource_frequency
+    _chart(visualization.horizontal_bars(freq["resource_name"].tolist(),
+                                         freq["active_bookings"].tolist(),
+                                         dark=dark, xlabel="Active bookings"))
+    with st.expander("Resource frequency table"):
+        st.dataframe(freq, hide_index=True, width="stretch")
+
+    st.subheader("Busiest days and times")
+    left, right = st.columns(2)
+    with left:
+        st.markdown("**By weekday**")
+        _chart(visualization.vertical_bars([d[:3] for d in report.busiest_days["weekday"]],
+                                           report.busiest_days["active_bookings"].tolist(),
+                                           dark=dark, ylabel="Active bookings"))
+    with right:
+        st.markdown("**By start time**")
+        _chart(visualization.vertical_bars(report.busiest_hours["time"].tolist(),
+                                           report.busiest_hours["active_bookings"].tolist(),
+                                           dark=dark, ylabel="Active bookings"))
+    st.markdown("**Weekday × start time**")
+    _chart(visualization.heatmap(report.day_hour_matrix, dark=dark))
+    with st.expander("Day and time table"):
+        st.dataframe(report.day_hour_matrix, width="stretch")
+
+    st.subheader("Weekly trend and pressure weeks")
+    weeks = report.pressure_weeks
+    pressure_count = int(weeks["pressure_week"].sum()) if not weeks.empty else 0
+    st.caption(
+        f"A pressure week has more than {config.PRESSURE_WEEK_MULTIPLIER} × the median weekly "
+        f"active bookings. {pressure_count} pressure week(s) in this period."
+    )
+    _chart(visualization.trend_chart(weeks, dark=dark))
+    with st.expander("Weekly table"):
+        st.dataframe(
+            weeks.assign(
+                week_start=weeks["week_start"].dt.strftime("%d %b %Y"),
+                pressure_week=weeks["pressure_week"].map({True: "▲ Yes", False: "No"}),
+            ),
+            hide_index=True, width="stretch",
+        )
+
+    st.subheader("Cancellations")
+    st.dataframe(
+        report.cancellations.assign(
+            cancellation_rate=report.cancellations["cancellation_rate"].map(ui.percent)
+        ),
+        hide_index=True, width="stretch",
+    )
+
+    st.subheader("Demand by department and course")
+    st.caption(
+        f"Groups with fewer than {config.SUPPRESSION_THRESHOLD} bookings show "
+        f"“{config.SUPPRESSED_LABEL}” to protect privacy."
+    )
+    left, right = st.columns(2)
+    left.dataframe(report.departments, hide_index=True, width="stretch")
+    right.dataframe(report.courses, hide_index=True, width="stretch")

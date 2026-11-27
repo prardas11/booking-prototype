@@ -1,114 +1,82 @@
 """T4-03: privacy checks on every CSV export (BR-07, BR-29, BR-30)."""
-import csv
-import io
 import re
-import sqlite3
-from dataclasses import dataclass
 from datetime import date
 
-import pandas as pd
 import pytest
 
-from booking_app.seed import seed_database
-from booking_app.services.analytics_service import (
-    EXPORT_COLUMNS,
-    SUPPRESSED,
-    export_csv,
-    suppress_small_groups,
-)
+from booking_app import config, repositories
+from booking_app.auth import PermissionDenied
+from booking_app.models import DateRange
+from booking_app.services import analytics_service
+from booking_app.services.analytics_service import EXPORT_COLUMNS
 
-PERIOD = (date(2025, 9, 1), date(2025, 11, 30))
+WEEK = DateRange(date(2025, 9, 1), date(2025, 9, 7))
 PERSONAL_COLUMNS = {
-    "user_institutional_id",
-    "user_display_name",
-    "user_email",
-    "user_phone",
-    "booked_by_name",
-    "booked_for_name",
-    "approved_by",
+    "institutional_id", "user_institutional_id", "display_name", "user_display_name",
+    "email", "user_email", "phone", "user_phone", "booked_by_name", "attendee_name",
 }
 
 
-@dataclass
-class FakeUser:
-    """Stand-in for the User model until models.py is written."""
-
-    user_type: str
-
-
-MANAGER = FakeUser("Manager")
-
-
-@pytest.fixture(scope="module")
-def connection(tmp_path_factory):
-    db_path = tmp_path_factory.mktemp("exports") / "seeded.db"
-    seed_database(db_path, reset=True)
-    connection = sqlite3.connect(db_path)
-    yield connection
-    connection.close()
+@pytest.fixture
+def exports(app_db, users):
+    """Export tables for a week with six Engineering bookings and one Arts booking."""
+    for day in range(1, 7):
+        repositories.insert_booking(app_db, user_id=1, resource_id=1,
+                                    booking_date=f"2025-09-0{day}",
+                                    start_time="10:00", end_time="11:00", reason="Study")
+    repositories.insert_booking(app_db, user_id=2, resource_id=2, booking_date="2025-09-02",
+                                start_time="12:00", end_time="13:00", reason="Study")
+    app_db.commit()
+    report = analytics_service.build_report(app_db, users["manager"], WEEK)
+    return analytics_service.export_tables(report, users["manager"])
 
 
-def read_csv(text):
-    return list(csv.DictReader(io.StringIO(text)))
+def test_every_export_has_an_allow_list(exports):
+    assert set(exports) == set(EXPORT_COLUMNS)
 
 
 @pytest.mark.parametrize("name", EXPORT_COLUMNS)
 def test_allow_list_has_no_ids_or_personal_fields(name):
     columns = EXPORT_COLUMNS[name]
-    assert not [c for c in columns if c.endswith("_id")]
+    assert not [c for c in columns if c == "id" or c.endswith("_id")]
     assert not PERSONAL_COLUMNS & set(columns)
 
 
 @pytest.mark.parametrize("name", EXPORT_COLUMNS)
-def test_csv_header_is_exactly_the_allow_list(connection, name):
-    text = export_csv(MANAGER, connection, name, *PERIOD)
-
-    assert text.splitlines()[0].split(",") == EXPORT_COLUMNS[name]
+def test_export_columns_are_exactly_the_allow_list(exports, name):
+    assert list(exports[name].columns) == EXPORT_COLUMNS[name]
 
 
 @pytest.mark.parametrize("name", EXPORT_COLUMNS)
-def test_csv_contains_no_ids_names_or_emails(connection, name):
-    text = export_csv(MANAGER, connection, name, *PERIOD)
+def test_csv_contains_no_ids_names_or_emails(exports, name):
+    text = exports[name].to_csv(index=False)
 
     assert not re.search(r"(STU|STF|MGR)\d{6}", text)  # institutional IDs
     assert "Synthetic" not in text                      # seeded display names
     assert "@" not in text                              # e-mail addresses
 
 
-def test_zero_and_small_groups_are_suppressed():
-    frame = pd.DataFrame(
-        {
-            "course_name": ["A", "B", "C"],
-            "total_bookings": [0, 4, 5],
-            "cancelled_count": [0, 1, 2],
-        }
-    )
+def test_small_and_zero_groups_are_suppressed_in_exports(exports):
+    departments = exports["department_demand"].set_index("department")
+    courses = exports["course_demand"].set_index("course")
 
-    result = suppress_small_groups(frame, "total_bookings", labels=["course_name"])
-
-    assert result["course_name"].tolist() == ["A", "B", "C"]
-    assert result["total_bookings"].tolist() == [SUPPRESSED, SUPPRESSED, 5]
-    assert result["cancelled_count"].tolist() == [SUPPRESSED, SUPPRESSED, 2]
+    assert departments.loc["Engineering", "total_bookings"] == 6
+    assert (departments.loc["Arts and Humanities"] == config.SUPPRESSED_LABEL).all()  # 1 booking
+    assert (courses.loc["History and Culture"] == config.SUPPRESSED_LABEL).all()      # 1 booking
+    assert 0 not in departments.values and 0 not in courses.values
 
 
-def test_course_demand_export_never_shows_a_count_below_five(connection):
-    rows = read_csv(export_csv(MANAGER, connection, "course_session_demand", *PERIOD))
+def test_empty_period_still_exports_allow_listed_headers(app_db, users):
+    report = analytics_service.build_report(app_db, users["manager"], WEEK)
+    tables = analytics_service.export_tables(report, users["manager"])
 
-    assert rows
-    for row in rows:
-        assert row["total_bookings"] == SUPPRESSED or int(row["total_bookings"]) >= 5
-
-
-def test_export_covers_only_the_selected_period(connection):
-    rows = read_csv(
-        export_csv(MANAGER, connection, "booking_summary", date(2025, 10, 1), date(2025, 10, 31))
-    )
-
-    assert rows
-    assert all("2025-10-01" <= row["booking_date"] <= "2025-10-31" for row in rows)
+    for name, table in tables.items():
+        assert list(table.columns) == EXPORT_COLUMNS[name]
 
 
-@pytest.mark.parametrize("user_type", ["Student", "Staff"])
-def test_only_the_manager_can_export(connection, user_type):
-    with pytest.raises(PermissionError):
-        export_csv(FakeUser(user_type), connection, "booking_summary", *PERIOD)
+@pytest.mark.parametrize("role", ["student", "staff"])
+def test_only_the_manager_can_export(app_db, users, role):
+    report = analytics_service.build_report(app_db, users["manager"], WEEK)
+
+    with pytest.raises(PermissionDenied):
+        analytics_service.export_tables(report, users[role])

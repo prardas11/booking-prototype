@@ -1,50 +1,86 @@
-"""T4-02: charts show values and symbols, not colour alone (NFR-06)."""
+import matplotlib.pyplot as plt
 import pandas as pd
+import pytest
+from matplotlib.figure import Figure
 
-from booking_app.visualization import bar_chart, line_chart
+from booking_app import analytics, visualization
 
-RESOURCES = pd.DataFrame(
-    {"resource": ["Study Room 1", "Computer Lab 1", "Group-work Space 2"],
-     "bookings": [412, 388, "suppressed"]}
-)
-TRENDS = pd.DataFrame(
-    {"week": ["01 Sep", "08 Sep", "15 Sep"],
-     "Booked": [180, 210, 240],
-     "Cancelled": [20, 25, 18]}
-)
 
+@pytest.fixture
+def frame():
+    rows = [
+        {"booking_date": f"2025-09-{day:02d}", "start_time": "10:00", "end_time": "11:00",
+         "status": "Booked", "resource_id": 1, "resource_name": "Room 1",
+         "resource_type": "Study Room", "department": "Engineering", "course": None}
+        for day in range(1, 29)
+    ]
+    return analytics.bookings_frame(rows)
+
+
+@pytest.mark.parametrize("dark", [False, True])
+def test_every_chart_builds_a_figure(frame, dark):
+    utilisation = pd.DataFrame(
+        {"resource_name": ["A", "B"], "utilisation": [0.5, 0.1], "underused": [False, True]}
+    )
+    figures = [
+        visualization.horizontal_bars(["A", "B"], [3, 1], dark=dark),
+        visualization.vertical_bars(["Mon", "Tue"], [3, 1], dark=dark),
+        visualization.utilisation_chart(utilisation, 0.2, dark=dark),
+        visualization.trend_chart(analytics.pressure_weeks(frame), dark=dark),
+        visualization.trend_chart(analytics.pressure_weeks(analytics.bookings_frame([])), dark=dark),
+        visualization.heatmap(analytics.day_hour_matrix(frame), dark=dark),
+    ]
+    for fig in figures:
+        assert isinstance(fig, Figure)
+        plt.close(fig)
+
+
+# T4-02: every chart conveys its values or status as text, not colour alone (NFR-06).
 
 def chart_text(fig):
-    return [t.get_text() for t in fig.axes[0].texts]
+    return [t.get_text().strip() for t in fig.axes[0].texts]
 
 
-def test_bar_chart_has_title_and_axis_label():
-    ax = bar_chart(RESOURCES, "resource", "bookings", "Most-booked resources").axes[0]
+def test_horizontal_bars_write_each_value():
+    fig = visualization.horizontal_bars(["Room 1", "Lab 1"], [412, 38])
 
-    assert ax.get_title() == "Most-booked resources"
-    assert ax.get_xlabel() == "bookings"
-
-
-def test_bar_chart_writes_each_value_on_the_chart():
-    text = chart_text(bar_chart(RESOURCES, "resource", "bookings", "Most-booked"))
-
-    assert ["412", "388", "suppressed"] == text
+    assert {"412", "38"} <= set(chart_text(fig))
+    plt.close(fig)
 
 
-def test_suppressed_value_has_no_bar():
-    ax = bar_chart(RESOURCES, "resource", "bookings", "Most-booked").axes[0]
+def test_vertical_bars_write_each_value():
+    fig = visualization.vertical_bars(["Mon", "Tue", "Wed"], [120, 95, 0])
 
-    assert ax.patches[2].get_width() == 0
-
-
-def test_line_chart_gives_each_series_its_own_marker_and_line_style():
-    lines = line_chart(TRENDS, "week", ["Booked", "Cancelled"], "Bookings per week").axes[0].get_lines()
-
-    assert lines[0].get_marker() != lines[1].get_marker()
-    assert lines[0].get_linestyle() != lines[1].get_linestyle()
+    assert {"120", "95", "0"} <= set(chart_text(fig))
+    plt.close(fig)
 
 
-def test_line_chart_names_each_series_in_a_legend():
-    ax = line_chart(TRENDS, "week", ["Booked", "Cancelled"], "Bookings per week").axes[0]
+def test_underused_resources_are_labelled_in_text():
+    table = pd.DataFrame(
+        {"resource_name": ["A", "B"], "utilisation": [0.5, 0.1], "underused": [False, True]}
+    )
+    fig = visualization.utilisation_chart(table, 0.2)
 
-    assert [t.get_text() for t in ax.get_legend().get_texts()] == ["Booked", "Cancelled"]
+    labels = chart_text(fig)
+    assert sum("underused" in label for label in labels) == 1
+    plt.close(fig)
+
+
+def test_pressure_weeks_are_labelled_in_text():
+    rows = []
+    for week_start, count in (("2025-09-01", 4), ("2025-09-08", 4), ("2025-09-15", 4), ("2025-09-22", 10)):
+        rows += [{"booking_date": week_start, "start_time": "10:00", "end_time": "11:00",
+                  "status": "Booked", "resource_id": 1, "resource_name": "Room 1",
+                  "resource_type": "Study Room", "department": "Engineering", "course": None}] * count
+    fig = visualization.trend_chart(analytics.pressure_weeks(analytics.bookings_frame(rows)))
+
+    assert sum("pressure" in label and "limit" not in label for label in chart_text(fig)) == 1
+    plt.close(fig)
+
+
+def test_heatmap_writes_each_count_in_its_cell(frame):
+    matrix = analytics.day_hour_matrix(frame)
+    fig = visualization.heatmap(matrix)
+
+    assert len(chart_text(fig)) == matrix.size
+    plt.close(fig)
