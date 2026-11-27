@@ -5,6 +5,7 @@ import pytest
 
 from booking_app import repositories
 from booking_app.db import initialize_database
+from booking_app.models import BookingInput
 
 
 def next_weekday(weekday: int, after_days: int = 7) -> date:
@@ -13,6 +14,24 @@ def next_weekday(weekday: int, after_days: int = 7) -> date:
     while day.weekday() != weekday:
         day += timedelta(days=1)
     return day
+
+
+def booking_input(
+    day: date,
+    start: str = "10:00",
+    end: str = "11:00",
+    resource_id: int = 1,
+    reason: str = "Study",
+    **extra,
+) -> BookingInput:
+    return BookingInput(
+        resource_id=resource_id,
+        booking_date=day,
+        start_time=start,
+        end_time=end,
+        reason=reason,
+        **extra,
+    )
 
 
 @pytest.fixture
