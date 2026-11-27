@@ -18,6 +18,13 @@ py -3.11 -m venv .venv
 python -m pip install -e ".[dev]"
 ```
 
+If `import pandas` fails on Windows with "An Application Control policy has blocked
+this file" (Smart App Control), install pandas 2.2, whose files Windows accepts:
+
+```text
+python -m pip install "pandas>=2.2,<2.3"
+```
+
 ## Run the app
 
 ```text
