@@ -62,6 +62,30 @@ internal keys, and groups with fewer than 5 bookings show “suppressed”. See
 [CSV exports](docs/04_ethics_privacy_usability.md#csv-exports-t4-03) for the
 full rules.
 
+## Benchmark analytics (NFR-05)
+
+```text
+python -m booking_app.benchmark
+```
+
+The benchmark seeds exactly 3,000 synthetic bookings into a temporary database
+and times two steps separately for every export: **retrieval** (the SQL
+queries) and **analysis** (the column allow-list, small-group suppression and
+CSV rendering). Pass `--db <path>` to keep the database file.
+
+Measured on a team laptop on 27 November 2026:
+
+| Step | Time |
+|---|---|
+| Retrieval | 0.023 s |
+| Analysis | 0.008 s |
+| Total | 0.031 s |
+
+NFR-05 requires under 2 seconds. The automated tests check that the benchmark
+uses 3,000 bookings and reports both times, but deliberately set no time limit,
+because timings vary between machines. Re-run the benchmark when new analytics
+functions are added.
+
 ## Run the tests
 
 ```text
