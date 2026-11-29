@@ -399,11 +399,92 @@ def _run(action, message: str) -> None:
         st.rerun()
 
 
+def _render_session_panel(connection, user: User, slot: SessionSlot) -> None:
+    """Capacity and attendees for one session. Students only see their own place (BR-02)."""
+    day = date.fromisoformat(slot.session_date)
+    st.markdown(
+        f"**{slot.resource_name}** · {day:%a %d %b %Y}, {slot.start_time}–{slot.end_time}"
+        + (" · Booked for a whole course" if slot.course_booked else "")
+    )
+    col1, col2, col3 = st.columns(3)
+    col1.metric("Places taken", slot.seats_taken)
+    col2.metric("Places left", "Full" if slot.is_full else slot.seats_left)
+    col3.metric("Capacity", slot.max_attendees)
+    st.caption(
+        "Places taken counts Booked, Attended and No-show places. "
+        "Cancelled places don't count, so they free a seat."
+    )
+
+    places = search_service.search_bookings(connection, user, BookingFilters(slot_id=slot.slot_id))
+    if user.role == "Student":
+        st.caption("Other attendees are private, so you can see your own place only.")
+        if not places:
+            st.info("You don't have a place in this session.")
+            return
+    elif not places:
+        st.info("Nobody has booked this session yet.")
+        return
+    st.dataframe(
+        pd.DataFrame(
+            [
+                {
+                    "Booking ID": b.booking_id,
+                    "Attendee": f"{b.attendee_name} ({b.attendee_id})",
+                    "Status": b.status,
+                    "Counts towards capacity": "Yes" if b.is_active else "No (cancelled)",
+                    "Booked by": b.booked_by_name,
+                }
+                for b in sorted(places, key=lambda b: (not b.is_active, b.booking_id))
+            ]
+        ),
+        hide_index=True,
+        width="stretch",
+    )
+
+
+def _render_sessions(connection, user: User) -> None:
+    """Browse timetabled sessions and see their capacity and attendees."""
+    when = st.radio(
+        "Sessions to show", ["Upcoming", "Past and in progress"], horizontal=True,
+        key="sessions_when",
+    )
+    upcoming = reference_service.list_upcoming_session_slots(connection)
+    if when == "Upcoming":
+        slots = upcoming
+    else:
+        upcoming_ids = {slot.slot_id for slot in upcoming}
+        slots = [
+            slot
+            for slot in reference_service.list_session_slots(connection, end_date=date.today())
+            if slot.slot_id not in upcoming_ids
+        ][::-1]  # most recent first
+    if not slots:
+        st.info("There are no sessions to show.")
+        return
+
+    by_id = {slot.slot_id: slot for slot in slots}
+    session_names = list(dict.fromkeys(slot.resource_name for slot in slots))
+    col1, col2 = st.columns(2)
+    session_name = col1.selectbox("Session", session_names, key="sessions_resource")
+    slot_id = col2.selectbox(
+        "Date and time",
+        [slot.slot_id for slot in slots if slot.resource_name == session_name],
+        format_func=lambda sid: _slot_label(by_id[sid]),
+        key="sessions_slot",
+    )
+    _render_session_panel(connection, user, by_id[slot_id])
+
+
 def _render_manage(connection, user: User) -> None:
     booking = _pick_booking(connection, user)
     if booking is None:
         return
     _render_details(booking)
+    if booking.slot_id:
+        slot = reference_service.get_session_slot(connection, booking.slot_id)
+        if slot is not None:
+            with st.expander("Session places and attendees"):
+                _render_session_panel(connection, user, slot)
     if not auth.can_update(user, booking):
         st.caption("You have read-only access to bookings.")
         return
@@ -419,7 +500,9 @@ def render_bookings_page(connection, user: User) -> None:
     tab_names = ["Find bookings"]
     if auth.can_create(user):
         tab_names.append("New booking")
-    tab_names.append("Manage a booking" if user.role != "Manager" else "Booking details")
+    tab_names.append("Sessions")
+    manage_tab = "Manage a booking" if user.role != "Manager" else "Booking details"
+    tab_names.append(manage_tab)
     tabs = dict(zip(tab_names, st.tabs(tab_names)))
 
     with tabs["Find bookings"]:
@@ -427,5 +510,7 @@ def render_bookings_page(connection, user: User) -> None:
     if "New booking" in tabs:
         with tabs["New booking"]:
             _render_create(connection, user)
-    with tabs[tab_names[-1]]:
+    with tabs["Sessions"]:
+        _render_sessions(connection, user)
+    with tabs[manage_tab]:
         _render_manage(connection, user)

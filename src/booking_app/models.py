@@ -154,6 +154,7 @@ class BookingFilters:
     department: str | None = None
     course: str | None = None
     booking_id: int | None = None
+    slot_id: int | None = None
     limit: int | None = None
 
 
