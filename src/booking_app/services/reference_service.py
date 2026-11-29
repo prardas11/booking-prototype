@@ -1,7 +1,9 @@
 """Reference data for forms and filters."""
 
+from datetime import date, datetime
+
 from booking_app import repositories
-from booking_app.models import Resource, User
+from booking_app.models import Resource, SessionSlot, User
 
 
 def list_resources(
@@ -29,3 +31,41 @@ def list_students(connection: repositories.Connection) -> list[User]:
 
 def booking_date_bounds(connection: repositories.Connection):
     return repositories.fetch_booking_date_bounds(connection)
+
+
+def list_session_slots(
+    connection: repositories.Connection,
+    *,
+    start_date: date | None = None,
+    end_date: date | None = None,
+    resource_id: int | None = None,
+) -> list[SessionSlot]:
+    """Timetabled sessions with seat counts. Holds no attendee details."""
+    return repositories.fetch_session_slots(
+        connection, start_date=start_date, end_date=end_date, resource_id=resource_id
+    )
+
+
+def list_upcoming_session_slots(
+    connection: repositories.Connection,
+    *,
+    now: datetime | None = None,
+    resource_id: int | None = None,
+) -> list[SessionSlot]:
+    """Sessions that have not started yet, soonest first."""
+    now = now or datetime.now()
+    today = now.date().isoformat()
+    current_time = f"{now.hour:02d}:{now.minute:02d}"
+    return [
+        slot
+        for slot in list_session_slots(
+            connection, start_date=now.date(), resource_id=resource_id
+        )
+        if slot.session_date > today or slot.start_time >= current_time
+    ]
+
+
+def get_session_slot(
+    connection: repositories.Connection, slot_id: int
+) -> SessionSlot | None:
+    return repositories.fetch_session_slot(connection, slot_id)

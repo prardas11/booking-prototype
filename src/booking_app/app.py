@@ -11,7 +11,7 @@ from booking_app.models import BookingFilters, User
 from booking_app.pages.analytics import render_analytics_page
 from booking_app.pages.bookings import render_bookings_page
 from booking_app.pages.reports import render_reports_page
-from booking_app.seed import seed_database
+from booking_app.seed import add_upcoming_session_slots, seed_database
 from booking_app.services import reference_service, search_service
 
 _ROLE_LABELS = {
@@ -39,10 +39,19 @@ _ROLE_PERMISSIONS = {
 
 @st.cache_resource
 def ensure_database(db_path: str) -> str:
-    """Seed the synthetic dataset the first time the app starts."""
+    """Seed the synthetic dataset the first time the app starts.
+
+    Every start also tops up the upcoming session slots, so there are always
+    sessions to book whatever today's date is.
+    """
     path = Path(db_path)
     if not path.exists():
         seed_database(path)
+    connection = get_connection(path)
+    try:
+        add_upcoming_session_slots(connection)
+    finally:
+        connection.close()
     return db_path
 
 

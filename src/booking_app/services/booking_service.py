@@ -121,6 +121,12 @@ def _check_seat(
 
     The database triggers enforce the same rules if another booking lands first.
     """
+    # Checked first: "you already have a place" is more useful than "full".
+    if repositories.has_active_slot_place(connection, slot.slot_id, attendee_user_id):
+        if attendee_user_id == user.user_id:
+            raise BookingError("You already have a place in this session.")
+        attendee = repositories.fetch_user(connection, attendee_user_id)
+        raise BookingError(f"{attendee.display_name} already has a place in this session.")
     if slot.course_booked:
         raise BookingError(
             "That session has been booked for a whole course, so it has no free places. "
@@ -128,11 +134,6 @@ def _check_seat(
         )
     if slot.is_full:
         raise BookingError(_TRIGGER_MESSAGES["slot_full"])
-    if repositories.has_active_slot_place(connection, slot.slot_id, attendee_user_id):
-        if attendee_user_id == user.user_id:
-            raise BookingError("You already have a place in this session.")
-        attendee = repositories.fetch_user(connection, attendee_user_id)
-        raise BookingError(f"{attendee.display_name} already has a place in this session.")
 
 
 def _get_for_change(

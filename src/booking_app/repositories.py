@@ -264,6 +264,28 @@ def _fetch_slots(
     ]
 
 
+def fetch_session_slots(
+    connection: sqlite3.Connection,
+    *,
+    start_date: date | None = None,
+    end_date: date | None = None,
+    resource_id: int | None = None,
+) -> list[SessionSlot]:
+    """Session slots in date and time order, with active seat counts."""
+    clauses: list[str] = []
+    params: list[object] = []
+    if start_date is not None:
+        clauses.append("sl.session_date >= ?")
+        params.append(start_date.isoformat())
+    if end_date is not None:
+        clauses.append("sl.session_date <= ?")
+        params.append(end_date.isoformat())
+    if resource_id is not None:
+        clauses.append("sl.resource_id = ?")
+        params.append(resource_id)
+    return _fetch_slots(connection, clauses, params)
+
+
 def fetch_session_slot(
     connection: sqlite3.Connection, slot_id: int
 ) -> SessionSlot | None:

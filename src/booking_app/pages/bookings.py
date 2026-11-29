@@ -6,7 +6,15 @@ import pandas as pd
 import streamlit as st
 
 from booking_app import auth, ui
-from booking_app.models import BOOKING_STATUSES, Booking, BookingFilters, BookingInput, BookingUpdate, User
+from booking_app.models import (
+    BOOKING_STATUSES,
+    Booking,
+    BookingFilters,
+    BookingInput,
+    BookingUpdate,
+    SessionSlot,
+    User,
+)
 from booking_app.services import booking_service, reference_service, search_service
 from booking_app.validation import (
     format_minutes,
@@ -18,6 +26,9 @@ from booking_app.validation import (
 
 _RESULT_LIMIT = 500
 _ANY = "Any"
+_INDIVIDUAL = "Individual booking (choose your own time)"
+_SESSION = "Place in a timetabled session"
+_SESSION_TYPE = "Academic Support Session"
 
 
 def _bookings_table(bookings: list[Booking]) -> pd.DataFrame:
@@ -31,7 +42,7 @@ def _bookings_table(bookings: list[Booking]) -> pd.DataFrame:
                 "Resource": b.resource_name,
                 "Type": b.resource_type,
                 "Status": b.status,
-                "Kind": "Session seat" if b.slot_id else "Individual",
+                "Kind": _kind(b),
                 "For": f"{b.attendee_name} ({b.attendee_id})",
                 "Booked by": b.booked_by_name,
                 "Department": b.department,
@@ -41,6 +52,17 @@ def _bookings_table(bookings: list[Booking]) -> pd.DataFrame:
             for b in bookings
         ]
     )
+
+
+def _kind(booking: Booking) -> str:
+    """How a booking is labelled everywhere, so session places stand out from ad-hoc ones."""
+    return "Session place" if booking.slot_id else "Individual"
+
+
+def _slot_label(slot: SessionSlot) -> str:
+    day = date.fromisoformat(slot.session_date)
+    places = "Full" if slot.is_full else f"{slot.seats_left} of {slot.max_attendees} places left"
+    return f"{day:%a %d %b %Y} · {slot.start_time}–{slot.end_time} · {places}"
 
 
 def _resource_label(resource) -> str:
@@ -111,7 +133,91 @@ def _render_availability(busy: list[tuple[str, str]], resource_name: str, day: d
         st.info(f"{resource_name} is free all day on {day:%a %d %b}.", icon="✅")
 
 
+def _booked_for_picker(connection, user: User, key: str) -> User | None:
+    """Staff can book on behalf of a student (BR-36); everyone else books for themselves."""
+    if not auth.can_book_for_others(user):
+        return None
+    students = reference_service.list_students(connection)
+    return st.selectbox(
+        "Book for", [None, *students],
+        format_func=lambda s: "Myself" if s is None else f"{s.display_name} ({s.institutional_id})",
+        help="Staff can make a booking on behalf of a student.",
+        key=key,
+    )
+
+
+def _render_session_create(connection, user: User) -> None:
+    """Book a place in a timetabled session. The slot fixes resource, date and times."""
+    slots = reference_service.list_upcoming_session_slots(connection)
+    if not slots:
+        st.info("There are no upcoming timetabled sessions to book.", icon="ℹ️")
+        return
+    st.caption(
+        "Fields marked * are required. Each place is one seat. A session's resource, "
+        "date and times come from the timetable, so they can't be changed here."
+    )
+    by_id = {slot.slot_id: slot for slot in slots}
+    session_names = list(dict.fromkeys(slot.resource_name for slot in slots))
+    col1, col2 = st.columns(2)
+    session_name = col1.selectbox("Session *", session_names, key="session_resource")
+    slot_id = col2.selectbox(
+        "Date and time *",
+        [slot.slot_id for slot in slots if slot.resource_name == session_name],
+        format_func=lambda sid: _slot_label(by_id[sid]),
+        key="session_slot",
+    )
+    slot = by_id[slot_id]
+
+    st.markdown("**Session details** (read-only)")
+    day = date.fromisoformat(slot.session_date)
+    col3, col4, col5, col6 = st.columns(4)
+    col3.text_input("Resource", slot.resource_name, disabled=True)
+    col4.text_input("Date", f"{day:%a %d %b %Y}", disabled=True)
+    col5.text_input("Time", f"{slot.start_time}–{slot.end_time}", disabled=True)
+    col6.text_input(
+        "Places", f"{slot.seats_left} left of {slot.max_attendees}", disabled=True
+    )
+    if slot.is_full:
+        st.warning(
+            "This session is full. Choose another date or time; a place may free up "
+            "if someone cancels.",
+            icon="⛔",
+        )
+
+    booked_for = _booked_for_picker(connection, user, "session_for")
+    reason = st.text_area(
+        "Reason for booking *", value="Attending the timetabled session",
+        max_chars=200, key="session_reason",
+    )
+    if st.button("Book a place", type="primary", key="session_submit"):
+        try:
+            booking = booking_service.create_booking(
+                connection,
+                user,
+                BookingInput.for_slot(
+                    slot, reason, booked_for.user_id if booked_for else None
+                ),
+            )
+        except Exception as error:  # noqa: BLE001 - shown to the user
+            ui.show_error(error)
+        else:
+            ui.flash(
+                f"Booking {booking.booking_id} created: a place in {booking.resource_name} "
+                f"on {booking.booking_date}, {booking.start_time}–{booking.end_time}."
+            )
+            st.rerun()
+
+
 def _render_create(connection, user: User) -> None:
+    kind = st.radio(
+        "What do you want to book? *", [_INDIVIDUAL, _SESSION], horizontal=True,
+        key="create_kind",
+        help="Timetabled sessions have fixed times and a limited number of places.",
+    )
+    if kind == _SESSION:
+        _render_session_create(connection, user)
+        return
+
     resources = reference_service.list_resources(connection, active_only=True)
     now = datetime.now()
     today = now.date()
@@ -126,6 +232,8 @@ def _render_create(connection, user: User) -> None:
         "Date *", value=today, min_value=today, max_value=latest_bookable_date(today),
         format="DD/MM/YYYY", key="create_date",
     )
+    if resource.resource_type == _SESSION_TYPE:
+        st.caption(f"Joining a timetabled session? Choose **{_SESSION}** above.")
 
     busy = booking_service.busy_intervals(connection, resource.resource_id, booking_date)
     _render_availability(busy, resource.name, booking_date)
@@ -141,15 +249,7 @@ def _render_create(connection, user: User) -> None:
     col3, col4 = st.columns(2)
     start = col3.selectbox("Start time *", starts, key="create_start")
     end = col4.selectbox("End time *", free_end_times(start, busy), key="create_end")
-    booked_for = None
-    if auth.can_book_for_others(user):
-        students = reference_service.list_students(connection)
-        booked_for = st.selectbox(
-            "Book for", [None, *students],
-            format_func=lambda s: "Myself" if s is None else f"{s.display_name} ({s.institutional_id})",
-            help="Staff can make a booking on behalf of a student.",
-            key="create_for",
-        )
+    booked_for = _booked_for_picker(connection, user, "create_for")
     reason = st.text_area("Reason for booking *", max_chars=200, key="create_reason")
     submitted = st.button("Create booking", type="primary", key="create_submit")
 
@@ -186,7 +286,10 @@ def _pick_booking(connection, user: User) -> Booking | None:
         return st.selectbox(
             "Your booking",
             own,
-            format_func=lambda b: f"#{b.booking_id} · {b.booking_date} {b.start_time}–{b.end_time} · {b.resource_name} · {b.status}",
+            format_func=lambda b: (
+                f"#{b.booking_id} · {_kind(b)} · {b.booking_date} {b.start_time}–{b.end_time}"
+                f" · {b.resource_name} · {b.status}"
+            ),
         )
     booking_id = st.number_input("Booking ID", min_value=1, step=1, value=None,
                                  help="Find an ID on the 'Find bookings' tab.")
