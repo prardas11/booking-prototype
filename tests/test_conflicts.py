@@ -10,7 +10,7 @@ from booking_app.db import get_connection
 from booking_app.models import BookingUpdate
 from booking_app.services import booking_service
 from booking_app.services.booking_service import BookingError
-from conftest import booking_input as _input
+from conftest import booking_input as _input, make_slot
 from booking_app.validation import (
     free_end_times,
     free_start_times,
@@ -131,3 +131,66 @@ def test_past_time_and_id_format():
     assert institutional_id_error("stu000001") is None
     assert institutional_id_error("STU12345")
     assert institutional_id_error("ABC000001")
+
+
+# --------------------------------------------- session slots (T2-04)
+
+
+def _place(connection, user, slot_id, day):
+    return booking_service.create_booking(
+        connection, user, _input(day, "09:00", "10:00", slot_id=slot_id, reason="Support session")
+    )
+
+
+def test_attendees_of_one_session_do_not_conflict_with_each_other(app_db, users, future_weekday):
+    slot_id = make_slot(app_db, future_weekday, max_attendees=5)
+    for name in ("student", "other_student", "staff"):
+        _place(app_db, users[name], slot_id, future_weekday)
+
+    assert _count(app_db) == 3
+    assert booking_service.busy_intervals(app_db, 1, future_weekday) == [("09:00", "10:00")]
+
+
+def test_session_place_clashes_with_an_overlapping_individual_booking(app_db, users, future_weekday):
+    # BR-34: only places in the same slot are exempt from the overlap rule.
+    booking_service.create_booking(app_db, users["other_student"], _input(future_weekday, "09:30", "10:30"))
+    slot_id = make_slot(app_db, future_weekday)
+
+    with pytest.raises(BookingError, match="already booked"):
+        _place(app_db, users["student"], slot_id, future_weekday)
+    assert _count(app_db) == 1
+
+
+def test_places_in_different_sessions_at_the_same_time_still_conflict(app_db, users, future_weekday):
+    first = make_slot(app_db, future_weekday, "09:00", "10:00")
+    second = make_slot(app_db, future_weekday, "09:30", "10:30")
+    _place(app_db, users["student"], first, future_weekday)
+
+    with pytest.raises(BookingError, match="already booked"):
+        booking_service.create_booking(
+            app_db, users["other_student"],
+            _input(future_weekday, "09:30", "10:30", slot_id=second, reason="Support session"),
+        )
+    assert _count(app_db) == 1
+
+
+def test_two_connections_cannot_both_take_the_last_seat(tmp_path, app_db, users, future_weekday, monkeypatch):
+    """Two app sessions both see one free seat; the database lets only one take it."""
+    slot_id = make_slot(app_db, future_weekday, max_attendees=1)
+    db = tmp_path / "shared.sqlite3"
+    disk = sqlite3.connect(db)
+    app_db.backup(disk)
+    disk.close()
+    first, second = get_connection(db), get_connection(db)
+    try:
+        seen_before = repositories.fetch_session_slot(second, slot_id)  # one seat free
+        _place(first, users["student"], slot_id, future_weekday)
+        monkeypatch.setattr(repositories, "fetch_session_slot", lambda *a, **k: seen_before)
+
+        with pytest.raises(BookingError, match="That session is full"):
+            _place(second, users["other_student"], slot_id, future_weekday)
+        assert _count(second) == 1
+        assert [r["action"] for r in repositories.fetch_audit_rows(second)] == ["CREATE"]
+    finally:
+        first.close()
+        second.close()
