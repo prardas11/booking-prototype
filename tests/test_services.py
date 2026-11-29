@@ -1,6 +1,7 @@
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
-from booking_app.models import BookingFilters, BookingInput
+from booking_app import repositories
+from booking_app.models import BookingFilters, BookingInput, BookingUpdate
 from booking_app.services import booking_service, reference_service, search_service
 from conftest import make_slot
 
@@ -91,3 +92,65 @@ def test_session_listing_can_be_limited_to_one_resource(app_db, future_weekday):
 
     assert [slot.slot_id for slot in listed] == [on_lab]
     assert reference_service.get_session_slot(app_db, 999) is None
+
+
+# ------------------------------------ session attendees and capacity (T2-03)
+
+
+def _session_place(connection, user, slot_id, day, booked_for=None):
+    return booking_service.create_booking(
+        connection, user,
+        BookingInput(resource_id=1, booking_date=day, start_time="09:00", end_time="10:00",
+                     reason="Help", booked_for_user_id=booked_for, slot_id=slot_id),
+    )
+
+
+def test_students_see_only_their_own_session_bookings(app_db, users, future_weekday):
+    slot_id = make_slot(app_db, future_weekday)
+    mine = _session_place(app_db, users["student"], slot_id, future_weekday)
+    made_for_them = _session_place(app_db, users["staff"], slot_id, future_weekday,
+                                   booked_for=users["other_student"].user_id)
+    _session_place(app_db, users["staff"], slot_id, future_weekday)
+    _book(app_db, users["student"], future_weekday, "11:00")  # an individual booking, not in the session
+
+    def seen_by(name):
+        found = search_service.search_bookings(app_db, users[name], BookingFilters(slot_id=slot_id))
+        return [booking.booking_id for booking in found]
+
+    assert seen_by("student") == [mine.booking_id]
+    assert seen_by("other_student") == [made_for_them.booking_id]
+    assert len(seen_by("staff")) == len(seen_by("manager")) == 3
+
+
+def test_session_capacity_excludes_cancelled_places(app_db, users, future_weekday):
+    slot_id = make_slot(app_db, future_weekday, max_attendees=2)
+    first = _session_place(app_db, users["student"], slot_id, future_weekday)
+    _session_place(app_db, users["other_student"], slot_id, future_weekday)
+    assert reference_service.get_session_slot(app_db, slot_id).is_full
+
+    booking_service.cancel_booking(app_db, users["student"], first.booking_id)
+
+    slot = reference_service.get_session_slot(app_db, slot_id)
+    assert (slot.seats_taken, slot.seats_left, slot.is_full) == (1, 1, False)
+    _session_place(app_db, users["staff"], slot_id, future_weekday)  # the freed seat can be taken
+    assert reference_service.get_session_slot(app_db, slot_id).is_full
+
+
+def test_attended_and_no_show_places_still_take_a_seat(app_db, users):
+    past = date.today() - timedelta(days=7)
+    slot_id = make_slot(app_db, past, max_attendees=3)
+    ids = [
+        repositories.insert_booking(
+            app_db, user_id=user_id, resource_id=1, booking_date=past.isoformat(),
+            start_time="09:00", end_time="10:00", reason="Help", slot_id=slot_id,
+        )
+        for user_id in (1, 2, 3)
+    ]
+    app_db.commit()
+
+    booking_service.update_booking(app_db, users["staff"], ids[0], BookingUpdate(status="Attended"))
+    booking_service.update_booking(app_db, users["staff"], ids[1], BookingUpdate(status="No-show"))
+    booking_service.cancel_booking(app_db, users["staff"], ids[2])
+
+    slot = reference_service.get_session_slot(app_db, slot_id)
+    assert (slot.seats_taken, slot.seats_left) == (2, 1)
