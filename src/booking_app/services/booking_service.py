@@ -5,7 +5,14 @@ from datetime import date, datetime
 from typing import Iterator
 
 from booking_app import auth, repositories, validation
-from booking_app.models import ACTIVE_STATUSES, Booking, BookingInput, BookingUpdate, User
+from booking_app.models import (
+    ACTIVE_STATUSES,
+    Booking,
+    BookingInput,
+    BookingUpdate,
+    SessionSlot,
+    User,
+)
 from booking_app.validation import ValidationError
 
 
@@ -28,7 +35,10 @@ _TRIGGER_MESSAGES = {
         "are final, and attendance can only be recorded on or after the booking date."
     ),
     "delete_requires_cancelled": "Only Cancelled bookings can be deleted. Cancel it first.",
-    "slot_full": "That session is full.",
+    "slot_full": (
+        "That session is full. Choose another session; a place may free up "
+        "if someone cancels."
+    ),
     "slot_mismatch": "Session bookings must keep the session's resource, date and times.",
     "slot_duplicate_attendee": "That person already has a place in this session.",
     "booked_for_requires_staff": "Only Staff can make a booking for someone else.",
@@ -79,6 +89,52 @@ def _resource_errors(
     return []
 
 
+def _slot_for_booking(
+    connection: repositories.Connection, data: BookingInput
+) -> SessionSlot:
+    """The requested slot. Its resource, date and times cannot be overridden (BR-32)."""
+    slot = repositories.fetch_session_slot(connection, data.slot_id)
+    if slot is None:
+        raise ValidationError(["Choose a session from the list."])
+    requested = (data.resource_id, data.booking_date.isoformat(), data.start_time, data.end_time)
+    timetabled = (slot.resource_id, slot.session_date, slot.start_time, slot.end_time)
+    if requested != timetabled:
+        raise BookingError(_TRIGGER_MESSAGES["slot_mismatch"])
+    return slot
+
+
+def _slot_time_errors(slot: SessionSlot, today: date, now: datetime) -> list[str]:
+    """A place can only be taken in a session that has not started yet."""
+    session_day = date.fromisoformat(slot.session_date)
+    if session_day < today or validation.past_time_errors(session_day, slot.start_time, now):
+        return ["This session has already started. Choose an upcoming session."]
+    return validation.date_errors(session_day, today)
+
+
+def _check_seat(
+    connection: repositories.Connection,
+    user: User,
+    slot: SessionSlot,
+    attendee_user_id: int,
+) -> None:
+    """Capacity and duplicate-attendee rules, with messages for the user (BR-31, BR-33, BR-35).
+
+    The database triggers enforce the same rules if another booking lands first.
+    """
+    if slot.course_booked:
+        raise BookingError(
+            "That session has been booked for a whole course, so it has no free places. "
+            "Choose another session."
+        )
+    if slot.is_full:
+        raise BookingError(_TRIGGER_MESSAGES["slot_full"])
+    if repositories.has_active_slot_place(connection, slot.slot_id, attendee_user_id):
+        if attendee_user_id == user.user_id:
+            raise BookingError("You already have a place in this session.")
+        attendee = repositories.fetch_user(connection, attendee_user_id)
+        raise BookingError(f"{attendee.display_name} already has a place in this session.")
+
+
 def _get_for_change(
     connection: repositories.Connection, user: User, booking_id: int
 ) -> Booking:
@@ -125,26 +181,48 @@ def create_booking(
         if repositories.fetch_user(connection, booked_for) is None:
             raise ValidationError(["Choose the person the booking is for from the list."])
 
+    slot = _slot_for_booking(connection, data) if data.slot_id is not None else None
+
+    if slot is None:
+        timing_errors = (
+            validation.date_errors(data.booking_date, today)
+            + validation.time_errors(data.start_time, data.end_time)
+            + validation.past_time_errors(data.booking_date, data.start_time, now)
+        )
+    else:
+        # The timetable sets a session's times, so only its date needs checking.
+        timing_errors = _slot_time_errors(slot, today, now)
     errors = (
-        validation.date_errors(data.booking_date, today)
-        + validation.time_errors(data.start_time, data.end_time)
-        + validation.past_time_errors(data.booking_date, data.start_time, now)
+        timing_errors
         + validation.reason_errors(data.reason)
         + _resource_errors(connection, data.resource_id, data.booking_date)
     )
     if errors:
         raise ValidationError(errors)
 
+    if slot is not None:
+        _check_seat(connection, user, slot, booked_for or user.user_id)
+
+    # Places in the same slot never conflict with each other, but a session place
+    # still conflicts with an individual booking of the same resource (BR-34).
     conflicts = repositories.find_conflicts(
         connection,
         data.resource_id,
         data.booking_date.isoformat(),
         data.start_time,
         data.end_time,
+        slot_id=data.slot_id,
     )
     if conflicts:
         raise BookingError(_conflict_message(conflicts))
 
+    when = f"{data.booking_date} {data.start_time}-{data.end_time}"
+    summary = f"Created {when}"
+    if slot is not None:
+        summary = f"Created session place {when} (slot {slot.slot_id})"
+
+    # One transaction: the booking, its resource row and its audit row are saved
+    # together, or none of them is (BR-25).
     with _write(connection):
         booking_id = repositories.insert_booking(
             connection,
@@ -155,14 +233,9 @@ def create_booking(
             end_time=data.end_time,
             reason=validation.clean_reason(data.reason),
             booked_for_user_id=booked_for,
+            slot_id=data.slot_id,
         )
-        repositories.insert_audit(
-            connection,
-            user.user_id,
-            "CREATE",
-            booking_id,
-            f"Created {data.booking_date} {data.start_time}-{data.end_time}",
-        )
+        repositories.insert_audit(connection, user.user_id, "CREATE", booking_id, summary)
     return repositories.fetch_booking(connection, booking_id)
 
 
