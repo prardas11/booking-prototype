@@ -1,6 +1,9 @@
 import re
 import sqlite3
 
+from datetime import date, timedelta
+
+from booking_app import seed
 from booking_app.config import CLOSING_TIME, OPENING_TIME, UNDERUSED_THRESHOLD
 from booking_app.seed import seed_database
 
@@ -326,5 +329,52 @@ def test_course_slots_are_exclusive_and_proxy_bookings_are_staff_made(tmp_path):
             """
         ).fetchone()
         assert proxy[0] > 0 and proxy[1] == 0
+    finally:
+        connection.close()
+
+
+def test_upcoming_session_slots_are_added_for_the_coming_weeks(tmp_path):
+    connection = _seed_database(tmp_path / "upcoming.db")
+    monday = date(2030, 6, 3)
+    try:
+        added = seed.add_upcoming_session_slots(connection, today=monday, weeks=2)
+
+        session_resources = connection.execute(
+            """
+            SELECT COUNT(*) FROM resources r
+            JOIN resource_type rt ON rt.resource_type_id = r.resource_type_id
+            WHERE rt.resource_type_name = 'Academic Support Session' AND r.is_active = 1
+            """
+        ).fetchone()[0]
+        assert added == session_resources * 10 * len(seed.UPCOMING_SESSION_SLOTS)
+
+        upcoming = connection.execute(
+            "SELECT * FROM session_slot WHERE session_date >= ?", (monday.isoformat(),)
+        ).fetchall()
+        assert len(upcoming) == added
+        for slot in upcoming:
+            day = date.fromisoformat(slot["session_date"])
+            assert monday <= day < monday + timedelta(weeks=2)
+            assert day.weekday() < 5
+            assert OPENING_TIME <= slot["start_time"] < slot["end_time"] <= CLOSING_TIME
+        # A small-group session makes "full" easy to demonstrate.
+        assert min(slot["max_attendees"] for slot in upcoming) <= 3
+        assert connection.execute(
+            "SELECT COUNT(*) FROM bookings WHERE booking_date >= ?", (monday.isoformat(),)
+        ).fetchone()[0] == 0
+    finally:
+        connection.close()
+
+
+def test_adding_upcoming_session_slots_twice_adds_nothing_new(tmp_path):
+    connection = _seed_database(tmp_path / "upcoming-twice.db")
+    monday = date(2030, 6, 3)
+    try:
+        first = seed.add_upcoming_session_slots(connection, today=monday, weeks=1)
+        total = connection.execute("SELECT COUNT(*) FROM session_slot").fetchone()[0]
+
+        assert first > 0
+        assert seed.add_upcoming_session_slots(connection, today=monday, weeks=1) == 0
+        assert connection.execute("SELECT COUNT(*) FROM session_slot").fetchone()[0] == total
     finally:
         connection.close()
