@@ -88,3 +88,23 @@ def users(app_db):
 @pytest.fixture
 def future_weekday():
     return next_weekday(2)  # a Wednesday at least a week ahead
+
+
+def make_slot(
+    connection,
+    day: date,
+    start: str = "09:00",
+    end: str = "10:00",
+    max_attendees: int = 10,
+    resource_id: int = 1,
+) -> int:
+    """Insert a timetabled session slot and return its slot_id."""
+    slot_id = connection.execute(
+        """
+        INSERT INTO session_slot (resource_id, session_date, start_time, end_time, max_attendees)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (resource_id, day.isoformat(), start, end, max_attendees),
+    ).lastrowid
+    connection.commit()
+    return slot_id
