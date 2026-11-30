@@ -33,3 +33,54 @@ def test_every_chart_builds_a_figure(frame, dark):
     for fig in figures:
         assert isinstance(fig, Figure)
         plt.close(fig)
+
+
+# T4-02: every chart conveys its values or status as text, not colour alone (NFR-06).
+
+def chart_text(fig):
+    return [t.get_text().strip() for t in fig.axes[0].texts]
+
+
+def test_horizontal_bars_write_each_value():
+    fig = visualization.horizontal_bars(["Room 1", "Lab 1"], [412, 38])
+
+    assert {"412", "38"} <= set(chart_text(fig))
+    plt.close(fig)
+
+
+def test_vertical_bars_write_each_value():
+    fig = visualization.vertical_bars(["Mon", "Tue", "Wed"], [120, 95, 0])
+
+    assert {"120", "95", "0"} <= set(chart_text(fig))
+    plt.close(fig)
+
+
+def test_underused_resources_are_labelled_in_text():
+    table = pd.DataFrame(
+        {"resource_name": ["A", "B"], "utilisation": [0.5, 0.1], "underused": [False, True]}
+    )
+    fig = visualization.utilisation_chart(table, 0.2)
+
+    labels = chart_text(fig)
+    assert sum("underused" in label for label in labels) == 1
+    plt.close(fig)
+
+
+def test_pressure_weeks_are_labelled_in_text():
+    rows = []
+    for week_start, count in (("2025-09-01", 4), ("2025-09-08", 4), ("2025-09-15", 4), ("2025-09-22", 10)):
+        rows += [{"booking_date": week_start, "start_time": "10:00", "end_time": "11:00",
+                  "status": "Booked", "resource_id": 1, "resource_name": "Room 1",
+                  "resource_type": "Study Room", "department": "Engineering", "course": None}] * count
+    fig = visualization.trend_chart(analytics.pressure_weeks(analytics.bookings_frame(rows)))
+
+    assert sum("pressure" in label and "limit" not in label for label in chart_text(fig)) == 1
+    plt.close(fig)
+
+
+def test_heatmap_writes_each_count_in_its_cell(frame):
+    matrix = analytics.day_hour_matrix(frame)
+    fig = visualization.heatmap(matrix)
+
+    assert len(chart_text(fig)) == matrix.size
+    plt.close(fig)
