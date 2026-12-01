@@ -154,3 +154,42 @@ def test_no_show_chart_labels_suppressed_groups_with_no_bar():
     assert "suppressed" in chart_text(fig)
     assert fig.axes[0].patches[2].get_width() == 0
     plt.close(fig)
+
+
+def _special_table():
+    return pd.DataFrame(
+        {
+            "department": ["Bio labs", "Bio labs", "Chemistry"],
+            "resource_name": ["Bio Lab 2", "Bio Lab 1", "Fume Hood"],
+            "eligible_students": [10, 10, 3],
+            "student_bookings": [30, 10, 0],
+            "bookings_per_student": [3.0, 1.0, 0.0],
+        }
+    )
+
+
+def test_special_access_chart_groups_resources_under_department_headings():
+    fig = ChartRenderer.special_access_chart(_special_table())
+
+    ticks = [t.get_text() for t in fig.axes[0].get_yticklabels()]
+    headings = [t.get_text() for t in fig.axes[0].texts if t.get_fontweight() == "bold"]
+    assert "3.0" in chart_text(fig)
+    assert ticks == ["Bio Lab 2", "Bio Lab 1", "Fume Hood"]  # top to bottom
+    assert headings == ["Bio labs", "Chemistry"]
+    plt.close(fig)
+
+
+def test_special_access_chart_shows_zero_demand_as_a_value():
+    fig = ChartRenderer.special_access_chart(_special_table())
+
+    assert "0.0" in chart_text(fig)
+    assert fig.axes[0].patches[2].get_width() == 0
+    plt.close(fig)
+
+
+def test_special_access_students_chart_writes_every_count():
+    table = pd.DataFrame({"department": ["Chemistry", "Bio labs"], "eligible_students": [40, 3]})
+    fig = ChartRenderer.special_access_students_chart(table)
+
+    assert {"40", "3"} <= set(chart_text(fig))
+    plt.close(fig)

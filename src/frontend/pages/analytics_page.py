@@ -217,6 +217,39 @@ class AnalyticsPage:
                         hide_index=True,
                         width="stretch",
                     )
+            special = report.special_access
+            if special.empty:
+                with AnalyticsPage._card("Special-access resources"):
+                    st.info(
+                        "No department has a special-access list yet.", icon=":material/info:"
+                    )
+            else:
+                left, right = st.columns(2)
+                with left, AnalyticsPage._card(
+                    "Students who can book special-access resources",
+                    "Only students on a department's list can book its special resources. "
+                    "Counts only; no individuals are shown.",
+                ):
+                    students = report.special_access_students
+                    AnalyticsPage._chart(
+                        ChartRenderer.special_access_students_chart(students, dark=dark)
+                    )
+                    with st.expander("Show table"):
+                        st.dataframe(students, hide_index=True, width="stretch")
+                with right, AnalyticsPage._card(
+                    "Demand for special-access resources",
+                    "Active student bookings in this period per student who can book. "
+                    "No individuals are shown.",
+                ):
+                    AnalyticsPage._chart(ChartRenderer.special_access_chart(special, dark=dark))
+                    with st.expander("Show table"):
+                        st.dataframe(
+                            special.assign(
+                                bookings_per_student=special["bookings_per_student"].round(1)
+                            ),
+                            hide_index=True,
+                            width="stretch",
+                        )
             left, right = st.columns(2)
             with left, AnalyticsPage._card("By department"):
                 st.dataframe(report.departments, hide_index=True, width="stretch")

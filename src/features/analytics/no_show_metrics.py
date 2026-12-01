@@ -1,4 +1,4 @@
-"""No-show rates by resource type, department or course (FR-23, BR-37).
+"""No-show rates by resource type, department or course (FR-24, BR-38).
 
 Covers students only: the attendee of each booking must have the Student role.
 Takes a frame from ``BookingFrame.bookings_frame`` (no user identifiers) and

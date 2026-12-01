@@ -29,11 +29,26 @@ class AnalyticsRepository:
             JOIN resources r ON r.resource_id = br.resource_id
             JOIN resource_type rt ON rt.resource_type_id = r.resource_type_id
             JOIN users attendee ON attendee.user_id = COALESCE(b.booked_for_user_id, b.user_id)
-            JOIN department d ON d.department_id = attendee.department_id
+            LEFT JOIN department d ON d.department_id = r.department_id
             LEFT JOIN course bc ON bc.course_id = b.course_id
             LEFT JOIN course ac ON ac.course_id = attendee.course_id
             WHERE b.booking_date BETWEEN ? AND ?
             """,
             (period.start.isoformat(), period.end.isoformat()),
+        )
+        return [dict(row) for row in rows]
+
+    def fetch_special_access_counts(self) -> list[dict]:
+        """Students listed for each special department (BR-37); counts only, no user IDs."""
+        rows = self.connection.execute(
+            """
+            SELECT
+                d.department_name AS department,
+                SUM(u.user_type = 'Student') AS eligible_students
+            FROM special_resource_access a
+            JOIN department d ON d.department_id = a.department_id
+            JOIN users u ON u.user_id = a.user_id
+            GROUP BY d.department_name
+            """
         )
         return [dict(row) for row in rows]

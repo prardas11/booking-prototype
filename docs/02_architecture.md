@@ -131,7 +131,11 @@ active booking, excluding the booking being updated.
   booking trends.
 - Show the no-show rate (no-shows / past student bookings with attendance recorded) by
   resource type, department and course, suppressing groups with fewer than
-  five recorded bookings (FR-23, BR-37).
+  five recorded bookings (FR-24, BR-38).
+- Show how many students can book each special department's resources, and,
+  separately, demand for each special-access resource as active student
+  bookings per listed student, for every department with no suppression
+  (FR-25, BR-39).
 - Use Active booking = Booked, Attended or No-show when calculating conflicts
   and utilisation. Utilisation is active booked minutes divided by available
   opening minutes in the period; underused means below the configurable 20%
@@ -163,8 +167,10 @@ UtilisationMetrics.pressure_weeks(frame, period, multiplier) -> pd.DataFrame
 PrivacyFilter.privacy_safe_group_summary(
     frame, group_by: Literal["department", "course"], groups: list[str] | None = None
 ) -> pd.DataFrame
-NoShowMetrics.overall_rate(frame, today: date) -> float                      # FR-23
+NoShowMetrics.overall_rate(frame, today: date) -> float                      # FR-24
 NoShowMetrics.rates_by_group(frame, group_by, today: date, groups=None) -> pd.DataFrame
+SpecialAccessMetrics.students_by_department(eligible: dict[str, int]) -> pd.DataFrame  # FR-25
+SpecialAccessMetrics.demand(frame, resources, eligible: dict[str, int]) -> pd.DataFrame
 
 # features/analytics/analytics_service.py: permission-checked entry points
 AnalyticsService(connection).build_report(user: User, period: DateRange, *, today=None) -> AnalyticsReport

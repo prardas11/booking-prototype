@@ -16,7 +16,7 @@ class Resource:
     resource_id: int
     name: str
     resource_type: str
-    department: str
+    department: str | None
     capacity: int
     open_time: str
     close_time: str

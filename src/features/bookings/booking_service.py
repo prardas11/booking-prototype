@@ -63,7 +63,27 @@ class BookingService:
             with Database.write_transaction(self.connection):
                 yield
         except RepositoryIntegrityError as error:
+            if "special_resource_access_required" in str(error):
+                raise PermissionDenied(
+                    "Students must be listed for this department to book its resources."
+                ) from error
             raise self._friendly(error) from error
+
+    def _require_special_resource_access(self, user: User, resource_id: int) -> None:
+        is_special = self.resources.is_special_resource(resource_id)
+        student_has_access = (
+            self.resources.student_has_access(user.user_id, resource_id)
+            if user.role == "Student"
+            else False
+        )
+        PermissionPolicy.require(
+            PermissionPolicy.can_access_special_resource(
+                user,
+                is_special=is_special,
+                student_has_access=student_has_access,
+            ),
+            "Students must be listed for this department to book its resources.",
+        )
 
     @staticmethod
     def _conflict_message(conflicts: list[Booking]) -> str:
@@ -107,6 +127,7 @@ class BookingService:
         PermissionPolicy.require(
             PermissionPolicy.can_create(user), "Your role cannot create bookings."
         )
+        self._require_special_resource_access(user, data.resource_id)
 
         booked_for = data.booked_for_user_id
         if booked_for == user.user_id:
@@ -184,6 +205,7 @@ class BookingService:
         time_changed = (new_start, new_end) != (booking.start_time, booking.end_time)
         resource_changed = new_resource != booking.resource_id
         status_changed = new_status != booking.status
+        self._require_special_resource_access(user, new_resource)
         reason_changed = changes.reason is not None and BookingValidator.clean_reason(
             changes.reason
         ) != (booking.reason or "")

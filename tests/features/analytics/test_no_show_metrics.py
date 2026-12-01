@@ -1,4 +1,4 @@
-"""NoShowMetrics: no-show rate by resource type, department and course (FR-23, BR-37)."""
+"""NoShowMetrics: no-show rate by resource type, department and course (FR-24, BR-38)."""
 
 from datetime import date
 

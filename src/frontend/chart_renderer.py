@@ -18,7 +18,7 @@ import pandas as pd  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 from matplotlib.dates import DateFormatter  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
-from matplotlib.ticker import PercentFormatter  # noqa: E402
+from matplotlib.ticker import MaxNLocator, PercentFormatter  # noqa: E402
 
 PEAK_FACTOR = 2  # vertical bars at least this many times the median are emphasised as peaks
 
@@ -346,4 +346,109 @@ class ChartRenderer:
         ax.set_xlim(0, peak * 1.2)
         return ChartRenderer._finish(
             fig, ax, theme, xlabel="No-show rate (share of bookings with attendance recorded)"
+        )
+
+    @staticmethod
+    def _suppressible_bars(
+        table: pd.DataFrame,
+        labels: list[str],
+        value_column: str,
+        value_text,
+        xlabel: str,
+        theme: Theme,
+        *,
+        whole_numbers: bool = False,
+    ) -> Figure:
+        """Horizontal bars, each labelled with its value; "suppressed" text gets no bar."""
+        fig, ax = ChartRenderer._figure(theme, height=max(1.6, 0.42 * len(table) + 1.0))
+        positions = list(range(len(table)))[::-1]
+        values = pd.to_numeric(table[value_column], errors="coerce")
+        ax.barh(positions, values.fillna(0), height=0.66, color=theme.series)
+        ax.set_yticks(positions, labels)
+        ax.tick_params(axis="y", colors=theme.text)
+        ax.grid(axis="y", visible=False)
+        peak = max([*values.dropna(), 1])
+        for y, value in zip(positions, values):
+            suppressed = pd.isna(value)
+            ax.text(
+                (0 if suppressed else value) + peak * 0.012,
+                y,
+                "suppressed" if suppressed else value_text(value),
+                va="center",
+                fontsize=9,
+                color=theme.text_secondary if suppressed else theme.text,
+                bbox={"facecolor": theme.surface, "edgecolor": "none", "pad": 1.5},
+            )
+        ax.set_xlim(0, peak * 1.2)
+        ax.set_ylim(-0.8, len(table) - 0.2)  # keeps a lone bar from filling the chart
+        if whole_numbers:
+            ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+        return ChartRenderer._finish(fig, ax, theme, xlabel=xlabel)
+
+    @staticmethod
+    def special_access_students_chart(table: pd.DataFrame, *, dark: bool = False) -> Figure:
+        """Students who can book each special department's resources (FR-25)."""
+        return ChartRenderer._suppressible_bars(
+            table,
+            table["department"].tolist(),
+            "eligible_students",
+            lambda value: f"{value:.0f}",
+            "Students who can book",
+            ChartRenderer.theme_for(dark),
+            whole_numbers=True,
+        )
+
+    @staticmethod
+    def special_access_chart(table: pd.DataFrame, *, dark: bool = False) -> Figure:
+        """Active student bookings per listed student, grouped under department headings (FR-25).
+
+        Departments are ordered by their busiest resource; resources within a
+        department by demand.
+        """
+        theme = ChartRenderer.theme_for(dark)
+        data = table.assign(value=pd.to_numeric(table["bookings_per_student"], errors="coerce"))
+        order = data.groupby("department")["value"].max().sort_values(ascending=False).index
+        rows = []  # top to bottom: (department heading or None, resource name, value)
+        for department in order:
+            rows.append((department, None, None))
+            group = data[data["department"] == department].sort_values("value", ascending=False)
+            rows += [(None, name, value) for name, value in zip(group["resource_name"], group["value"])]
+        fig, ax = ChartRenderer._figure(theme, height=max(2.4, 0.36 * len(rows) + 1.0))
+        positions = list(range(len(rows)))[::-1]
+        bar_positions = [y for y, row in zip(positions, rows) if row[0] is None]
+        values = [row[2] for row in rows if row[0] is None]
+        ax.barh(bar_positions, [0 if pd.isna(v) else v for v in values], height=0.66, color=theme.series)
+        ax.set_yticks(bar_positions, [row[1] for row in rows if row[0] is None])
+        ax.tick_params(axis="y", colors=theme.text, length=0)
+        ax.grid(axis="y", visible=False)
+        peak = max([v for v in values if not pd.isna(v)] + [1])
+        for y, (heading, _, value) in zip(positions, rows):
+            if heading is not None:
+                ax.annotate(
+                    heading,
+                    (0, y),
+                    xycoords=("axes fraction", "data"),
+                    xytext=(-8, 0),
+                    textcoords="offset points",
+                    ha="right",
+                    va="center",
+                    fontsize=9.5,
+                    fontweight="bold",
+                    color=theme.text,
+                    annotation_clip=False,
+                )
+            else:
+                ax.text(
+                    (0 if pd.isna(value) else value) + peak * 0.012,
+                    y,
+                    "–" if pd.isna(value) else f"{value:.1f}",
+                    va="center",
+                    fontsize=9,
+                    color=theme.text,
+                    bbox={"facecolor": theme.surface, "edgecolor": "none", "pad": 1.5},
+                )
+        ax.set_xlim(0, peak * 1.15)
+        ax.set_ylim(-0.7, len(rows) - 0.3)
+        return ChartRenderer._finish(
+            fig, ax, theme, xlabel="Active student bookings per student who can book"
         )
