@@ -100,3 +100,36 @@ def test_only_the_manager_can_export(app_db, users, role):
 
     with pytest.raises(PermissionDenied):
         AnalyticsService.export_tables(report, users[role])
+
+
+# FR-23 / BR-37: no-show rate by group in the report and in the exports.
+
+TODAY = date(2025, 10, 1)
+
+
+@pytest.fixture
+def no_show_report(app_db, users):
+    bookings = BookingRepository(app_db)
+    statuses = ["Attended"] * 6 + ["No-show"] * 2
+    for day, status in zip([1, 2, 3, 4, 5, 8, 9, 10], statuses):
+        booking_id = bookings.insert_booking(
+            user_id=1, resource_id=1, booking_date=f"2025-09-{day:02d}",
+            start_time="10:00", end_time="11:00", reason="Study",
+        )
+        bookings.update_booking_fields(booking_id, status=status)
+    app_db.commit()
+    period = DateRange(date(2025, 9, 1), date(2025, 9, 30))
+    return AnalyticsService(app_db).build_report(users["manager"], period, today=TODAY)
+
+
+def test_report_has_no_show_rates_for_every_grouping(no_show_report):
+    assert set(no_show_report.no_show_rates) == {"resource_type", "department", "course"}
+    departments = no_show_report.no_show_rates["department"].set_index("department")
+    assert departments.loc["Engineering", "no_show_rate"] == 0.25
+    assert no_show_report.no_show_overall == 0.25
+
+
+def test_no_show_export_combines_all_groupings(no_show_report, users):
+    table = AnalyticsService.export_tables(no_show_report, users["manager"])["no_show_rates"]
+
+    assert set(table["grouping"]) == {"Resource type", "Department", "Course"}

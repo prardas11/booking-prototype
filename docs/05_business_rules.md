@@ -64,6 +64,7 @@ These rules define the expected behavior that the pytest suite should verify.
 - **BR-28:** The cancellation rate for a period is the number of cancelled bookings divided by all bookings in that period.
 - **BR-29:** Analytics and exports must never show an individual Student or Staff institutional ID or display name.
 - **BR-30:** A department or course group with fewer than five bookings must be displayed as “suppressed,” never as zero.
+- **BR-37:** The no-show rate for a group and period covers student bookings only (the attendee is a Student, whether they booked it or Staff booked it for them). It is the number of No-show bookings divided by the past bookings with attendance recorded (Attended or No-show). Past bookings still marked Booked count as “not recorded” and are left out of the rate. A resource type, department or course with fewer than five recorded bookings, including none, shows “suppressed” in every figure.
 
 ## Design rationale
 
@@ -72,6 +73,7 @@ These rules define the expected behavior that the pytest suite should verify.
 - Restricting deletion to Cancelled bookings preserves active reservations and historical demand; audit rows make successful changes traceable even when a booking is deleted.
 - The strict overlap comparison permits back-to-back use of a resource, and excluding the updated booking prevents a false self-conflict.
 - Utilisation and cancellation formulas follow the agreed definitions, while identifier exclusion and small-group suppression reduce disclosure risk in reports.
+- No-shows are reported by group rather than by student: the Manager can see where booked resources go unused and act on it (reminders, booking limits, releasing unclaimed bookings) without singling out individuals. Unrecorded attendance is kept out of the rate so that missing records are not mistaken for misuse.
 
 ## Assumptions
 

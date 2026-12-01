@@ -1,6 +1,6 @@
 """Benchmark analytics at 3,000 seeded bookings (T4-01, NFR-05).
 
-Run with:  python -m booking_app.benchmark
+Run with:  python -m features.analytics.benchmark
 
 Times the analytics report in two separate steps:
 * retrieval - the SQL reads (bookings, resources, closures, departments, courses);
@@ -16,10 +16,12 @@ from pathlib import Path
 
 import config
 from features.analytics.booking_frame import NO_COURSE_LABEL, BookingFrame
+from features.analytics.no_show_metrics import NoShowMetrics
 from features.analytics.privacy_filter import PrivacyFilter
 from features.analytics.usage_metrics import UsageMetrics
 from features.analytics.utilisation_metrics import UtilisationMetrics
 from models.date_range import DateRange
+from models.resource import RESOURCE_TYPES
 from repositories.analytics_repository import AnalyticsRepository
 from repositories.database import Database
 from repositories.department_repository import DepartmentRepository
@@ -61,6 +63,11 @@ class Benchmark:
             UtilisationMetrics.pressure_weeks(frame, PERIOD)
             PrivacyFilter.privacy_safe_group_summary(frame, "department", departments)
             PrivacyFilter.privacy_safe_group_summary(frame, "course", [*courses, NO_COURSE_LABEL])
+            today = date.today()
+            NoShowMetrics.overall_rate(frame, today)
+            NoShowMetrics.rates_by_group(frame, "resource_type", today, list(RESOURCE_TYPES))
+            NoShowMetrics.rates_by_group(frame, "department", today, departments)
+            NoShowMetrics.rates_by_group(frame, "course", today, [*courses, NO_COURSE_LABEL])
             analysis_seconds = time.perf_counter() - start
         finally:
             connection.close()

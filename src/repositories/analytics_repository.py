@@ -21,6 +21,7 @@ class AnalyticsRepository:
                 r.name AS resource_name,
                 rt.resource_type_name AS resource_type,
                 d.department_name AS department,
+                attendee.user_type AS attendee_role,
                 COALESCE(bc.course_name, ac.course_name) AS course
             FROM bookings b
             JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id

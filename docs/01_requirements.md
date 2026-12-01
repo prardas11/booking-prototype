@@ -25,6 +25,7 @@ audit.
 | | FR-15 | Show booking trends over time for a selected period. | Should |
 | | FR-21 | Flag pressure weeks when weekly active bookings exceed 1.5 times the median weekly active bookings in the selected period. | Should |
 | | FR-22 | Show active booking demand by department and course for the selected period, labelling groups with fewer than five bookings “suppressed” rather than showing zero. | Must |
+| | FR-23 | Show the no-show rate of past student bookings by resource type, department and course for the selected period, against the overall rate, so the Learning Resources Manager can see where booked resources go unused without identifying individuals. | Should |
 | **Visualisation** | FR-16 | Present analytics as readable charts and summaries in a Streamlit web app. | Must |
 | **Reports and export** | FR-17 | Let Learning Resources Managers view and export booking summaries and analytics for a selected period. | Should |
 | | FR-18 | Exclude individual student and staff IDs from analytics and exports, and show department or course groups with fewer than five bookings as “suppressed”, not as zero. | Must |
@@ -71,6 +72,7 @@ privacy and usability = the agreed privacy/usability constraints.
 | FR-20 | 3 |
 | FR-21 | 2 |
 | FR-22 | 2, privacy and usability |
+| FR-23 | 2, privacy and usability |
 | NFR-01 | privacy and usability |
 | NFR-02 | 1, 3 |
 | NFR-03 | privacy and usability |

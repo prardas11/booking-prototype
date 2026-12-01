@@ -188,6 +188,35 @@ class AnalyticsPage:
                 f":material/shield: Groups with fewer than {config.SUPPRESSION_THRESHOLD} bookings "
                 f"show “{config.SUPPRESSED_LABEL}” to protect privacy."
             )
+            with AnalyticsPage._card(
+                "No-show rate by group",
+                "Past student bookings only. Rate = no-shows ÷ bookings with attendance "
+                f"recorded (overall {Ui.percent(report.no_show_overall)}); bookings never marked "
+                "attended or no-show are listed as “not recorded”. Darker bars are above the "
+                "overall rate. No individuals are shown.",
+            ):
+                groupings = {
+                    "Resource type": "resource_type", "Department": "department", "Course": "course",
+                }
+                chosen = groupings[
+                    st.radio("Group by", list(groupings), horizontal=True, key="no_show_group")
+                ]
+                rates = report.no_show_rates[chosen]
+                AnalyticsPage._chart(
+                    ChartRenderer.no_show_chart(
+                        rates, chosen, overall_rate=report.no_show_overall, dark=dark
+                    )
+                )
+                with st.expander("Show table"):
+                    st.dataframe(
+                        rates.assign(
+                            no_show_rate=rates["no_show_rate"].map(
+                                lambda r: Ui.percent(r) if isinstance(r, float) else r
+                            )
+                        ).astype(str),
+                        hide_index=True,
+                        width="stretch",
+                    )
             left, right = st.columns(2)
             with left, AnalyticsPage._card("By department"):
                 st.dataframe(report.departments, hide_index=True, width="stretch")
