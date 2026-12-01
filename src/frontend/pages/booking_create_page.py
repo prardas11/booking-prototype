@@ -61,13 +61,13 @@ class BookingCreatePage:
         if not busy:
             st.success(
                 f"{resource_name} is free all day on {Ui.format_date(day)}.",
-                icon="✅",
+                icon=":material/check_circle:",
             )
             return
 
         st.warning(
             f"**{resource_name} has booked times on {Ui.format_date(day)}.**",
-            icon="⛔",
+            icon=":material/event_busy:",
         )
         visible_bookings = [
             booking
@@ -104,7 +104,7 @@ class BookingCreatePage:
                 st.markdown(f"**{owner_label}** · {start}–{end}")
                 if AuthViewModel.owns_booking(user, booking):
                     if st.button(
-                        f"🧾 Manage booking #{booking.booking_id}",
+                        f"Manage booking #{booking.booking_id}",
                         key=f"busy_booking_{booking.booking_id}",
                         help="Open this booking in Manage bookings.",
                     ):
@@ -119,27 +119,68 @@ class BookingCreatePage:
                 st.info(f"Booked by another user · {Ui.format_time(start)}–{Ui.format_time(end)}")
 
     @staticmethod
+    def _render_summary(resource, booking_date: date, busy, start=None, end=None) -> None:
+        if resource.weekday_open and resource.weekend_open:
+            days = "every day"
+        elif resource.weekend_open:
+            days = "weekends"
+        else:
+            days = "weekdays"
+        people = "person" if resource.capacity == 1 else "people"
+        with st.container(border=True):
+            st.caption("BOOKING SUMMARY")
+            st.markdown(
+                f"**{resource.name}**  \n"
+                f":material/category: {resource.resource_type}  \n"
+                f":material/groups: Up to {resource.capacity} {people}  \n"
+                f":material/schedule: Open {Ui.format_time(resource.open_time)}–"
+                f"{Ui.format_time(resource.close_time)}, {days}  \n"
+                f":material/apartment: {resource.department}"
+            )
+            st.divider()
+            st.markdown(
+                f":material/calendar_today: **{booking_date:%A} {Ui.format_date(booking_date)}**"
+            )
+            if start and end:
+                minutes = BookingViewModel.minutes_from_time(end) - BookingViewModel.minutes_from_time(start)
+                hours, rest = divmod(minutes, 60)
+                length = " ".join(
+                    part for part in (f"{hours} h" if hours else "", f"{rest} min" if rest else "") if part
+                )
+                st.markdown(
+                    f":material/timer: **{Ui.format_time(start)}–{Ui.format_time(end)}** ({length})"
+                )
+            if busy:
+                st.caption(
+                    "Already taken that day: "
+                    + ", ".join(f"{Ui.format_time(s)}–{Ui.format_time(e)}" for s, e in busy)
+                )
+            else:
+                st.caption("No other bookings that day.")
+
+    @staticmethod
     def render(api, user: User) -> None:
         Ui.page_header(
             "New booking",
             "Choose an available resource and time. Required fields are marked *.",
-            icon="➕",
+            icon=":material/add_circle:",
         )
         Ui.show_flash()
         if not AuthViewModel.access_for(user).can_create_booking:
-            st.error("Your role cannot create bookings.", icon="🚫")
+            st.error("Your role cannot create bookings.", icon=":material/block:")
             return
 
         success = st.session_state.get("create_success")
         if success:
-            st.success(f"Booking #{success['booking_id']} created successfully.", icon="✅")
+            st.success(f"Booking #{success['booking_id']} created successfully.", icon=":material/check_circle:")
             st.markdown(
                 f"**{success['resource_name']}** · {success['date']} · "
                 f"{success['start']}–{success['end']}"
             )
             open_booking, create_another = st.columns(2)
             if open_booking.button(
-                "🧾 View booking",
+                "View booking",
+                icon=":material/visibility:",
                 key="created_booking_view",
                 width="stretch",
             ):
@@ -149,7 +190,8 @@ class BookingCreatePage:
                     tab="Active bookings",
                 )
             if create_another.button(
-                "➕ Create another booking",
+                "Create another booking",
+                icon=":material/add_circle:",
                 key="create_another",
                 type="primary",
                 width="stretch",
@@ -170,20 +212,23 @@ class BookingCreatePage:
         resources = BookingViewModel(api).resources(active_only=True)
         now = datetime.now()
         today = now.date()
-        with st.container(border=True):
+        form_col, summary_col = st.columns([1.6, 1], gap="large")
+        start = end = None
+        with form_col, st.container(border=True):
+            st.markdown("**Book a resource**")
             st.caption(
                 "Bookings run 08:00–20:00 in 30-minute steps, for 30 minutes to 4 hours, "
                 "from today up to six months ahead. Only free times are offered."
             )
             col1, col2 = st.columns(2)
             resource = col1.selectbox(
-                "🏫 Resource *",
+                "Resource *",
                 resources,
                 format_func=BookingCreatePage._resource_label,
                 key="create_resource",
             )
             booking_date = col2.date_input(
-                "📅 Date *",
+                "Date *",
                 value=today,
                 min_value=today,
                 max_value=BookingViewModel.latest_bookable_date(today),
@@ -204,19 +249,21 @@ class BookingCreatePage:
             if not starts:
                 st.error(
                     "No free times left on this day. Choose another date or resource.",
-                    icon="⛔",
+                    icon=":material/event_busy:",
                 )
+                with summary_col:
+                    BookingCreatePage._render_summary(resource, booking_date, busy)
                 return
 
             col3, col4 = st.columns(2)
             start = col3.selectbox(
-                "🕒 Start time *",
+                "Start time *",
                 starts,
                 key="create_start",
                 format_func=Ui.format_time,
             )
             end = col4.selectbox(
-                "🕒 End time *",
+                "End time *",
                 BookingViewModel.available_end_times(start, busy),
                 key="create_end",
                 format_func=Ui.format_time,
@@ -225,7 +272,7 @@ class BookingCreatePage:
             if AuthViewModel.access_for(user).can_book_for_others:
                 students = BookingViewModel(api).students()
                 booked_for = st.selectbox(
-                    "👤 Book for",
+                    "Book for",
                     [None, *students],
                     format_func=lambda student: (
                         "Myself"
@@ -235,10 +282,16 @@ class BookingCreatePage:
                     help="Staff can make a booking on behalf of a student.",
                     key="create_for",
                 )
-            reason = st.text_area("📝 Reason for booking *", max_chars=200, key="create_reason")
+            reason = st.text_area("Reason for booking *", max_chars=200, key="create_reason")
             submitted = st.button(
-                "➕ Create booking", type="primary", key="create_submit", width="stretch"
+                "Confirm booking",
+                type="primary",
+                key="create_submit",
+                width="stretch",
+                icon=":material/event_available:",
             )
+        with summary_col:
+            BookingCreatePage._render_summary(resource, booking_date, busy, start, end)
 
         if not submitted:
             return

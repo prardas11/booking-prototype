@@ -34,3 +34,40 @@ def test_booking_viewmodel_coordinates_create_read_update_and_cancel(app_db, use
         student, booking.booking_id
     )
     assert cancelled.status == "Cancelled"
+
+
+def _book(app_db, user, day, start="10:00", end="11:00", **extra):
+    return BookingViewModel(Endpoints(connection=app_db)).create_booking(
+        user,
+        BookingInput(
+            resource_id=1, booking_date=day, start_time=start, end_time=end, reason="Study", **extra
+        ),
+    )
+
+
+def test_my_bookings_includes_cancelled_and_is_scoped_to_the_user(app_db, users, future_weekday):
+    view_model = BookingViewModel(Endpoints(connection=app_db))
+    own = _book(app_db, users["student"], future_weekday)
+    view_model.cancel_booking(users["student"], own.booking_id)
+    _book(app_db, users["other_student"], future_weekday, start="12:00", end="13:00")
+
+    mine = view_model.my_bookings(users["student"])
+
+    assert [b.booking_id for b in mine] == [own.booking_id]
+    assert mine[0].status == "Cancelled"
+
+
+def test_staff_my_bookings_only_lists_bookings_they_own(app_db, users, future_weekday):
+    _book(app_db, users["student"], future_weekday)
+    for_student = _book(
+        app_db,
+        users["staff"],
+        future_weekday,
+        start="12:00",
+        end="13:00",
+        booked_for_user_id=users["student"].user_id,
+    )
+
+    mine = BookingViewModel(Endpoints(connection=app_db)).my_bookings(users["staff"])
+
+    assert [b.booking_id for b in mine] == [for_student.booking_id]

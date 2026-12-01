@@ -1,5 +1,6 @@
-"""Search and filter bookings with role-scoped, clickable results."""
+"""Search and filter bookings with role-scoped results in a selectable table."""
 
+import pandas as pd
 import streamlit as st
 
 from frontend.ui import Ui
@@ -15,50 +16,75 @@ _ANY = "Any"
 
 class BookingSearchPage:
     @staticmethod
-    def _booking_row_label(booking: Booking) -> str:
-        return (
-            f"{booking.resource_name} | {Ui.format_date(booking.booking_date)} | "
-            f"{Ui.format_time(booking.start_time)}–{Ui.format_time(booking.end_time)} | "
-            f"{booking.status}"
+    def _results_table(bookings: list[Booking], user: User) -> pd.DataFrame:
+        show_people = user.role != "Student"
+        rows = []
+        for booking in bookings:
+            row = {
+                "ID": booking.booking_id,
+                "Date": Ui.format_date(booking.booking_date),
+                "Time": f"{Ui.format_time(booking.start_time)}–{Ui.format_time(booking.end_time)}",
+                "Resource": booking.resource_name,
+                "Type": booking.resource_type,
+                "Status": booking.status,
+            }
+            if show_people:
+                row["For"] = f"{booking.attendee_name} ({booking.attendee_id})"
+                row["Department"] = booking.department
+            row["Created on"] = Ui.format_date(booking.created_at)
+            rows.append(row)
+        return pd.DataFrame(rows)
+
+    @staticmethod
+    def _open_booking(booking: Booking, user: User) -> None:
+        can_update = AuthViewModel.booking_access_for(user, booking).can_update
+        # Forget the row selection so returning to this page does not reopen the booking.
+        st.session_state.pop("search_results_table", None)
+        Ui.navigate_to_booking(
+            booking.booking_id,
+            mode="modify" if can_update else "view",
+            tab=f"{Ui.booking_category(booking).title()} bookings",
         )
 
     @staticmethod
     def _render_bookings(bookings: list[Booking], user: User) -> None:
         if not bookings:
-            st.info("No bookings match these filters.")
+            st.info("No bookings match these filters.", icon=":material/search_off:")
             return
-        for booking in bookings:
-            if st.button(
-                BookingSearchPage._booking_row_label(booking),
-                key=f"search_booking_{booking.booking_id}",
-                help=(
-                    "Click to modify this booking."
-                    if AuthViewModel.booking_access_for(user, booking).can_update
-                    else "Click to view this booking."
-                ),
-                width="stretch",
-            ):
-                category = Ui.booking_category(booking)
-                Ui.navigate_to_booking(
-                    booking.booking_id,
-                    mode=(
-                        "modify"
-                        if AuthViewModel.booking_access_for(user, booking).can_update
-                        else "view"
-                    ),
-                    tab=f"{category.title()} bookings",
-                )
-            st.caption(f"Created on {Ui.format_date(booking.created_at)}")
+        head, hint = st.columns([1, 2], vertical_alignment="bottom")
+        head.markdown(f"**{len(bookings):,} booking{'s' if len(bookings) != 1 else ''}**")
+        hint.caption(
+            ":material/touch_app: Click a booking to open it. "
+            "Click a column heading to sort."
+        )
+        table = BookingSearchPage._results_table(bookings, user)
+        styled = table.style.map(Ui.status_cell_style, subset=["Status"])
+        event = st.dataframe(
+            styled,
+            key="search_results_table",
+            hide_index=True,
+            width="stretch",
+            height=min(38 + 35 * len(table), 640),
+            on_select="rerun",
+            selection_mode="single-cell",
+            column_config={
+                "ID": st.column_config.NumberColumn("ID", format="#%d", width="small"),
+            },
+        )
+        cells = event.selection.cells if event is not None else []
+        if cells:
+            row, _column = cells[0]
+            BookingSearchPage._open_booking(bookings[row], user)
 
     @staticmethod
     def render(api, user: User) -> None:
         Ui.page_header(
             "Find bookings",
             "Filter and browse matching bookings.",
-            icon="🔎",
+            icon=":material/search:",
         )
         if user.role == "Student":
-            st.info("Your results are limited to your own bookings.")
+            st.info("Your results are limited to your own bookings.", icon=":material/lock:")
 
         access = AuthViewModel.access_for(user)
         resources = BookingViewModel(api).resources()
@@ -66,27 +92,27 @@ class BookingSearchPage:
         with st.container(border=True):
             with st.form("search"):
                 col1, col2, col3 = st.columns(3)
-                booking_id = col1.number_input("🧾 Booking ID", min_value=1, step=1, value=None)
-                start = col2.date_input("📅 From date", value=None, format="DD/MM/YYYY")
-                end = col3.date_input("📅 To date", value=None, format="DD/MM/YYYY")
+                booking_id = col1.number_input("Booking ID", min_value=1, step=1, value=None)
+                start = col2.date_input("From date", value=None, format="DD/MM/YYYY")
+                end = col3.date_input("To date", value=None, format="DD/MM/YYYY")
                 col4, col5 = st.columns(2)
-                resource = col4.selectbox("🏫 Resource", [_ANY, *resource_names])
-                status = col5.selectbox("🏷️ Status", [_ANY, *BOOKING_STATUSES])
+                resource = col4.selectbox("Resource", [_ANY, *resource_names])
+                status = col5.selectbox("Status", [_ANY, *BOOKING_STATUSES])
                 department = course = _ANY
                 if user.role != "Student":
                     col6, col7 = st.columns(2)
                     department = col6.selectbox(
-                        "🏢 Department", [_ANY, *BookingViewModel(api).departments()]
+                        "Department", [_ANY, *BookingViewModel(api).departments()]
                     )
-                    course = col7.selectbox("📚 Course", [_ANY, *BookingViewModel(api).courses()])
-                st.form_submit_button("🔎 Search", type="primary")
+                    course = col7.selectbox("Course", [_ANY, *BookingViewModel(api).courses()])
+                st.form_submit_button("Search", type="primary", icon=":material/search:")
 
         if start:
             st.caption(f"From: {Ui.format_date(start)}")
         if end:
             st.caption(f"To: {Ui.format_date(end)}")
         if start and end and end < start:
-            st.error("The 'To date' must be on or after the 'From date'.", icon="⚠️")
+            st.error("The 'To date' must be on or after the 'From date'.", icon=":material/warning:")
             return
         filters = BookingFilters(
             booking_id=int(booking_id) if booking_id else None,
@@ -115,8 +141,9 @@ class BookingSearchPage:
 
         actions = st.columns(2 if access.can_create_booking else 1)
         if actions[0].button(
-            "EDIT bookings" if user.role != "Manager" else "View booking details",
+            "Manage bookings" if user.role != "Manager" else "View booking details",
             key="search_manage_bookings",
+            icon=":material/edit_calendar:",
             width="stretch",
             on_click=Ui.clear_booking_navigation_state,
         ):
@@ -124,6 +151,7 @@ class BookingSearchPage:
         if access.can_create_booking and actions[1].button(
             "New booking",
             key="search_new_booking",
+            icon=":material/add_circle:",
             width="stretch",
             on_click=Ui.clear_booking_navigation_state,
         ):

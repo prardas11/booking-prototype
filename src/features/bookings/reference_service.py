@@ -34,3 +34,6 @@ class ReferenceService:
 
     def booking_date_bounds(self):
         return self.bookings.fetch_booking_date_bounds()
+
+    def daily_booking_counts(self):
+        return self.bookings.fetch_daily_booking_counts()

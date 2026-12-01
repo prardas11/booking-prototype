@@ -28,6 +28,13 @@ class BookingViewModel:
             return [b for b in bookings if self.api.owns_booking(user, b)]
         return bookings
 
+    def my_bookings(self, user: User) -> list[Booking]:
+        """All bookings the user made or that were made for them, any status."""
+        bookings = self.search_bookings(user, BookingFilters())
+        if user.role == "Staff":
+            return [b for b in bookings if self.api.owns_booking(user, b)]
+        return bookings
+
     def create_booking(self, user: User, data: BookingInput) -> Booking:
         return self.api.create_booking(user, data)
 

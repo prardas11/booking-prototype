@@ -99,3 +99,26 @@ BookingManagePage._delete_dialog(user, {booking.booking_id})
         )
     finally:
         connection.close()
+
+
+def test_manage_page_renders_for_each_role(app_db, users, future_weekday, tmp_path, monkeypatch):
+    from streamlit.testing.v1 import AppTest
+
+    _booking(app_db, users, future_weekday)
+    db_path = tmp_path / "manage.db"
+    with sqlite3.connect(db_path) as disk_connection:
+        app_db.backup(disk_connection)
+    monkeypatch.setattr(config, "DB_PATH", db_path)
+
+    for code in ("STU000001", "STF000001", "MGR000001"):
+        app_code = f"""
+from pathlib import Path
+from endpoints.endpoints import Endpoints
+from frontend.pages.booking_manage_page import BookingManagePage
+api = Endpoints(Path({str(db_path)!r}))
+user = api.current_user({code!r})
+BookingManagePage.render(api, user)
+api.close()
+"""
+        app = AppTest.from_string(app_code, default_timeout=20).run()
+        assert not app.exception, (code, [e.value for e in app.exception])
