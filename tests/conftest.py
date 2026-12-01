@@ -1,11 +1,12 @@
 import sqlite3
+from pathlib import Path
 from datetime import date, timedelta
 
 import pytest
 
-from booking_app import repositories
-from booking_app.db import initialize_database
-from booking_app.models import BookingInput
+from models.booking_requests import BookingInput
+from repositories.database import Database
+from repositories.user_repository import UserRepository
 
 
 def next_weekday(weekday: int, after_days: int = 7) -> date:
@@ -40,7 +41,7 @@ def app_db():
     connection = sqlite3.connect(":memory:")
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
-    initialize_database(connection)
+    Database(Path(":memory:")).initialize(connection)
     connection.executescript(
         """
         INSERT INTO department (department_id, department_name) VALUES
@@ -75,7 +76,7 @@ def app_db():
 @pytest.fixture
 def users(app_db):
     return {
-        name: repositories.fetch_user_by_institutional_id(app_db, code)
+        name: UserRepository(app_db).fetch_user_by_institutional_id(code)
         for name, code in (
             ("student", "STU000001"),
             ("other_student", "STU000002"),

@@ -1,6 +1,6 @@
 # Database Design
 
-The schema is for the `booking_app` package's SQLite data layer, consistent
+The schema is for the `repositories` package's SQLite data layer, consistent
 with [the architecture](./02_architecture.md). It uses reference tables for
 `department`, `course`, `resource_type`, and `booking_statuses`; operational
 records in `users`, `resources`, `session_slot`, `bookings`, and

@@ -1,7 +1,7 @@
 # ER Diagram Gap Report
 
 Compared the table and relation inventory supplied for the ER diagram with
-`src/booking_app/schema.sql`. The diagram's declared types were read from the
+`src/repositories/schema.sql`. The diagram's declared types were read from the
 ER block in `docs/03_database_design.md`.
 
 ## Tables and columns
