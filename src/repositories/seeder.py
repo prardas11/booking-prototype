@@ -102,14 +102,51 @@ _WARWICK_ROLE_VALUES: dict[str, Role] = {
     "Manager": "Manager",
 }
 _SYNTHETIC_FIRST_NAMES = (
-    "Alex", "Bailey", "Casey", "Devon", "Emery", "Finley", "Harper", "Jordan",
-    "Kai", "Logan", "Morgan", "Parker", "Quinn", "Riley", "Robin", "Sam",
-    "Taylor", "Avery", "Cameron", "Drew",
+    "Alex",
+    "Bailey",
+    "Casey",
+    "Devon",
+    "Emery",
+    "Finley",
+    "Harper",
+    "Jordan",
+    "Kai",
+    "Logan",
+    "Morgan",
+    "Parker",
+    "Quinn",
+    "Riley",
+    "Robin",
+    "Sam",
+    "Taylor",
+    "Avery",
+    "Cameron",
+    "Drew",
 )
 _SYNTHETIC_LAST_NAMES = (
-    "Ashford", "Bennett", "Carter", "Dawson", "Ellis", "Fletcher", "Gray",
-    "Hayes", "Irwin", "James", "Kendall", "Lane", "Marlow", "Nolan", "Oakley",
-    "Perry", "Quincy", "Reed", "Sawyer", "Turner", "Vale", "Warren", "York",
+    "Ashford",
+    "Bennett",
+    "Carter",
+    "Dawson",
+    "Ellis",
+    "Fletcher",
+    "Gray",
+    "Hayes",
+    "Irwin",
+    "James",
+    "Kendall",
+    "Lane",
+    "Marlow",
+    "Nolan",
+    "Oakley",
+    "Perry",
+    "Quincy",
+    "Reed",
+    "Sawyer",
+    "Turner",
+    "Vale",
+    "Warren",
+    "York",
     "Zeller",
 )
 _SYNTHETIC_COURSE_CODES = tuple(config.WARWICK_COURSE_CODES)
@@ -143,9 +180,7 @@ class Seeder:
                 writer.writerow(
                     {
                         "student_id": str(1_000_000 + number),
-                        "email": (
-                            f"{first.lower()}.{last.lower()}.{number:04d}@warwick.ac.uk"
-                        ),
+                        "email": (f"{first.lower()}.{last.lower()}.{number:04d}@warwick.ac.uk"),
                         "first_name": first,
                         "last_name": last,
                         "department_code": department_code,
@@ -157,9 +192,7 @@ class Seeder:
         return path
 
     @staticmethod
-    def load_warwick_students(
-        connection: sqlite3.Connection, path: str | Path
-    ) -> int:
+    def load_warwick_students(connection: sqlite3.Connection, path: str | Path) -> int:
         """Load a student CSV and resolve its department/course codes to app IDs."""
         path = Path(path)
         if not path.is_file():
@@ -171,8 +204,7 @@ class Seeder:
             reader = csv.DictReader(stream)
             if tuple(reader.fieldnames or ()) != _WARWICK_CSV_FIELDS:
                 raise ValueError(
-                    "Warwick student dataset must have columns: "
-                    + ", ".join(_WARWICK_CSV_FIELDS)
+                    "Warwick student dataset must have columns: " + ", ".join(_WARWICK_CSV_FIELDS)
                 )
             for line_number, row in enumerate(reader, start=2):
                 student_id = row["student_id"].strip()
@@ -250,8 +282,7 @@ class Seeder:
                             tuple(
                                 code
                                 for code, mapping in config.WARWICK_COURSE_CODES.items()
-                                if mapping[1]
-                                == config.WARWICK_DEPARTMENT_CODES[department_code]
+                                if mapping[1] == config.WARWICK_DEPARTMENT_CODES[department_code]
                             )
                         )
                         if role == "Student"
@@ -261,8 +292,7 @@ class Seeder:
                         {
                             "institutional_id": str(id_offset + number),
                             "email": (
-                                f"{first.lower()}.{last.lower()}."
-                                f"{id_offset + number}@warwick.ac.uk"
+                                f"{first.lower()}.{last.lower()}.{id_offset + number}@warwick.ac.uk"
                             ),
                             "first_name": first,
                             "last_name": last,
@@ -277,9 +307,7 @@ class Seeder:
         return path
 
     @staticmethod
-    def load_warwick_people(
-        connection: sqlite3.Connection, path: str | Path
-    ) -> int:
+    def load_warwick_people(connection: sqlite3.Connection, path: str | Path) -> int:
         """Load verified directory records and map their role/department/course."""
         path = Path(path)
         if not path.is_file():
@@ -305,10 +333,7 @@ class Seeder:
                 active_value = row["active"].strip().casefold()
                 if not config.WARWICK_USER_ID_PATTERN.fullmatch(institutional_id):
                     raise ValueError(f"Invalid university ID in dataset row {line_number}.")
-                if (
-                    not email.partition("@")[0]
-                    or email.rpartition("@")[2] != "warwick.ac.uk"
-                ):
+                if not email.partition("@")[0] or email.rpartition("@")[2] != "warwick.ac.uk":
                     raise ValueError(f"Invalid Warwick email in dataset row {line_number}.")
                 if role is None:
                     raise ValueError(f"Invalid role in dataset row {line_number}.")
@@ -323,10 +348,7 @@ class Seeder:
                 course_id = None
                 if course_code:
                     course_mapping = config.WARWICK_COURSE_CODES.get(course_code)
-                    if (
-                        course_mapping is None
-                        or course_mapping[1] != department_name
-                    ):
+                    if course_mapping is None or course_mapping[1] != department_name:
                         raise ValueError(f"Unmapped course in dataset row {line_number}.")
                     course_id = courses.get((course_mapping[0], department_name))
                     if course_id is None:
@@ -334,9 +356,7 @@ class Seeder:
                             f"Course mapping in row {line_number} is missing from the app database."
                         )
                 elif role == "Student":
-                    raise ValueError(
-                        f"Student course is required in dataset row {line_number}."
-                    )
+                    raise ValueError(f"Student course is required in dataset row {line_number}.")
 
                 people.append(
                     WarwickPerson(
@@ -367,9 +387,7 @@ class Seeder:
                 """,
                 RESOURCE_TYPES,
             )
-        if not connection.execute(
-            "SELECT EXISTS (SELECT 1 FROM booking_statuses)"
-        ).fetchone()[0]:
+        if not connection.execute("SELECT EXISTS (SELECT 1 FROM booking_statuses)").fetchone()[0]:
             connection.executemany(
                 "INSERT INTO booking_statuses (booking_status_text) VALUES (?)",
                 ((name,) for name in ("Booked", "Cancelled", "Attended", "No-show")),
@@ -384,9 +402,7 @@ class Seeder:
         connection = Database(db_path).connect()
         tables = {
             row["name"]
-            for row in connection.execute(
-                "SELECT name FROM sqlite_master WHERE type = 'table'"
-            )
+            for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
         }
         if not tables:
             Database(db_path).initialize(connection)
@@ -460,9 +476,7 @@ class Seeder:
                 )
 
             existing_data = any(
-                connection.execute(
-                    f"SELECT EXISTS (SELECT 1 FROM {table} LIMIT 1)"
-                ).fetchone()[0]
+                connection.execute(f"SELECT EXISTS (SELECT 1 FROM {table} LIMIT 1)").fetchone()[0]
                 for table in ("users", "resources", "bookings", "audit_log")
             )
             if existing_data:
@@ -482,19 +496,14 @@ class Seeder:
         )
         department_ids = {
             row["department_name"]: row["department_id"]
-            for row in connection.execute(
-                "SELECT department_id, department_name FROM department"
-            )
+            for row in connection.execute("SELECT department_id, department_name FROM department")
         }
         connection.executemany(
             """
             INSERT INTO course (course_name, department_id)
             VALUES (?, ?)
             """,
-            (
-                (name, department_ids[department])
-                for name, department in COURSES
-            ),
+            ((name, department_ids[department]) for name, department in COURSES),
         )
         resource_type_ids = {
             row["resource_type_name"]: row["resource_type_id"]
@@ -547,9 +556,7 @@ class Seeder:
     def _insert_users(connection: sqlite3.Connection, rng: random.Random) -> list[int]:
         department_ids = {
             row["department_name"]: row["department_id"]
-            for row in connection.execute(
-                "SELECT department_id, department_name FROM department"
-            )
+            for row in connection.execute("SELECT department_id, department_name FROM department")
         }
         courses_by_department = {
             department: [
@@ -816,9 +823,7 @@ class Seeder:
             ]
             course_ids = [
                 row["course_id"]
-                for row in connection.execute(
-                    "SELECT course_id FROM course ORDER BY course_id"
-                )
+                for row in connection.execute("SELECT course_id FROM course ORDER BY course_id")
             ]
             course_booking_target = 120
             resources = Seeder._booking_resource_ids(connection)
@@ -843,13 +848,9 @@ class Seeder:
             ).fetchone()["booking_status_id"]
 
             resource_assignments = [
-                resource_id
-                for resource_id in resources[:10]
-                for _ in range(266)
+                resource_id for resource_id in resources[:10] for _ in range(266)
             ] + [resource_id for resource_id in resources[10:] for _ in range(20)]
-            resource_assignments.extend(
-                rng.choice(resources) for _ in range(CANCELLED_COUNT)
-            )
+            resource_assignments.extend(rng.choice(resources) for _ in range(CANCELLED_COUNT))
             statuses = Seeder._booking_statuses(rng)
             slot_attendees: dict[int, set[int]] = {}
             course_slots: set[int] = set()
@@ -863,9 +864,7 @@ class Seeder:
             rng.shuffle(resource_assignments)
             for resource_id, status in zip(resource_assignments, statuses):
                 booking_status_id = (
-                    cancelled_status_id
-                    if status == "Cancelled"
-                    else active_status_ids[status]
+                    cancelled_status_id if status == "Cancelled" else active_status_ids[status]
                 )
                 slot_id = None
                 slot_candidates = session_slots_by_resource.get(resource_id)
@@ -883,11 +882,7 @@ class Seeder:
                     else:
                         booking_date, start_time, end_time = Seeder._choose_slot(rng)
                         slot_id = None
-                    if (
-                        slot_id is not None
-                        and status != "Cancelled"
-                        and slot_id in course_slots
-                    ):
+                    if slot_id is not None and status != "Cancelled" and slot_id in course_slots:
                         continue  # a course booking takes the whole slot
                     if status == "Cancelled" or not Seeder._has_active_conflict(
                         connection, resource_id, booking_date, start_time, end_time, slot_id
@@ -929,9 +924,7 @@ class Seeder:
                                 user_id = rng.choice(bookable_user_ids)
                         attendees.add(booked_for_user_id or user_id)
 
-                booking_start = datetime.combine(
-                    booking_date, time.fromisoformat(start_time)
-                )
+                booking_start = datetime.combine(booking_date, time.fromisoformat(start_time))
                 created_at = booking_start - timedelta(days=rng.randint(1, 30))
                 updated_at = (
                     datetime.combine(booking_date, time.fromisoformat(end_time))
@@ -940,12 +933,9 @@ class Seeder:
                 )
                 cancelled_at = None
                 if status == "Cancelled":
-                    seconds_before_booking = int(
-                        (booking_start - created_at).total_seconds()
-                    )
-                    cancelled_at = (
-                        created_at
-                        + timedelta(seconds=rng.randrange(seconds_before_booking))
+                    seconds_before_booking = int((booking_start - created_at).total_seconds())
+                    cancelled_at = created_at + timedelta(
+                        seconds=rng.randrange(seconds_before_booking)
                     )
                     updated_at = cancelled_at
 
@@ -1010,9 +1000,7 @@ class Seeder:
 
     @staticmethod
     def main() -> None:
-        parser = argparse.ArgumentParser(
-            description="Create deterministic synthetic booking data."
-        )
+        parser = argparse.ArgumentParser(description="Create deterministic synthetic booking data.")
         parser.add_argument("--db", type=Path, default=Path("data/bookings.db"))
         parser.add_argument("--reset", action="store_true")
         parser.add_argument("--seed", type=int, default=DEFAULT_SEED)

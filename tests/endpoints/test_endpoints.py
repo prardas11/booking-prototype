@@ -1,0 +1,53 @@
+import pytest
+
+from conftest import booking_input
+from endpoints.endpoints import Endpoints
+from models.booking_requests import BookingFilters, BookingUpdate
+from models.date_range import DateRange
+from models.errors import PermissionDenied
+
+
+@pytest.fixture
+def api(app_db):
+    return Endpoints(connection=app_db)
+
+
+def test_booking_lifecycle_through_endpoints(api, users, future_weekday):
+    student = users["student"]
+    booking = api.create_booking(student, booking_input(future_weekday))
+
+    assert api.get_booking(student, booking.booking_id) == booking
+    assert [b.booking_id for b in api.search_bookings(student, BookingFilters())] == [
+        booking.booking_id
+    ]
+    assert api.busy_intervals(1, future_weekday) == [("10:00", "11:00")]
+
+    updated = api.update_booking(student, booking.booking_id, BookingUpdate(reason="Changed"))
+    assert updated.reason == "Changed"
+    assert api.cancel_booking(student, booking.booking_id).status == "Cancelled"
+
+
+def test_access_flags_follow_roles(api, users):
+    assert api.access_for(users["student"]).can_create_booking
+    assert not api.access_for(users["student"]).can_view_analytics
+    assert api.access_for(users["manager"]).can_export
+
+
+def test_analytics_report_is_manager_only(api, users, future_weekday):
+    period = DateRange(future_weekday, future_weekday)
+    with pytest.raises(PermissionDenied):
+        api.analytics_report(users["student"], period)
+    assert api.analytics_report(users["manager"], period).summary["total_bookings"] == 0
+
+
+def test_sign_in_and_demo_accounts(api, users):
+    assert api.current_user("stu000001").institutional_id == "STU000001"
+    assert api.current_user(None) is None
+    assert api.sign_in("0000000", "wrong") is None
+    assert len(api.demo_accounts()) == 4
+
+
+def test_time_helpers():
+    assert Endpoints.round_up_to_slot(61) == "01:30"
+    assert Endpoints.minutes_from_time("09:30") == 570
+    assert Endpoints.time_from_minutes(570) == "09:30"

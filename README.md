@@ -30,14 +30,14 @@ python -m pip install "pandas>=2.2,<2.3"
 From the repository root, with the project environment activated:
 
 ```text
-PYTHONPATH=src streamlit run src/booking_app/app.py
+PYTHONPATH=src streamlit run src/frontend/app.py
 ```
 
 On Windows PowerShell, set the source path before starting Streamlit:
 
 ```powershell
 $env:PYTHONPATH = "src"
-streamlit run src/booking_app/app.py
+streamlit run src/frontend/app.py
 ```
 
 The app uses a Warwick-inspired purple theme configured in `.streamlit/config.toml`.
@@ -52,7 +52,7 @@ The default directory is `data/warwick_people.csv`, generated deterministically 
 institutional_id,email,first_name,last_name,role,department_code,course_code,active
 ```
 
-Roles must be exactly `Student`, `Staff` or `Manager`; `active` must be `true`/`false` (or `1`/`0`). Students must have a mapped course; staff and managers may leave `course_code` blank. The seven-digit ID rule and department/course mappings are centralized in `src/booking_app/config.py`. The real Warwick directory and approved code mappings still need to be provided before real account verification; do not use the synthetic fixture for that purpose.
+Roles must be exactly `Student`, `Staff` or `Manager`; `active` must be `true`/`false` (or `1`/`0`). Students must have a mapped course; staff and managers may leave `course_code` blank. The seven-digit ID rule and department/course mappings are centralized in `src/config.py`. The real Warwick directory and approved code mappings still need to be provided before real account verification; do not use the synthetic fixture for that purpose.
 
 After signing in, use the sidebar to open the role-appropriate screens. Booking search, creation and management have separate views; Students see their own bookings, Staff can manage bookings, and Managers have read-only booking details plus Analytics and privacy-safe Reports.
 
@@ -74,12 +74,12 @@ Manage and Find bookings group records into Active, Cancelled, and Past tabs. Ac
 - Booked, Attended and No-show are active and block a slot. Cancelled does not.
 - Underused threshold: 20% utilisation.
 
-These values are set in `src/booking_app/config.py`.
+These values are set in `src/config.py`.
 
 ## Generate synthetic semester data
 
 ```text
-python -m booking_app.seed --db data/bookings.db --reset
+python -m repositories.seeder --db data/bookings.db --reset
 ```
 
 The generator uses seed `42` by default; pass `--seed <integer>` to select another repeatable dataset. It creates a fixed 12-week semester (1 September–23 November 2025) with 3,000 bookings and 300 cancellations. Synthetic user labels avoid real personal data, peak bookings are concentrated Tuesday–Thursday from 13:00 to 17:00, and two resources are allocated few active bookings to model underuse. `--reset` replaces the selected database file.
@@ -89,7 +89,7 @@ The generator uses seed `42` by default; pass `--seed <integer>` to select anoth
 Log in as the Manager and open **Reports**. Pick a period, then download any
 table as CSV, or all eight as one ZIP file. Exports never include names,
 institutional IDs or internal keys: each is limited to an explicit column
-allow-list (`EXPORT_COLUMNS` in `src/booking_app/services/analytics_service.py`),
+allow-list (`EXPORT_COLUMNS` in `src/features/analytics/analytics_service.py`),
 and department or course groups with fewer than 5 bookings show “suppressed”.
 See [CSV exports](docs/04_ethics_privacy_usability.md#csv-exports-t4-03) for
 the full rules.
@@ -97,7 +97,7 @@ the full rules.
 ## Benchmark analytics (NFR-05)
 
 ```text
-python -m booking_app.benchmark
+python -m features.analytics.benchmark
 ```
 
 The benchmark seeds exactly 3,000 synthetic bookings into a temporary database

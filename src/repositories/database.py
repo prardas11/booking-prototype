@@ -59,9 +59,7 @@ class Database:
     def _existing_tables(connection: sqlite3.Connection) -> set[str]:
         return {
             row[0]
-            for row in connection.execute(
-                "SELECT name FROM sqlite_master WHERE type = 'table'"
-            )
+            for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
         }
 
     @staticmethod

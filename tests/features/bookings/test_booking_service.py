@@ -6,7 +6,6 @@ from conftest import booking_input as _input, next_weekday
 from features.bookings.booking_service import BookingService
 from models.booking_requests import BookingUpdate
 from models.errors import BookingError, PermissionDenied, ValidationError
-from models.resource import Resource
 from repositories.booking_repository import BookingRepository
 
 

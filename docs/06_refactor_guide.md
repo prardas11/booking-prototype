@@ -1,6 +1,6 @@
 # Refactor Guide: Layered Structure
 
-Status: **in progress** on branch `refactor`. This guide tells contributors where
+Status: **structure migrated** on branch `refactor`; remaining work is listed in section 8. This guide tells contributors where
 code goes and how to merge work without conflicts while the move happens.
 
 ## 1. Target layout
@@ -147,3 +147,21 @@ Use `git mv` so history follows the files.
   script on every interaction.
 - Prefer composition. Avoid inheritance except for exceptions and a shared `Page`
   base class.
+
+## 8. Status and remaining work
+
+Done: `models/`, `repositories/`, `features/`, `endpoints/` and `frontend/` exist,
+`src/booking_app/` is gone, and `tests/` mirrors `src/`. The layer rules in section 2
+are enforced by `tests/test_layer_boundaries.py`.
+
+Still to do:
+
+- Several test files cover more than one class (for example
+  `tests/features/bookings/test_booking_conflicts.py` and
+  `tests/features/analytics/test_analytics_metrics.py`). Split them so each test file
+  matches one class.
+- Most classes are collections of `@staticmethod`s carried over from the old
+  modules (`Seeder`, `Ui`, `ChartRenderer`, the page classes, the analytics
+  metrics). Move shared state into constructors as each is next touched.
+- `Endpoints` and the frontend still import `models` directly for types. Section 2
+  allows this as part of the shared kernel.

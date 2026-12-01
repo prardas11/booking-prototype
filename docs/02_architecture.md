@@ -1,11 +1,24 @@
 # Prototype Architecture
 
-The prototype follows MVVM for its authentication and booking workflows:
-Streamlit Views call ViewModels, which coordinate existing business services
-and return typed model records. Services and analytics use repository-backed
-Data access; dependencies point inward and the Data layer does not depend on
-the other layers. Analytics and report Views retain their existing direct
-analytics-service integration for now.
+The prototype is split into four layers plus a small shared kernel. Imports
+point one way and never skip a layer; see [06_refactor_guide.md](06_refactor_guide.md)
+for the rules, the class conventions and where each old module went.
+
+```
+frontend  ->  endpoints  ->  features  ->  repositories        (models, config: shared)
+```
+
+- `repositories/` is the Data layer (section 1): `Database`, `UserRepository`,
+  `DepartmentRepository`, `ResourceRepository`, `BookingRepository`,
+  `AnalyticsRepository`, `Seeder`.
+- `features/` holds the business rules (sections 2 and 3), one folder per
+  requirement: `auth`, `bookings`, `suggestions`, `analytics`, `setup`.
+- `endpoints/endpoints.py` is the single API surface the frontend calls.
+- `frontend/` is the Streamlit View and ViewModel code (sections 4 and 5).
+
+Sections 1 to 5 below describe each layer's responsibilities. Where they name old
+modules or functions (`repositories.py`, `booking_service.py`, ...), the
+equivalent is now a method on the class in the new package.
 
 ## 1. Data layer
 
@@ -32,7 +45,7 @@ use repository functions and do not depend on the database driver.
 ```python
 def get_connection(db_path: Path) -> sqlite3.Connection: ...
 def initialize_database(connection: sqlite3.Connection) -> None: ...
-def seed_database(db_path, seed=42, reset=False) -> dict[str, int]: ...  # or: python -m booking_app.seed
+def seed_database(db_path, seed=42, reset=False) -> dict[str, int]: ...  # or: python -m repositories.seeder
 
 def fetch_booking(connection, booking_id: int) -> Booking | None: ...
 def fetch_bookings(
@@ -238,50 +251,31 @@ flowchart TB
 ├── README.md
 ├── pyproject.toml
 ├── docs/
-│   ├── 01_requirements.md
-│   └── 02_architecture.md
 ├── src/
-│   └── booking_app/
-│       ├── __init__.py
-│       ├── app.py                  # Streamlit entry point
-│       ├── pages/
-│       │   ├── bookings.py
-│       │   ├── analytics.py
-│       │   └── reports.py
-│       ├── db.py                   # SQLite connection, schema and migration
-│       ├── schema.sql, migrations/ # Schema, triggers, views; v1 to v3 migration
-│       ├── models.py               # Typed data records
-│       ├── repositories.py         # CRUD and analytics SQL
-│       ├── seed.py                 # Synthetic reference data and 3,000 bookings
-│       ├── config.py               # Opening hours and thresholds
-│       ├── auth.py                 # Simulated login and role checks
-│       ├── validation.py
-│       ├── ui.py                   # Shared Streamlit helpers
-│       ├── services/
-│       │   ├── booking_service.py
-│       │   ├── reference_service.py
-│       │   ├── search_service.py
-│       │   └── analytics_service.py
-│       ├── viewmodels/             # Presentation orchestration for auth/bookings
-│       │   ├── auth_view_model.py
-│       │   └── booking_view_model.py
-│       ├── analytics.py            # pandas tables and privacy suppression
-│       └── visualization.py        # matplotlib figures
-└── tests/
+│   ├── config.py                    # Opening hours and thresholds
+│   ├── models/                      # Typed records and shared errors
+│   ├── repositories/                # database, schema.sql, migrations/, one class per table group, seeder
+│   ├── features/
+│   │   ├── auth/                    # AuthService, RegistrationService, PermissionPolicy, PasswordHasher
+│   │   ├── bookings/                # BookingService, BookingValidator, SlotCalendar, ReferenceService
+│   │   ├── suggestions/             # SuggestionService, AvailabilityFinder
+│   │   ├── analytics/               # AnalyticsService, BookingFrame, UsageMetrics, ...
+│   │   └── setup/                   # SetupService (migrate, seed, load directory)
+│   ├── endpoints/
+│   │   └── endpoints.py             # Endpoints class + AuthAccess / BookingAccess
+│   └── frontend/
+│       ├── app.py                   # Streamlit entry point (App)
+│       ├── ui.py, chart_renderer.py
+│       ├── pages/                   # one class per page
+│       └── viewmodels/              # AuthViewModel, BookingViewModel
+└── tests/                           # mirrors src/
     ├── conftest.py
-    ├── test_auth.py
-    ├── test_booking_service.py
-    ├── test_services.py
-    ├── test_conflicts.py
-    ├── test_db.py
-    ├── test_seed.py
     ├── test_layer_boundaries.py
-    ├── test_analytics.py
-    └── test_visualization.py
+    ├── models/, repositories/, features/, endpoints/, frontend/
 ```
 
 The tree matches the current repository layout. The live demonstration starts with
-`streamlit run src/booking_app/app.py`.
+`PYTHONPATH=src streamlit run src/frontend/app.py`.
 
 ## TDD and testability
 

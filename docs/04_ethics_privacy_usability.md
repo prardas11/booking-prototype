@@ -17,7 +17,7 @@ status below names the module that enforces it, or says that none does yet.
 ## CSV exports (T4-03)
 
 The Reports page offers eight CSV exports. All of them come from
-`export_tables()` in `src/booking_app/services/analytics_service.py`, so every
+`export_tables()` in `src/features/analytics/analytics_service.py`, so every
 export passes the same checks:
 
 1. **Role check:** only the Learning Resources Manager may export (BR-07).

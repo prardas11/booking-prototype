@@ -3,7 +3,6 @@
 from repositories.database import Connection
 
 
-
 class DepartmentRepository:
     def __init__(self, connection: Connection) -> None:
         self.connection = connection
@@ -43,5 +42,7 @@ class DepartmentRepository:
         """Fetch course names in display order."""
         return [
             row[0]
-            for row in self.connection.execute("SELECT course_name FROM course ORDER BY course_name")
+            for row in self.connection.execute(
+                "SELECT course_name FROM course ORDER BY course_name"
+            )
         ]

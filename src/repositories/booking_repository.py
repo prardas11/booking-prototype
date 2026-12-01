@@ -45,6 +45,7 @@ LEFT JOIN course bc ON bc.course_id = b.course_id
 LEFT JOIN course ac ON ac.course_id = attendee.course_id
 """
 
+
 class BookingRepository:
     def __init__(self, connection: Connection) -> None:
         self.connection = connection
@@ -231,9 +232,7 @@ class BookingRepository:
             f"UPDATE bookings SET {', '.join(assignments)} WHERE booking_id = ?", params
         )
 
-    def update_booking_resource(
-        self, booking_id: int, resource_id: int
-    ) -> None:
+    def update_booking_resource(self, booking_id: int, resource_id: int) -> None:
         """Set the resource associated with a booking."""
         self.connection.execute(
             "UPDATE booking_resource SET resource_id = ? WHERE booking_id = ?",

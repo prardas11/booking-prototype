@@ -18,8 +18,7 @@ def _counts(connection):
         "booking_resource",
     )
     return {
-        table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
-        for table in tables
+        table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] for table in tables
     }
 
 
@@ -34,17 +33,21 @@ def test_same_seed_generates_identical_counts_and_records(tmp_path):
     first = _seed_database(tmp_path / "first.db")
     second = _seed_database(tmp_path / "second.db")
     try:
-        assert _counts(first) == _counts(second) == {
-            "department": 6,
-            "course": 8,
-            "resource_type": 5,
-            "locations": 12,
-            "resources": 12,
-            "session_slot": 240,
-            "users": 200,
-            "bookings": 3000,
-            "booking_resource": 3000,
-        }
+        assert (
+            _counts(first)
+            == _counts(second)
+            == {
+                "department": 6,
+                "course": 8,
+                "resource_type": 5,
+                "locations": 12,
+                "resources": 12,
+                "session_slot": 240,
+                "users": 200,
+                "bookings": 3000,
+                "booking_resource": 3000,
+            }
+        )
         table_ordering = {
             "department": "department_id",
             "course": "course_id",
@@ -57,20 +60,17 @@ def test_same_seed_generates_identical_counts_and_records(tmp_path):
             "booking_resource": "booking_id, resource_id",
         }
         for table, ordering in table_ordering.items():
-            first_rows = first.execute(
-                f"SELECT * FROM {table} ORDER BY {ordering}"
-            ).fetchall()
-            second_rows = second.execute(
-                f"SELECT * FROM {table} ORDER BY {ordering}"
-            ).fetchall()
-            assert [tuple(row) for row in first_rows] == [
-                tuple(row) for row in second_rows
-            ]
-        assert first.execute(
-            "SELECT COUNT(*) FROM bookings b "
-            "JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id "
-            "WHERE s.booking_status_text = 'Cancelled'"
-        ).fetchone()[0] == 300
+            first_rows = first.execute(f"SELECT * FROM {table} ORDER BY {ordering}").fetchall()
+            second_rows = second.execute(f"SELECT * FROM {table} ORDER BY {ordering}").fetchall()
+            assert [tuple(row) for row in first_rows] == [tuple(row) for row in second_rows]
+        assert (
+            first.execute(
+                "SELECT COUNT(*) FROM bookings b "
+                "JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id "
+                "WHERE s.booking_status_text = 'Cancelled'"
+            ).fetchone()[0]
+            == 300
+        )
     finally:
         first.close()
         second.close()
@@ -114,9 +114,7 @@ def test_seeded_bookings_have_no_active_conflicts(tmp_path):
 def test_seeded_data_has_peak_and_underused_patterns_within_tolerance(tmp_path):
     connection = _seed_database(tmp_path / "patterns.db")
     try:
-        total_bookings = connection.execute(
-            "SELECT COUNT(*) FROM bookings"
-        ).fetchone()[0]
+        total_bookings = connection.execute("SELECT COUNT(*) FROM bookings").fetchone()[0]
         peak_bookings = connection.execute(
             """
             SELECT COUNT(*)
@@ -156,10 +154,13 @@ def test_seeded_data_has_peak_and_underused_patterns_within_tolerance(tmp_path):
             - int(OPENING_TIME[:2]) * 60
             - int(OPENING_TIME[3:])
         )
-        assert sum(
-            row["booked_minutes"] / opening_minutes < UNDERUSED_THRESHOLD
-            for row in resource_utilisation
-        ) >= 2
+        assert (
+            sum(
+                row["booked_minutes"] / opening_minutes < UNDERUSED_THRESHOLD
+                for row in resource_utilisation
+            )
+            >= 2
+        )
     finally:
         connection.close()
 
@@ -177,15 +178,9 @@ def test_seeded_ids_follow_the_agreed_role_formats(tmp_path):
             ]
             for row in connection.execute("SELECT DISTINCT user_type FROM users")
         }
-        assert all(
-            re.fullmatch(r"STU\d{6}", value) for value in ids_by_role["Student"]
-        )
-        assert all(
-            re.fullmatch(r"STF\d{6}", value) for value in ids_by_role["Staff"]
-        )
-        assert all(
-            re.fullmatch(r"MGR\d{6}", value) for value in ids_by_role["Manager"]
-        )
+        assert all(re.fullmatch(r"STU\d{6}", value) for value in ids_by_role["Student"])
+        assert all(re.fullmatch(r"STF\d{6}", value) for value in ids_by_role["Staff"])
+        assert all(re.fullmatch(r"MGR\d{6}", value) for value in ids_by_role["Manager"])
     finally:
         connection.close()
 
@@ -193,14 +188,17 @@ def test_seeded_ids_follow_the_agreed_role_formats(tmp_path):
 def test_seeded_users_use_reserved_email_placeholders_without_phone(tmp_path):
     connection = _seed_database(tmp_path / "contacts.db")
     try:
-        assert connection.execute(
-            """
+        assert (
+            connection.execute(
+                """
             SELECT COUNT(*)
             FROM users
             WHERE user_email <> lower(user_institutional_id) || '@example.invalid'
                OR user_phone IS NOT NULL
             """
-        ).fetchone()[0] == 0
+            ).fetchone()[0]
+            == 0
+        )
     finally:
         connection.close()
 
@@ -261,8 +259,9 @@ def test_course_behalf_bookings_are_created_by_staff(tmp_path):
 def test_seeded_slots_have_multiple_attendees_within_capacity(tmp_path):
     connection = _seed_database(tmp_path / "attendees.db")
     try:
-        assert connection.execute(
-            """
+        assert (
+            connection.execute(
+                """
             SELECT COUNT(*)
             FROM (
                 SELECT slot_id
@@ -274,9 +273,12 @@ def test_seeded_slots_have_multiple_attendees_within_capacity(tmp_path):
                 HAVING COUNT(*) > 1
             )
             """
-        ).fetchone()[0] > 0
-        assert connection.execute(
-            """
+            ).fetchone()[0]
+            > 0
+        )
+        assert (
+            connection.execute(
+                """
             SELECT COUNT(*)
             FROM session_slot sl
             WHERE (
@@ -287,7 +289,9 @@ def test_seeded_slots_have_multiple_attendees_within_capacity(tmp_path):
                   AND s.booking_status_text IN ('Booked', 'Attended', 'No-show')
             ) > sl.max_attendees
             """
-        ).fetchone()[0] == 0
+            ).fetchone()[0]
+            == 0
+        )
     finally:
         connection.close()
 
@@ -295,7 +299,9 @@ def test_seeded_slots_have_multiple_attendees_within_capacity(tmp_path):
 def test_seeded_bookings_all_have_a_resource(tmp_path):
     connection = _seed_database(tmp_path / "orphans.db")
     try:
-        assert connection.execute("SELECT COUNT(*) FROM bookings_without_resource").fetchone()[0] == 0
+        assert (
+            connection.execute("SELECT COUNT(*) FROM bookings_without_resource").fetchone()[0] == 0
+        )
     finally:
         connection.close()
 

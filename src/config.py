@@ -21,13 +21,9 @@ PRESSURE_WEEK_MULTIPLIER = 1.5
 DEFAULT_ANALYTICS_DAYS = 30
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DB_PATH = Path(
-    os.environ.get("BOOKING_DB_PATH", PROJECT_ROOT / "data" / "bookings.db")
-)
+DB_PATH = Path(os.environ.get("BOOKING_DB_PATH", PROJECT_ROOT / "data" / "bookings.db"))
 WARWICK_DATASET_PATH = Path(
-    os.environ.get(
-        "WARWICK_DATASET_PATH", PROJECT_ROOT / "data" / "warwick_people.csv"
-    )
+    os.environ.get("WARWICK_DATASET_PATH", PROJECT_ROOT / "data" / "warwick_people.csv")
 )
 WARWICK_STUDENT_ID_PATTERN = re.compile(r"^[0-9]{7}$")
 WARWICK_USER_ID_PATTERN = re.compile(r"^[0-9]{7}$")

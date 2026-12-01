@@ -4,7 +4,6 @@ from models.date_range import DateRange
 from repositories.database import Connection
 
 
-
 class AnalyticsRepository:
     def __init__(self, connection: Connection) -> None:
         self.connection = connection

@@ -5,14 +5,11 @@ from models.resource import Resource
 from repositories.database import Connection
 
 
-
 class ResourceRepository:
     def __init__(self, connection: Connection) -> None:
         self.connection = connection
 
-    def fetch_resources(
-        self, *, active_only: bool = False
-    ) -> list[Resource]:
+    def fetch_resources(self, *, active_only: bool = False) -> list[Resource]:
         """Fetch resources, optionally excluding inactive resources."""
         sql = """
             SELECT r.resource_id, r.name, rt.resource_type_name, d.department_name,
@@ -41,9 +38,7 @@ class ResourceRepository:
             for row in self.connection.execute(sql)
         ]
 
-    def fetch_closures(
-        self, period: DateRange
-    ) -> list[tuple[str, int | None]]:
+    def fetch_closures(self, period: DateRange) -> list[tuple[str, int | None]]:
         """(closure_date, resource_id or None for all resources) within the period."""
         return [
             (row["closure_date"], row["resource_id"])
