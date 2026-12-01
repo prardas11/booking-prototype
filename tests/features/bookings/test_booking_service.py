@@ -418,3 +418,88 @@ def test_session_place_and_its_audit_row_are_written_together(
     with pytest.raises(RuntimeError, match="audit store unavailable"):
         _place(app_db, users["student"], slot_id, future_weekday)
     assert _row_counts(app_db) == {"bookings": 0, "booking_resource": 0, "audit_log": 0}
+
+
+# ------------------------- failed slot writes leave nothing behind (T2-04)
+#
+# Each test makes the service's own checks pass on stale data, so the write
+# reaches the database and is stopped by a trigger part-way through. The
+# transaction must roll back every row it had written.
+
+
+def _stale(monkeypatch, connection, slot_id, **changes):
+    """Make the service see the slot as it was before, changed by ``changes``."""
+    from repositories.session_slot_repository import SessionSlotRepository
+
+    stale = replace(SessionSlotRepository(connection).fetch_session_slot(slot_id), **changes)
+    monkeypatch.setattr(SessionSlotRepository, "fetch_session_slot", lambda self, sid: stale)
+
+
+def test_database_full_check_leaves_no_partial_booking_or_audit(
+    app_db, users, future_weekday, monkeypatch
+):
+    slot_id = make_slot(app_db, future_weekday, max_attendees=1)
+    _place(app_db, users["student"], slot_id, future_weekday)
+    _stale(monkeypatch, app_db, slot_id, seats_taken=0)  # another user took the last seat
+
+    with pytest.raises(BookingError, match="That session is full"):
+        _place(app_db, users["other_student"], slot_id, future_weekday)
+    assert _row_counts(app_db) == {"bookings": 1, "booking_resource": 1, "audit_log": 1}
+
+
+def test_database_duplicate_check_leaves_no_partial_booking_or_audit(
+    app_db, users, future_weekday, monkeypatch
+):
+    from repositories.session_slot_repository import SessionSlotRepository
+
+    slot_id = make_slot(app_db, future_weekday)
+    _place(app_db, users["student"], slot_id, future_weekday)
+    monkeypatch.setattr(SessionSlotRepository, "has_active_slot_place", lambda *a, **k: False)
+
+    with pytest.raises(BookingError, match="already has a place in this session"):
+        _place(app_db, users["student"], slot_id, future_weekday)
+    assert _row_counts(app_db) == {"bookings": 1, "booking_resource": 1, "audit_log": 1}
+
+
+def test_failure_after_the_booking_row_is_written_rolls_that_row_back(
+    app_db, users, future_weekday, monkeypatch
+):
+    # The service believes the slot is on resource 2, so it writes the bookings
+    # row; the booking_resource row then breaks BR-32 and the trigger aborts.
+    slot_id = make_slot(app_db, future_weekday, resource_id=1)
+    _stale(monkeypatch, app_db, slot_id, resource_id=2)
+
+    with pytest.raises(BookingError, match="session's resource, date and times"):
+        BookingService(app_db).create_booking(
+            users["student"],
+            _input(future_weekday, "09:00", "10:00", resource_id=2, slot_id=slot_id, reason="Help"),
+        )
+    assert _row_counts(app_db) == {"bookings": 0, "booking_resource": 0, "audit_log": 0}
+
+
+def test_failed_cancel_of_a_session_place_keeps_the_seat_and_audit_unchanged(
+    app_db, users, future_weekday, monkeypatch
+):
+    slot_id = make_slot(app_db, future_weekday, max_attendees=1)
+    booking = _place(app_db, users["student"], slot_id, future_weekday)
+
+    def broken_audit(*args, **kwargs):
+        raise RuntimeError("audit store unavailable")
+
+    monkeypatch.setattr(BookingRepository, "insert_audit", broken_audit)
+    with pytest.raises(RuntimeError):
+        BookingService(app_db).cancel_booking(users["student"], booking.booking_id)
+
+    assert BookingRepository(app_db).fetch_booking(booking.booking_id).status == "Booked"
+    assert _slots(app_db).fetch_session_slot(slot_id).is_full
+    assert _audit_actions(app_db) == ["CREATE"]
+
+
+def test_person_with_a_place_in_a_full_session_is_told_they_have_one(
+    app_db, users, future_weekday
+):
+    slot_id = make_slot(app_db, future_weekday, max_attendees=1)
+    _place(app_db, users["student"], slot_id, future_weekday)
+
+    with pytest.raises(BookingError, match="You already have a place in this session"):
+        _place(app_db, users["student"], slot_id, future_weekday)

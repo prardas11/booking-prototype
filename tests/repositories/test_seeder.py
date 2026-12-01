@@ -505,3 +505,73 @@ def test_adding_upcoming_session_slots_twice_adds_nothing_new(tmp_path):
         assert connection.execute("SELECT COUNT(*) FROM session_slot").fetchone()[0] == total
     finally:
         connection.close()
+
+
+# --------------------------------------------- session slot seed data (T2-04)
+
+
+def test_seeded_sessions_never_seat_one_person_twice(tmp_path):
+    connection = _seed_database(tmp_path / "no-double-seat.db")
+    try:
+        assert connection.execute(
+            """
+            SELECT COUNT(*) FROM (
+                SELECT b.slot_id, COALESCE(b.booked_for_user_id, b.user_id) AS attendee
+                FROM bookings b
+                JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id
+                WHERE b.slot_id IS NOT NULL
+                  AND s.booking_status_text IN ('Booked', 'Attended', 'No-show')
+                GROUP BY b.slot_id, attendee
+                HAVING COUNT(*) > 1
+            )
+            """
+        ).fetchone()[0] == 0
+    finally:
+        connection.close()
+
+
+def test_seeded_session_seat_counts_leave_out_cancelled_places(tmp_path):
+    from repositories.session_slot_repository import SessionSlotRepository
+
+    connection = _seed_database(tmp_path / "seat-counts.db")
+    try:
+        places = {
+            row["slot_id"]: (row["active"], row["total"])
+            for row in connection.execute(
+                """
+                SELECT b.slot_id,
+                       SUM(s.booking_status_text <> 'Cancelled') AS active,
+                       COUNT(*) AS total
+                FROM bookings b
+                JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id
+                WHERE b.slot_id IS NOT NULL
+                GROUP BY b.slot_id
+                """
+            )
+        }
+        slots = SessionSlotRepository(connection).fetch_session_slots()
+
+        assert len(slots) == 240
+        for slot in slots:
+            active, _ = places.get(slot.slot_id, (0, 0))
+            assert slot.seats_taken == active <= slot.max_attendees
+        # The seed includes cancelled places, so leaving them out is really tested.
+        assert any(active < total for active, total in places.values())
+    finally:
+        connection.close()
+
+
+def test_upcoming_slots_leave_the_semester_slots_unchanged(tmp_path):
+    connection = _seed_database(tmp_path / "semester-unchanged.db")
+    try:
+        before = [tuple(row) for row in connection.execute("SELECT * FROM session_slot ORDER BY slot_id")]
+        Seeder.add_upcoming_session_slots(connection, today=date(2030, 6, 3), weeks=1)
+        after = [
+            tuple(row)
+            for row in connection.execute(
+                "SELECT * FROM session_slot WHERE slot_id <= ? ORDER BY slot_id", (len(before),)
+            )
+        ]
+        assert after == before
+    finally:
+        connection.close()
