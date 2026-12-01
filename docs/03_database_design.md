@@ -20,6 +20,7 @@ erDiagram
     USERS }o--|| DEPARTMENT : references
     RESOURCES }o--|| RESOURCE_TYPE : references
     SESSION_SLOT }o--|| RESOURCES : references
+    RESOURCE_CLOSURE o{--o| RESOURCES : references
     BOOKINGS }o--|| SESSION_SLOT : references
     RESOURCES }o--|| DEPARTMENT : references
     BOOKINGS }o--|| BOOKING_STATUSES : references
@@ -109,6 +110,13 @@ erDiagram
         INTEGER max_attendees
     }
 
+    RESOURCE_CLOSURE {
+        INTEGER closure_id PK
+        DATE closure_date
+        INTEGER resource_id FK "nullable"
+        TEXT reason "nullable"
+    }
+
     BOOKING_STATUSES {
         INTEGER booking_status_id PK
         TEXT booking_status_text
@@ -134,6 +142,9 @@ erDiagram
 | `bookings` | Bookings | One record per reservation: who, start and end, status, reason, cancellation time, approver, optional course and slot | Links to `users`, `booking_statuses`, `course`, and `session_slot`; parent of `booking_resource` | CRUD, clash checks, busiest times, cancellations, trends |
 | `booking_resource` | Bookings | Junction table linking a booking to the resources it covers, with a quantity | Links `bookings` and `resources` (composite key) | Clash and stock checks, equipment demand, co-booking patterns |
 | `session_slot` | Bookings | Predefined time slots for support sessions, with a maximum number of attendees | Links to `resources`; referenced by `bookings` | Slot fill rate, enforcing fixed session times |
+| `booking_statuses` | Bookings | Lookup of allowed booking lifecycle states (`Booked`, `Cancelled`, `Attended`, `No-show`) | Referenced by `bookings` as `booking_status_id` | Status-transition enforcement, reporting consistency |
+| `resource_closure` | Bookings | Records closure dates globally (`resource_id` NULL) or per resource, with optional reason | Optional link to `resources`; checked by booking and slot triggers and used by `bookings_needing_attention` | Closure enforcement, operational alerts, holiday/maintenance planning |
+| `audit_log` | Governance | Immutable record of booking-related actions and who performed them | Linked to `users` (`actor_user_id`) and optionally `bookings` (`booking_id`) | Traceability, incident review, compliance evidence |
 
 `user_type` from `users` is constrained to `Student`, `Staff`, or `Manager`; `Manager` is
 the stored value for the Learning Resources Manager role.
