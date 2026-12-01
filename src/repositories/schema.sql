@@ -36,6 +36,7 @@ CREATE TABLE users (
     user_type TEXT NOT NULL CHECK (user_type IN ('Student', 'Staff', 'Manager')),
     course_id INTEGER,
     password_hash TEXT,
+    is_masked INTEGER NOT NULL DEFAULT 0 CHECK (is_masked IN (0, 1)),
     warwick_person_id TEXT UNIQUE,
     student_id TEXT UNIQUE CHECK (
         student_id IS NULL OR (
@@ -234,6 +235,31 @@ CREATE TABLE audit_log (
         REFERENCES users (user_id) ON DELETE RESTRICT,
     FOREIGN KEY (booking_id)
         REFERENCES bookings (booking_id) ON DELETE SET NULL
+);
+
+CREATE TABLE retention_notice (
+    notice_id INTEGER PRIMARY KEY,
+    user_id INTEGER,
+    cutoff_date TEXT NOT NULL CHECK (cutoff_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    notified_on TEXT NOT NULL CHECK (notified_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    response TEXT CHECK (response IN ('Agree', 'Opt out')),
+    responded_on TEXT,
+    outcome TEXT CHECK (outcome IN ('Deleted', 'Masked')),
+    processed_on TEXT,
+    bookings_affected INTEGER,
+    CHECK (
+        (outcome IS NULL AND user_id IS NOT NULL AND processed_on IS NULL)
+        OR (outcome IS NOT NULL AND user_id IS NULL AND processed_on IS NOT NULL)
+    ),
+    FOREIGN KEY (user_id)
+        REFERENCES users (user_id) ON DELETE RESTRICT
+);
+
+CREATE UNIQUE INDEX idx_retention_notice_open_user
+    ON retention_notice (user_id) WHERE outcome IS NULL;
+
+CREATE TABLE retention_override (
+    flag INTEGER PRIMARY KEY CHECK (flag = 1)
 );
 
 CREATE TABLE warwick_students (
@@ -716,6 +742,7 @@ WHEN (
     FROM booking_statuses
     WHERE booking_status_id = OLD.booking_status_id
 ) <> 'Cancelled'
+ AND NOT EXISTS (SELECT 1 FROM retention_override)
 BEGIN
     SELECT RAISE(ABORT, 'delete_requires_cancelled');
 END;
@@ -1174,4 +1201,4 @@ WHERE NOT EXISTS (
     SELECT 1 FROM booking_resource br WHERE br.booking_id = b.booking_id
 );
 
-PRAGMA user_version = 8;
+PRAGMA user_version = 9;

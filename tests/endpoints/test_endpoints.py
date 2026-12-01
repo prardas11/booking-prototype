@@ -57,3 +57,30 @@ def test_daily_booking_counts(api, users, future_weekday):
     for start, end in (("10:00", "11:00"), ("12:00", "13:00")):
         api.create_booking(users["student"], booking_input(future_weekday, start, end))
     assert api.daily_booking_counts()[future_weekday] == 2
+
+
+def test_retention_flow_through_endpoints(api, app_db, users):
+    from datetime import date, timedelta
+
+    from repositories.booking_repository import BookingRepository
+
+    BookingRepository(app_db).insert_booking(
+        user_id=users["student"].user_id,
+        resource_id=1,
+        booking_date="2025-09-10",
+        start_time="10:00",
+        end_time="11:00",
+        reason="Study",
+    )
+    app_db.commit()
+    today = date(2026, 12, 1)
+
+    assert api.retention_notice_for(users["student"]) is None
+    assert api.run_retention(today).notices_issued == 1
+    notice = api.retention_notice_for(users["student"])
+    assert notice.booking_count == 1
+
+    api.reply_to_retention_notice(users["student"], notice.notice_id, "Agree")
+    summary = api.run_retention(today + timedelta(days=1))
+    assert summary.bookings_deleted == 1
+    assert api.retention_notice_for(users["student"]) is None

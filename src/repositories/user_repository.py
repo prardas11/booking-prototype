@@ -44,10 +44,13 @@ class UserRepository:
     def fetch_users(self, role: str | None = None) -> list[User]:
         """Fetch all users, optionally filtered by role."""
         if role is None:
-            rows = self.connection.execute(_USER_SELECT + " ORDER BY u.user_institutional_id")
+            rows = self.connection.execute(
+                _USER_SELECT + " WHERE u.is_masked = 0 ORDER BY u.user_institutional_id"
+            )
         else:
             rows = self.connection.execute(
-                _USER_SELECT + " WHERE u.user_type = ? ORDER BY u.user_institutional_id",
+                _USER_SELECT
+                + " WHERE u.user_type = ? AND u.is_masked = 0 ORDER BY u.user_institutional_id",
                 (role,),
             )
         return [self._to_user(row) for row in rows]
@@ -316,6 +319,8 @@ class UserRepository:
     def fetch_demo_users(self) -> list[User]:
         """Fetch only seeded demo accounts, excluding real roster registrations."""
         rows = self.connection.execute(
-            _USER_SELECT + " WHERE u.warwick_person_id IS NULL ORDER BY u.user_institutional_id"
+            _USER_SELECT
+            + " WHERE u.warwick_person_id IS NULL AND u.is_masked = 0"
+            " ORDER BY u.user_institutional_id"
         )
         return [self._to_user(row) for row in rows]

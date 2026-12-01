@@ -34,7 +34,8 @@ _V4_TABLES = {
 _V5_TABLES = _V4_TABLES | {"warwick_students", "auth_login_attempts"}
 _V6_TABLES = _V5_TABLES | {"warwick_people"}
 _V7_TABLES = _V6_TABLES | {"special_resource_access"}
-_CURRENT_TABLES = _V7_TABLES
+_V9_TABLES = _V7_TABLES | {"retention_notice", "retention_override"}
+_CURRENT_TABLES = _V9_TABLES
 _LEGACY_TABLES = {
     "departments",
     "courses",
@@ -81,8 +82,14 @@ class Database:
     def migrate(self, connection: sqlite3.Connection) -> bool:
         tables = self._existing_tables(connection)
         version = connection.execute("PRAGMA user_version").fetchone()[0]
-        if version == 8 and _CURRENT_TABLES <= tables:
+        if version == 9 and _CURRENT_TABLES <= tables:
             return False
+
+        if version == 8 and _V7_TABLES <= tables:
+            migration_path = Path(__file__).with_name("migrations").joinpath("v8_to_v9.sql")
+            connection.executescript(migration_path.read_text(encoding="utf-8"))
+            self.check_foreign_keys(connection)
+            return True
 
         if version == 7 and _V7_TABLES <= tables:
             migration_path = Path(__file__).with_name("migrations").joinpath("v7_to_v8.sql")
@@ -119,7 +126,7 @@ class Database:
                 "Database schema is neither current nor recognized legacy schema"
             )
         raise sqlite3.DatabaseError(
-            f"Unsupported database schema version {version}; expected version 8"
+            f"Unsupported database schema version {version}; expected version 9"
         )
 
     def initialize(self, connection: sqlite3.Connection) -> None:

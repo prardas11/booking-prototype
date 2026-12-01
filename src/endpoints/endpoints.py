@@ -16,6 +16,7 @@ from features.auth.registration_service import RegistrationService
 from features.bookings.booking_service import BookingService
 from features.bookings.reference_service import ReferenceService
 from features.bookings.slot_calendar import SlotCalendar
+from features.retention.retention_service import RetentionService
 from features.setup.setup_service import SetupService
 from features.suggestions.availability_finder import AvailabilityFinder
 from features.suggestions.suggestion_service import SuggestionService
@@ -24,6 +25,7 @@ from models.booking import Booking
 from models.booking_requests import BookingFilters, BookingInput, BookingUpdate
 from models.date_range import DateRange
 from models.resource import Resource
+from models.retention import RetentionChoice, RetentionNotice, RetentionRunSummary
 from models.user import User
 
 
@@ -57,6 +59,7 @@ class Endpoints:
         self._suggestions = SuggestionService(self._connection)
         self._availability = AvailabilityFinder(self._connection)
         self._analytics = AnalyticsService(self._connection)
+        self._retention = RetentionService(self._connection)
 
     def __enter__(self) -> "Endpoints":
         return self
@@ -216,3 +219,18 @@ class Endpoints:
         from features.analytics.analytics_service import EXPORT_COLUMNS
 
         return EXPORT_COLUMNS
+
+    # --------------------------------------------------------- retention
+
+    def retention_notice_for(self, user: User) -> RetentionNotice | None:
+        """The user's open retention notice, if their bookings are due for review."""
+        return self._retention.pending_notice(user)
+
+    def reply_to_retention_notice(
+        self, user: User, notice_id: int, choice: RetentionChoice
+    ) -> RetentionNotice:
+        return self._retention.respond(user, notice_id, choice)
+
+    def run_retention(self, today: date | None = None) -> RetentionRunSummary:
+        """Scheduled system action: apply due notices, then issue new ones. Not a user action."""
+        return self._retention.run(today)

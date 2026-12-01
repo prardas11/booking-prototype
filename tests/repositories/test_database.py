@@ -2181,3 +2181,56 @@ def test_audit_and_booking_timestamps_use_local_time(connection):
 
     assert created_at.startswith(expected)
     assert cancelled_at.startswith(expected)
+
+
+def test_v8_to_v9_adds_retention_support_and_keeps_existing_rows(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    _insert_booking(connection, user_id, resource_id, status_id, "09:00", "10:00")
+    connection.commit()
+
+    # Put the database back in its version 8 shape.
+    connection.execute("DROP TRIGGER bookings_delete_requires_cancelled")
+    connection.execute(
+        """
+        CREATE TRIGGER bookings_delete_requires_cancelled
+        BEFORE DELETE ON bookings
+        WHEN (
+            SELECT booking_status_text FROM booking_statuses
+            WHERE booking_status_id = OLD.booking_status_id
+        ) <> 'Cancelled'
+        BEGIN
+            SELECT RAISE(ABORT, 'delete_requires_cancelled');
+        END
+        """
+    )
+    connection.execute("DROP TABLE retention_override")
+    connection.execute("DROP TABLE retention_notice")
+    connection.execute("ALTER TABLE users DROP COLUMN is_masked")
+    connection.execute("PRAGMA user_version = 8")
+    connection.commit()
+
+    assert Database(Path(":memory:")).migrate(connection) is True
+
+    assert connection.execute("PRAGMA user_version").fetchone()[0] == 9
+    assert connection.execute("SELECT COUNT(*) FROM bookings").fetchone()[0] == 1
+    assert connection.execute("SELECT is_masked FROM users").fetchone()[0] == 0
+    assert connection.execute("SELECT COUNT(*) FROM retention_notice").fetchone()[0] == 0
+    with pytest.raises(sqlite3.IntegrityError, match="delete_requires_cancelled"):
+        connection.execute("DELETE FROM bookings")
+    connection.execute("INSERT INTO retention_override (flag) VALUES (1)")
+    connection.execute("DELETE FROM bookings")
+    assert connection.execute("SELECT COUNT(*) FROM bookings").fetchone()[0] == 0
+    Database.check_foreign_keys(connection)
+    assert Database(Path(":memory:")).migrate(connection) is False
+
+
+def test_a_settled_retention_notice_cannot_keep_its_user(connection):
+    user_id, _, _ = _insert_booking_prerequisites(connection)
+    with pytest.raises(sqlite3.IntegrityError):
+        connection.execute(
+            """
+            INSERT INTO retention_notice (user_id, cutoff_date, notified_on, outcome, processed_on)
+            VALUES (?, '2025-01-01', '2026-01-01', 'Deleted', '2026-02-01')
+            """,
+            (user_id,),
+        )

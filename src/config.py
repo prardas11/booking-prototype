@@ -17,6 +17,10 @@ SUPPRESSION_THRESHOLD = 5
 SUPPRESSED_LABEL = "suppressed"
 # A week is a pressure week when active bookings exceed this multiple of the median (FR-21).
 PRESSURE_WEEK_MULTIPLIER = 1.5
+# Retention (BR-40 to BR-44): a booking is reviewed this many months after its date, and a
+# notice with no reply after this many days defaults to deletion.
+RETENTION_MONTHS = 12
+RETENTION_REPLY_DAYS = 30
 # Default analytics window in calendar days.
 DEFAULT_ANALYTICS_DAYS = 30
 
