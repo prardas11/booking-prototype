@@ -25,33 +25,31 @@ can be tested without running the full Streamlit app.
 Only `db.py`, `repositories.py`, and `seed.py` import `sqlite3`. Other layers
 use repository functions and do not depend on the database driver.
 
-**Main signatures**
+**Main signatures** (`repositories.py`, `db.py`, `seed.py`)
 
 ```python
 def get_connection(db_path: Path) -> sqlite3.Connection: ...
 def initialize_database(connection: sqlite3.Connection) -> None: ...
-def seed_database(connection: sqlite3.Connection) -> None: ...
+def seed_database(db_path, seed=42, reset=False) -> dict[str, int]: ...  # or: python -m booking_app.seed
 
-def insert_booking(connection: sqlite3.Connection, booking: BookingInput) -> Booking: ...
-def fetch_booking(connection: sqlite3.Connection, booking_id: int) -> Booking | None: ...
+def fetch_booking(connection, booking_id: int) -> Booking | None: ...
 def fetch_bookings(
-    connection: sqlite3.Connection,
-    filters: BookingFilters,
-    *,
-    owner_id: str | None = None,
+    connection, filters: BookingFilters, *, owner_id: int | None = None
 ) -> list[Booking]: ...
-def update_booking(
-    connection: sqlite3.Connection, booking_id: int, changes: BookingUpdate
-) -> Booking: ...
-def delete_booking(connection: sqlite3.Connection, booking_id: int) -> None: ...
-def fetch_analytics_rows(
-    connection: sqlite3.Connection, period: DateRange
-) -> AnalyticsRows: ...
+def find_conflicts(connection, resource_id, booking_date, start_time, end_time, ...) -> list[Booking]: ...
+def insert_booking(connection, *, user_id, resource_id, booking_date, ...) -> int: ...
+def update_booking_fields(connection, booking_id: int, **fields) -> None: ...
+def apply_booking_schedule(connection, booking_id: int, ...) -> None: ...
+def delete_booking(connection, booking_id: int) -> None: ...
+def insert_audit(connection, actor_user_id, action, booking_id, summary) -> None: ...
+def fetch_analytics_rows(connection, period: DateRange) -> list[dict]: ...
 ```
 
-The repository owns SQL, including grouped SQL aggregation; analytics receives
-only the aggregate or booking rows it needs. This keeps database details out
-of callers while allowing SQLite to do efficient grouping.
+The repository owns SQL. Writes go through `write_transaction`, and database
+triggers in `schema.sql` back up the service checks for overlaps, closed
+resources, status transitions, session capacity and deletion rules. Analytics
+receives one ID-free row per booking in the period and does the grouping in
+pandas.
 
 ## 2. Service layer
 
@@ -79,21 +77,30 @@ of callers while allowing SQLite to do efficient grouping.
 - Trust the UI to enforce permissions or validation; all checks happen before
   repository mutations.
 
-**Main signatures**
+**Main signatures** (`auth.py`, `services/`, `validation.py`)
 
 ```python
-def authenticate(account_code: str) -> User | None: ...
-def validate_booking(data: BookingInput, config: BookingConfig) -> None: ...
-def create_booking(user: User, data: BookingInput) -> Booking: ...
-def list_bookings(
-    user: User, filters: BookingFilters | None = None
-) -> list[Booking]: ...
-def update_booking(
-    user: User, booking_id: int, changes: BookingUpdate
-) -> Booking: ...
-def cancel_booking(user: User, booking_id: int) -> Booking: ...
-def delete_booking(user: User, booking_id: int) -> None: ...
+def authenticate(connection, account_code: str) -> User | None: ...
+def require(allowed: bool, message: str) -> None: ...  # raises PermissionDenied
+
+def create_booking(connection, user: User, data: BookingInput, *, today=None, now=None) -> Booking: ...
+def update_booking(connection, user: User, booking_id: int, changes: BookingUpdate, ...) -> Booking: ...
+def cancel_booking(connection, user: User, booking_id: int) -> Booking: ...
+def delete_booking(connection, user: User, booking_id: int) -> None: ...
+def busy_intervals(connection, resource_id: int, booking_date: date, ...) -> list[tuple[str, str]]: ...
+
+def search_bookings(connection, user: User, filters: BookingFilters | None = None) -> list[Booking]: ...
+def get_booking(connection, user: User, booking_id: int) -> Booking | None: ...
 ```
+
+Validation helpers in `validation.py` (`date_errors`, `time_errors`,
+`reason_errors`, ...) return lists of plain-language messages; the service
+raises `ValidationError` for those, `BookingError` for conflicts and other
+business-rule failures, and `PermissionDenied` for role failures.
+
+Beyond the five agreed resource types, the service also handles timetabled
+session slots (BR-31 to BR-36): slot capacity, slot-backed bookings,
+course bookings and Staff booking on behalf of a student.
 
 The service retrieves the existing booking and checks ownership/role before
 update, cancellation, or deletion. It checks conflicts again for changes to an
@@ -125,28 +132,37 @@ active booking, excluding the booking being updated.
 **Main signatures**
 
 ```python
-def resource_frequency(user: User, period: DateRange) -> pd.DataFrame: ...
-def busiest_days_and_times(user: User, period: DateRange) -> pd.DataFrame: ...
-def cancellation_summary(user: User, period: DateRange) -> pd.DataFrame: ...
-def resource_utilisation(
-    user: User, period: DateRange, config: BookingConfig
-) -> pd.DataFrame: ...
-def booking_trends(user: User, period: DateRange, frequency: str) -> pd.DataFrame: ...
+# analytics.py: pure pandas, takes a frame from bookings_frame(rows)
+def bookings_frame(rows: list[dict]) -> pd.DataFrame: ...
+def summary(frame) -> dict: ...
+def resource_frequency(frame) -> pd.DataFrame: ...
+def busiest_days(frame) -> pd.DataFrame: ...
+def busiest_hours(frame) -> pd.DataFrame: ...
+def cancellation_summary(frame) -> pd.DataFrame: ...
+def resource_utilisation(frame, resources, period, closures, threshold) -> pd.DataFrame: ...
+def booking_trends(frame, frequency: Literal["D", "W"]) -> pd.DataFrame: ...
+def pressure_weeks(frame, period, multiplier) -> pd.DataFrame: ...
 def privacy_safe_group_summary(
-    user: User, period: DateRange, group_by: Literal["department", "course"]
+    frame, group_by: Literal["department", "course"], groups: list[str] | None = None
 ) -> pd.DataFrame: ...
+
+# services/analytics_service.py: permission-checked entry points
+def build_report(connection, user: User, period: DateRange) -> AnalyticsReport: ...
+def export_tables(report: AnalyticsReport, user: User) -> dict[str, pd.DataFrame]: ...
 ```
 
-Each public analytics function checks that the user is permitted to view
-analytics/reports before retrieving data. SQL aggregation is implemented in
-the Data layer's analytics repository; pandas performs the final tabulation
-and privacy suppression here.
+`build_report` and `export_tables` check that the user may view analytics or
+export before retrieving or returning data; the functions in `analytics.py`
+do no permission checks. The Data layer supplies ID-free booking rows, and
+pandas does the tabulation and privacy suppression. The database also defines
+masked analytics views (`seminar_analytics_masked`), which are tested in
+`test_db.py` but are not used by the app's reports.
 
 ## 4. Presentation layer
 
 **Responsibilities**
 
-- Provide Streamlit login, booking, search, analytics, and report pages.
+- Provide Streamlit login, home, bookings (find, create, manage), analytics, and report pages.
 - Collect form inputs, call Service or Analytics functions, and display their
   results and validation/permission errors.
 - Keep Streamlit session state for the selected seeded user and page state.
@@ -160,12 +176,15 @@ and privacy suppression here.
 **Main signatures**
 
 ```python
-def run_app() -> None: ...
-def render_login_page() -> User | None: ...
-def render_bookings_page(user: User) -> None: ...
-def render_analytics_page(user: User) -> None: ...
-def render_reports_page(user: User) -> None: ...
+def run_app() -> None: ...                                    # app.py
+def render_login_page(connection) -> None: ...                # app.py
+def render_bookings_page(connection, user: User) -> None: ...   # pages/bookings.py
+def render_analytics_page(connection, user: User) -> None: ... # pages/analytics.py
+def render_reports_page(connection, user: User) -> None: ...   # pages/reports.py
 ```
+
+`ui.py` holds shared Streamlit helpers (flash messages, error display, the
+period picker) and `visualization.py` builds the matplotlib figures.
 
 The pages are deliberately thin: they translate user actions to function calls
 and render returned values. This makes the same services testable without
@@ -201,13 +220,15 @@ flowchart TB
 │       │   ├── bookings.py
 │       │   ├── analytics.py
 │       │   └── reports.py
-│       ├── db.py                   # SQLite connection and schema
+│       ├── db.py                   # SQLite connection, schema and migration
+│       ├── schema.sql, migrations/ # Schema, triggers, views; v1 to v3 migration
 │       ├── models.py               # Typed data records
 │       ├── repositories.py         # CRUD and analytics SQL
-│       ├── seed.py                 # Synthetic users and reference data
+│       ├── seed.py                 # Synthetic reference data and 3,000 bookings
 │       ├── config.py               # Opening hours and thresholds
 │       ├── auth.py                 # Simulated login and role checks
 │       ├── validation.py
+│       ├── ui.py                   # Shared Streamlit helpers
 │       ├── services/
 │       │   ├── booking_service.py
 │       │   ├── reference_service.py
@@ -220,12 +241,15 @@ flowchart TB
     ├── test_auth.py
     ├── test_booking_service.py
     ├── test_services.py
+    ├── test_conflicts.py
+    ├── test_db.py
+    ├── test_seed.py
+    ├── test_layer_boundaries.py
     ├── test_analytics.py
     └── test_visualization.py
 ```
 
-The tree keeps the existing `booking_app` modules and tests, adding a dedicated
-Streamlit entry point and page modules. The live demonstration starts with
+The tree matches the current repository layout. The live demonstration starts with
 `streamlit run src/booking_app/app.py`.
 
 ## TDD and testability
@@ -252,13 +276,11 @@ simple and place durable rules in the Service and Analytics layers.
 
 ## Assumptions
 
-- The folder tree is the proposed target structure: it retains the existing
-  modules and adds Streamlit entry/page modules rather than requiring an
-  immediate package-wide reorganisation.
 - Analytics and report access is checked centrally against the agreed role
   policy; the Learning Resources Manager has read-only access to both.
-- `User`, `Booking`, `BookingInput`, `BookingUpdate`, `BookingFilters`,
-  `DateRange`, `BookingConfig`, and `AnalyticsRows` are illustrative typed
-  records to define or adapt in `models.py`; the signatures describe layer
-  contracts, not existing implementations.
+- `User`, `Booking`, `BookingInput`, `BookingUpdate`, `BookingFilters`, and
+  `DateRange` are defined in `models.py`; opening hours and thresholds are
+  module constants in `config.py` rather than a `BookingConfig` object.
+- The signatures above are abbreviated from the source; the source is
+  authoritative.
 - Seed data is synthetic, and no real student or staff IDs are used.

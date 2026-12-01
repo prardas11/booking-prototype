@@ -33,6 +33,13 @@ streamlit run src/booking_app/app.py
 
 On first launch the application seeds synthetic departments, courses, resources and users (Student, Staff and Manager accounts). Log in by selecting a seeded user in the sidebar. This is a simulated login, and the seeded data contains no real student or staff identifiers.
 
+## What the app does
+
+- **Students** create, view, change and cancel their own bookings.
+- **Staff** do the same for any booking, can book on behalf of a student, record attendance, and delete Cancelled bookings.
+- **Learning Resources Managers** have read-only access to bookings, and are the only role that can open the Analytics and Reports pages and export CSV files. Exports contain no IDs or names, and groups under five bookings show “suppressed”.
+- Some resources have timetabled session slots with a capacity. Slot-backed bookings take one seat each, and course bookings take a whole slot (see `docs/05_business_rules.md`, BR-31 to BR-36).
+
 ## Rules set in config
 
 - Opening hours: 08:00 to 20:00, in 30-minute slots.
