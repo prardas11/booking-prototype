@@ -12,7 +12,7 @@ frontend  ->  endpoints  ->  features  ->  repositories        (models, config: 
   `DepartmentRepository`, `ResourceRepository`, `BookingRepository`,
   `AnalyticsRepository`, `Seeder`.
 - `features/` holds the business rules (sections 2 and 3), one folder per
-  requirement: `auth`, `bookings`, `suggestions`, `analytics`, `setup`.
+  requirement: `auth`, `bookings`, `suggestions`, `analytics`, `retention`, `setup`.
 - `endpoints/endpoints.py` is the single API surface the frontend calls.
 - `frontend/` is the Streamlit View and ViewModel code (sections 4 and 5).
 
@@ -271,6 +271,7 @@ flowchart TB
 │   │   ├── bookings/                # BookingService, BookingValidator, SlotCalendar, ReferenceService
 │   │   ├── suggestions/             # SuggestionService, AvailabilityFinder
 │   │   ├── analytics/               # AnalyticsService, BookingFrame, UsageMetrics, ...
+│   │   ├── retention/               # RetentionService (12-month notice, delete or mask)
 │   │   └── setup/                   # SetupService (migrate, seed, load directory)
 │   ├── endpoints/
 │   │   └── endpoints.py             # Endpoints class + AuthAccess / BookingAccess
