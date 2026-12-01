@@ -1,19 +1,28 @@
 """T4-03: privacy checks on every CSV export (BR-07, BR-29, BR-30)."""
+
 import re
 from datetime import date
 
 import pytest
+import config
+from features.analytics.analytics_service import AnalyticsService, EXPORT_COLUMNS
+from models.date_range import DateRange
+from models.errors import PermissionDenied
+from repositories.booking_repository import BookingRepository
 
-from booking_app import config, repositories
-from booking_app.auth import PermissionDenied
-from booking_app.models import DateRange
-from booking_app.services import analytics_service
-from booking_app.services.analytics_service import EXPORT_COLUMNS
 
 WEEK = DateRange(date(2025, 9, 1), date(2025, 9, 7))
 PERSONAL_COLUMNS = {
-    "institutional_id", "user_institutional_id", "display_name", "user_display_name",
-    "email", "user_email", "phone", "user_phone", "booked_by_name", "attendee_name",
+    "institutional_id",
+    "user_institutional_id",
+    "display_name",
+    "user_display_name",
+    "email",
+    "user_email",
+    "phone",
+    "user_phone",
+    "booked_by_name",
+    "attendee_name",
 }
 
 
@@ -21,14 +30,25 @@ PERSONAL_COLUMNS = {
 def exports(app_db, users):
     """Export tables for a week with six Engineering bookings and one Arts booking."""
     for day in range(1, 7):
-        repositories.insert_booking(app_db, user_id=1, resource_id=1,
-                                    booking_date=f"2025-09-0{day}",
-                                    start_time="10:00", end_time="11:00", reason="Study")
-    repositories.insert_booking(app_db, user_id=2, resource_id=2, booking_date="2025-09-02",
-                                start_time="12:00", end_time="13:00", reason="Study")
+        BookingRepository(app_db).insert_booking(
+            user_id=1,
+            resource_id=1,
+            booking_date=f"2025-09-0{day}",
+            start_time="10:00",
+            end_time="11:00",
+            reason="Study",
+        )
+    BookingRepository(app_db).insert_booking(
+        user_id=2,
+        resource_id=2,
+        booking_date="2025-09-02",
+        start_time="12:00",
+        end_time="13:00",
+        reason="Study",
+    )
     app_db.commit()
-    report = analytics_service.build_report(app_db, users["manager"], WEEK)
-    return analytics_service.export_tables(report, users["manager"])
+    report = AnalyticsService(app_db).build_report(users["manager"], WEEK)
+    return AnalyticsService.export_tables(report, users["manager"])
 
 
 def test_every_export_has_an_allow_list(exports):
@@ -52,8 +72,8 @@ def test_csv_contains_no_ids_names_or_emails(exports, name):
     text = exports[name].to_csv(index=False)
 
     assert not re.search(r"(STU|STF|MGR)\d{6}", text)  # institutional IDs
-    assert "Synthetic" not in text                      # seeded display names
-    assert "@" not in text                              # e-mail addresses
+    assert "Synthetic" not in text  # seeded display names
+    assert "@" not in text  # e-mail addresses
 
 
 def test_small_and_zero_groups_are_suppressed_in_exports(exports):
@@ -62,13 +82,13 @@ def test_small_and_zero_groups_are_suppressed_in_exports(exports):
 
     assert departments.loc["Engineering", "total_bookings"] == 6
     assert (departments.loc["Arts and Humanities"] == config.SUPPRESSED_LABEL).all()  # 1 booking
-    assert (courses.loc["History and Culture"] == config.SUPPRESSED_LABEL).all()      # 1 booking
+    assert (courses.loc["History and Culture"] == config.SUPPRESSED_LABEL).all()  # 1 booking
     assert 0 not in departments.values and 0 not in courses.values
 
 
 def test_empty_period_still_exports_allow_listed_headers(app_db, users):
-    report = analytics_service.build_report(app_db, users["manager"], WEEK)
-    tables = analytics_service.export_tables(report, users["manager"])
+    report = AnalyticsService(app_db).build_report(users["manager"], WEEK)
+    tables = AnalyticsService.export_tables(report, users["manager"])
 
     for name, table in tables.items():
         assert list(table.columns) == EXPORT_COLUMNS[name]
@@ -76,7 +96,7 @@ def test_empty_period_still_exports_allow_listed_headers(app_db, users):
 
 @pytest.mark.parametrize("role", ["student", "staff"])
 def test_only_the_manager_can_export(app_db, users, role):
-    report = analytics_service.build_report(app_db, users["manager"], WEEK)
+    report = AnalyticsService(app_db).build_report(users["manager"], WEEK)
 
     with pytest.raises(PermissionDenied):
-        analytics_service.export_tables(report, users[role])
+        AnalyticsService.export_tables(report, users[role])

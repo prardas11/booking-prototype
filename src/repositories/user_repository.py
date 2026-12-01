@@ -13,6 +13,7 @@ JOIN department d ON d.department_id = u.department_id
 LEFT JOIN course c ON c.course_id = u.course_id
 """
 
+
 class UserRepository:
     def __init__(self, connection: Connection) -> None:
         self.connection = connection
@@ -28,9 +29,7 @@ class UserRepository:
             course=row["course_name"],
         )
 
-    def fetch_user_by_institutional_id(
-        self, institutional_id: str
-    ) -> User | None:
+    def fetch_user_by_institutional_id(self, institutional_id: str) -> User | None:
         """Fetch a user by their institutional account identifier."""
         row = self.connection.execute(
             _USER_SELECT + " WHERE u.user_institutional_id = ?", (institutional_id,)
@@ -53,9 +52,7 @@ class UserRepository:
             )
         return [self._to_user(row) for row in rows]
 
-    def insert_warwick_students(
-        self, students: list[WarwickStudent]
-    ) -> None:
+    def insert_warwick_students(self, students: list[WarwickStudent]) -> None:
         """Insert mapped student roster records using parameterised SQL."""
         self.connection.executemany(
             """
@@ -85,9 +82,7 @@ class UserRepository:
     def count_warwick_students(self) -> int:
         return self.connection.execute("SELECT COUNT(*) FROM warwick_students").fetchone()[0]
 
-    def fetch_warwick_student(
-        self, student_id: str
-    ) -> WarwickStudent | None:
+    def fetch_warwick_student(self, student_id: str) -> WarwickStudent | None:
         row = self.connection.execute(
             """
             SELECT student_id, email, first_name, last_name, department_code, course_code,
@@ -98,9 +93,7 @@ class UserRepository:
         ).fetchone()
         return WarwickStudent(**dict(row)) if row else None
 
-    def insert_warwick_people(
-        self, people: list[WarwickPerson]
-    ) -> None:
+    def insert_warwick_people(self, people: list[WarwickPerson]) -> None:
         """Insert directory records using parameterised SQL."""
         self.connection.executemany(
             """
@@ -145,9 +138,7 @@ class UserRepository:
             "SELECT COUNT(*) FROM warwick_people WHERE role IN ('Staff', 'Manager')"
         ).fetchone()[0]
 
-    def fetch_warwick_person(
-        self, institutional_id: str
-    ) -> WarwickPerson | None:
+    def fetch_warwick_person(self, institutional_id: str) -> WarwickPerson | None:
         row = self.connection.execute(
             """
             SELECT institutional_id, email, first_name, last_name, role,
@@ -163,10 +154,13 @@ class UserRepository:
         return WarwickPerson(**values)
 
     def registered_person_exists(self, institutional_id: str) -> bool:
-        return self.connection.execute(
-            "SELECT EXISTS (SELECT 1 FROM users WHERE warwick_person_id = ?)",
-            (institutional_id,),
-        ).fetchone()[0] == 1
+        return (
+            self.connection.execute(
+                "SELECT EXISTS (SELECT 1 FROM users WHERE warwick_person_id = ?)",
+                (institutional_id,),
+            ).fetchone()[0]
+            == 1
+        )
 
     def insert_registered_person(
         self,
@@ -196,9 +190,7 @@ class UserRepository:
         )
         return cursor.lastrowid
 
-    def fetch_registered_person(
-        self, institutional_id: str
-    ) -> tuple[User, str] | None:
+    def fetch_registered_person(self, institutional_id: str) -> tuple[User, str] | None:
         row = self.connection.execute(
             """
             SELECT u.user_id, u.user_institutional_id, u.user_display_name, u.user_type,
@@ -215,9 +207,12 @@ class UserRepository:
         return self._to_user(row), row["password_hash"]
 
     def registered_student_exists(self, student_id: str) -> bool:
-        return self.connection.execute(
-            "SELECT EXISTS (SELECT 1 FROM users WHERE student_id = ?)", (student_id,)
-        ).fetchone()[0] == 1
+        return (
+            self.connection.execute(
+                "SELECT EXISTS (SELECT 1 FROM users WHERE student_id = ?)", (student_id,)
+            ).fetchone()[0]
+            == 1
+        )
 
     def insert_registered_student(
         self,
@@ -244,9 +239,7 @@ class UserRepository:
         )
         return cursor.lastrowid
 
-    def fetch_registered_student(
-        self, student_id: str
-    ) -> tuple[User, str] | None:
+    def fetch_registered_student(self, student_id: str) -> tuple[User, str] | None:
         row = self.connection.execute(
             """
             SELECT u.user_id, u.user_institutional_id, u.user_display_name, u.user_type,
@@ -262,9 +255,7 @@ class UserRepository:
             return None
         return self._to_user(row), row["password_hash"]
 
-    def fetch_login_attempt(
-        self, student_id: str
-    ) -> tuple[int, str | None] | None:
+    def fetch_login_attempt(self, student_id: str) -> tuple[int, str | None] | None:
         row = self.connection.execute(
             """
             SELECT failed_attempts, locked_until
@@ -325,7 +316,6 @@ class UserRepository:
     def fetch_demo_users(self) -> list[User]:
         """Fetch only seeded demo accounts, excluding real roster registrations."""
         rows = self.connection.execute(
-            _USER_SELECT
-            + " WHERE u.warwick_person_id IS NULL ORDER BY u.user_institutional_id"
+            _USER_SELECT + " WHERE u.warwick_person_id IS NULL ORDER BY u.user_institutional_id"
         )
         return [self._to_user(row) for row in rows]

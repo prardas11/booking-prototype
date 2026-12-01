@@ -2,14 +2,14 @@
 
 No timing limit is asserted, so the tests cannot fail on a slow machine.
 """
-import pytest
 
-from booking_app.benchmark import main, run_benchmark
+import pytest
+from features.analytics.benchmark import Benchmark
 
 
 @pytest.fixture(scope="module")
 def result(tmp_path_factory):
-    return run_benchmark(tmp_path_factory.mktemp("bench") / "bench.db")
+    return Benchmark.run_benchmark(tmp_path_factory.mktemp("bench") / "bench.db")
 
 
 def test_benchmark_uses_exactly_3000_seeded_bookings(result):
@@ -22,7 +22,7 @@ def test_benchmark_reports_retrieval_and_analysis_time_separately(result):
 
 
 def test_command_prints_both_times(tmp_path, capsys):
-    main(["--db", str(tmp_path / "bench.db")])
+    Benchmark.main(["--db", str(tmp_path / "bench.db")])
 
     output = capsys.readouterr().out
     assert "3000 bookings" in output

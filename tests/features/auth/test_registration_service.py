@@ -2,17 +2,16 @@ import csv
 from datetime import datetime, timedelta
 
 import pytest
+from repositories.seeder import Seeder
+from features.auth.auth_service import AuthService
+from features.auth.registration_service import RegistrationService
+from models.errors import RegistrationError
+from features.bookings.booking_service import BookingService
+from models.booking_requests import BookingInput
+from models.user import WarwickPerson, WarwickStudent
+from repositories.booking_repository import BookingRepository
+from repositories.user_repository import UserRepository
 
-from booking_app import repositories
-from booking_app.models import BookingInput, WarwickPerson, WarwickStudent
-from booking_app.seed import (
-    generate_warwick_people_csv,
-    generate_warwick_students_csv,
-    load_warwick_people,
-    load_warwick_students,
-)
-from booking_app.services import booking_service
-from booking_app.services import registration_service
 
 _STUDENT_ID = "1234567"
 _EMAIL = "alex.sample.1234567@warwick.ac.uk"
@@ -33,9 +32,8 @@ def current_student(app_db):
         department_id=1,
         course_id=1,
     )
-    repositories.insert_warwick_students(app_db, [student])
-    repositories.insert_warwick_people(
-        app_db,
+    UserRepository(app_db).insert_warwick_students([student])
+    UserRepository(app_db).insert_warwick_people(
         [
             WarwickPerson(
                 institutional_id=student.student_id,
@@ -55,11 +53,8 @@ def current_student(app_db):
     return student
 
 
-def test_fr_reg_01_current_warwick_student_can_register_and_authenticate(
-    app_db, current_student
-):
-    user = registration_service.register_student(
-        app_db,
+def test_fr_reg_01_current_warwick_student_can_register_and_authenticate(app_db, current_student):
+    user = RegistrationService(app_db).register_student(
         _STUDENT_ID,
         _EMAIL.upper(),
         _PASSWORD,
@@ -73,14 +68,13 @@ def test_fr_reg_01_current_warwick_student_can_register_and_authenticate(
     assert row["student_id"] == _STUDENT_ID
     assert row["password_hash"] != _PASSWORD
     assert row["password_hash"].startswith("scrypt$n=16384,r=8,p=1$")
-    assert registration_service.authenticate(app_db, _STUDENT_ID, _PASSWORD) == user
-    assert registration_service.authenticate(app_db, _STUDENT_ID, "wrong-password") is None
+    assert AuthService(app_db).authenticate(_STUDENT_ID, _PASSWORD) == user
+    assert AuthService(app_db).authenticate(_STUDENT_ID, "wrong-password") is None
 
 
 def test_fr_reg_02_non_warwick_email_is_rejected(app_db, current_student):
-    with pytest.raises(registration_service.RegistrationError, match="@warwick.ac.uk"):
-        registration_service.register_student(
-            app_db,
+    with pytest.raises(RegistrationError, match="@warwick.ac.uk"):
+        RegistrationService(app_db).register_student(
             _STUDENT_ID,
             "alex.sample@example.com",
             _PASSWORD,
@@ -88,9 +82,8 @@ def test_fr_reg_02_non_warwick_email_is_rejected(app_db, current_student):
 
 
 def test_fr_reg_03_student_id_not_on_roster_is_rejected(app_db):
-    with pytest.raises(registration_service.RegistrationError, match="not on the current"):
-        registration_service.register_student(
-            app_db,
+    with pytest.raises(RegistrationError, match="not on the current"):
+        RegistrationService(app_db).register_student(
             "7654321",
             "unknown.person@warwick.ac.uk",
             _PASSWORD,
@@ -110,9 +103,8 @@ def test_fr_reg_04_inactive_student_is_rejected(app_db):
         department_id=1,
         course_id=1,
     )
-    repositories.insert_warwick_students(app_db, [student])
-    repositories.insert_warwick_people(
-        app_db,
+    UserRepository(app_db).insert_warwick_students([student])
+    UserRepository(app_db).insert_warwick_people(
         [
             WarwickPerson(
                 institutional_id=student.student_id,
@@ -130,9 +122,8 @@ def test_fr_reg_04_inactive_student_is_rejected(app_db):
     )
     app_db.commit()
 
-    with pytest.raises(registration_service.RegistrationError, match="not currently active"):
-        registration_service.register_student(
-            app_db,
+    with pytest.raises(RegistrationError, match="not currently active"):
+        RegistrationService(app_db).register_student(
             student.student_id,
             student.email,
             _PASSWORD,
@@ -140,9 +131,8 @@ def test_fr_reg_04_inactive_student_is_rejected(app_db):
 
 
 def test_fr_reg_05_email_must_match_student_record(app_db, current_student):
-    with pytest.raises(registration_service.RegistrationError, match="does not match"):
-        registration_service.register_student(
-            app_db,
+    with pytest.raises(RegistrationError, match="does not match"):
+        RegistrationService(app_db).register_student(
             _STUDENT_ID,
             "different.person@warwick.ac.uk",
             _PASSWORD,
@@ -150,59 +140,53 @@ def test_fr_reg_05_email_must_match_student_record(app_db, current_student):
 
 
 def test_fr_reg_06_student_id_can_only_register_once(app_db, current_student):
-    registration_service.register_student(app_db, _STUDENT_ID, _EMAIL, _PASSWORD)
+    RegistrationService(app_db).register_student(_STUDENT_ID, _EMAIL, _PASSWORD)
 
-    with pytest.raises(registration_service.RegistrationError, match="already exists"):
-        registration_service.register_student(app_db, _STUDENT_ID, _EMAIL, _PASSWORD)
+    with pytest.raises(RegistrationError, match="already exists"):
+        RegistrationService(app_db).register_student(_STUDENT_ID, _EMAIL, _PASSWORD)
 
 
-def test_fr_reg_07_password_length_and_email_local_part_are_checked(
-    app_db, current_student
-):
-    with pytest.raises(registration_service.RegistrationError, match="at least 12"):
-        registration_service.register_student(
-            app_db,
+def test_fr_reg_07_password_length_and_email_local_part_are_checked(app_db, current_student):
+    with pytest.raises(RegistrationError, match="at least 12"):
+        RegistrationService(app_db).register_student(
             _STUDENT_ID,
             _EMAIL,
             "short",
         )
-    with pytest.raises(registration_service.RegistrationError, match="must not contain"):
-        registration_service.register_student(
-            app_db,
+    with pytest.raises(RegistrationError, match="must not contain"):
+        RegistrationService(app_db).register_student(
             _STUDENT_ID,
             _EMAIL,
             "alex.sample.1234567-Secure!",
         )
 
 
-def test_fr_reg_08_five_failed_attempts_lock_for_five_minutes(
-    app_db, current_student
-):
-    registration_service.register_student(app_db, _STUDENT_ID, _EMAIL, _PASSWORD)
+def test_fr_reg_08_five_failed_attempts_lock_for_five_minutes(app_db, current_student):
+    RegistrationService(app_db).register_student(_STUDENT_ID, _EMAIL, _PASSWORD)
     now = datetime(2026, 11, 30, 12, 0)
 
     for _ in range(5):
-        assert registration_service.authenticate(
-            app_db, _STUDENT_ID, "incorrect-password", now=now
-        ) is None
+        assert AuthService(app_db).authenticate(_STUDENT_ID, "incorrect-password", now=now) is None
 
-    attempt = repositories.fetch_login_attempt(app_db, _STUDENT_ID)
+    attempt = UserRepository(app_db).fetch_login_attempt(_STUDENT_ID)
     assert attempt is not None
     assert attempt[0] == 5
     assert datetime.fromisoformat(attempt[1]) == now + timedelta(minutes=5)
-    assert registration_service.authenticate(
-        app_db, _STUDENT_ID, _PASSWORD, now=now + timedelta(minutes=4)
-    ) is None
-    assert registration_service.authenticate(
-        app_db, _STUDENT_ID, _PASSWORD, now=now + timedelta(minutes=5)
-    ) is not None
-    assert repositories.fetch_login_attempt(app_db, _STUDENT_ID) is None
+    assert (
+        AuthService(app_db).authenticate(_STUDENT_ID, _PASSWORD, now=now + timedelta(minutes=4))
+        is None
+    )
+    assert (
+        AuthService(app_db).authenticate(_STUDENT_ID, _PASSWORD, now=now + timedelta(minutes=5))
+        is not None
+    )
+    assert UserRepository(app_db).fetch_login_attempt(_STUDENT_ID) is None
 
 
 def test_fr_reg_09_auth_audit_has_no_password_or_hash(app_db, current_student):
-    registration_service.register_student(app_db, _STUDENT_ID, _EMAIL, _PASSWORD)
-    registration_service.authenticate(app_db, _STUDENT_ID, "incorrect-password")
-    rows = repositories.fetch_audit_rows(app_db)
+    RegistrationService(app_db).register_student(_STUDENT_ID, _EMAIL, _PASSWORD)
+    AuthService(app_db).authenticate(_STUDENT_ID, "incorrect-password")
+    rows = BookingRepository(app_db).fetch_audit_rows()
     actions = [row["action"] for row in rows]
 
     assert actions == ["REGISTER", "LOGIN_FAILED"]
@@ -212,9 +196,7 @@ def test_fr_reg_09_auth_audit_has_no_password_or_hash(app_db, current_student):
     assert rows[1]["actor_user_id"] is None
 
 
-def test_fr_reg_10_dataset_loader_maps_codes_to_existing_app_records(
-    app_db, tmp_path
-):
+def test_fr_reg_10_dataset_loader_maps_codes_to_existing_app_records(app_db, tmp_path):
     path = tmp_path / "synthetic.csv"
     with path.open("w", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(
@@ -244,23 +226,20 @@ def test_fr_reg_10_dataset_loader_maps_codes_to_existing_app_records(
             }
         )
 
-    assert load_warwick_students(app_db, path) == 1
-    student = repositories.fetch_warwick_student(app_db, _STUDENT_ID)
+    assert Seeder.load_warwick_students(app_db, path) == 1
+    student = UserRepository(app_db).fetch_warwick_student(_STUDENT_ID)
     assert student is not None
     assert student.department_id == 1
     assert student.course_id == 1
     assert student.email.endswith("@warwick.ac.uk")
 
 
-def test_fr_reg_11_registered_student_can_sign_in_and_book(
-    app_db, current_student, future_weekday
-):
-    registration_service.register_student(app_db, _STUDENT_ID, _EMAIL, _PASSWORD)
-    user = registration_service.authenticate(app_db, _STUDENT_ID, _PASSWORD)
+def test_fr_reg_11_registered_student_can_sign_in_and_book(app_db, current_student, future_weekday):
+    RegistrationService(app_db).register_student(_STUDENT_ID, _EMAIL, _PASSWORD)
+    user = AuthService(app_db).authenticate(_STUDENT_ID, _PASSWORD)
     assert user is not None
 
-    booking = booking_service.create_booking(
-        app_db,
+    booking = BookingService(app_db).create_booking(
         user,
         BookingInput(
             resource_id=1,
@@ -275,30 +254,25 @@ def test_fr_reg_11_registered_student_can_sign_in_and_book(
 
 
 def test_fr_reg_12_synthetic_dataset_generation_is_repeatable(tmp_path):
-    first = generate_warwick_students_csv(tmp_path / "first.csv", count=5)
-    second = generate_warwick_students_csv(tmp_path / "second.csv", count=5)
+    first = Seeder.generate_warwick_students_csv(tmp_path / "first.csv", count=5)
+    second = Seeder.generate_warwick_students_csv(tmp_path / "second.csv", count=5)
 
     assert first.read_bytes() == second.read_bytes()
 
 
 def test_fr_reg_13_login_failures_share_a_generic_message(app_db, current_student):
-    registration_service.register_student(app_db, _STUDENT_ID, _EMAIL, _PASSWORD)
+    RegistrationService(app_db).register_student(_STUDENT_ID, _EMAIL, _PASSWORD)
 
-    assert registration_service.authenticate(app_db, _STUDENT_ID, "wrong-password") is None
-    assert registration_service.authenticate(app_db, "7654321", "wrong-password") is None
-    assert registration_service.invalid_login_message() == (
-        "Invalid university ID, email or password"
-    )
+    assert AuthService(app_db).authenticate(_STUDENT_ID, "wrong-password") is None
+    assert AuthService(app_db).authenticate("7654321", "wrong-password") is None
+    assert AuthService.invalid_login_message() == ("Invalid university ID, email or password")
 
 
-def test_fr_reg_14_registered_warwick_accounts_are_not_demo_accounts(
-    app_db, current_student
-):
-    registration_service.register_student(app_db, _STUDENT_ID, _EMAIL, _PASSWORD)
+def test_fr_reg_14_registered_warwick_accounts_are_not_demo_accounts(app_db, current_student):
+    RegistrationService(app_db).register_student(_STUDENT_ID, _EMAIL, _PASSWORD)
 
     assert all(
-        user.institutional_id != _STUDENT_ID
-        for user in repositories.fetch_demo_users(app_db)
+        user.institutional_id != _STUDENT_ID for user in UserRepository(app_db).fetch_demo_users()
     )
 
 
@@ -324,19 +298,16 @@ def test_fr_reg_15_staff_and_managers_get_role_from_directory(
         department_id=1,
         course_id=None,
     )
-    repositories.insert_warwick_people(app_db, [person])
+    UserRepository(app_db).insert_warwick_people([person])
     app_db.commit()
 
-    user = registration_service.register_account(
-        app_db, institutional_id, email, _PASSWORD
-    )
+    user = RegistrationService(app_db).register_account(institutional_id, email, _PASSWORD)
 
     assert user.role == role
     assert user.institutional_id == institutional_id
-    assert registration_service.authenticate(app_db, institutional_id, _PASSWORD) == user
+    assert AuthService(app_db).authenticate(institutional_id, _PASSWORD) == user
     assert all(
-        demo_user.user_id != user.user_id
-        for demo_user in repositories.fetch_demo_users(app_db)
+        demo_user.user_id != user.user_id for demo_user in UserRepository(app_db).fetch_demo_users()
     )
 
 
@@ -382,13 +353,13 @@ def test_fr_reg_16_directory_loader_supports_staff_and_manager_rows(app_db, tmp_
             ]
         )
 
-    assert load_warwick_people(app_db, path) == 2
-    assert repositories.fetch_warwick_person(app_db, "2234567").role == "Staff"
-    assert repositories.fetch_warwick_person(app_db, "3234567").role == "Manager"
+    assert Seeder.load_warwick_people(app_db, path) == 2
+    assert UserRepository(app_db).fetch_warwick_person("2234567").role == "Staff"
+    assert UserRepository(app_db).fetch_warwick_person("3234567").role == "Manager"
 
 
 def test_fr_reg_17_synthetic_directory_has_three_roles(tmp_path):
-    path = generate_warwick_people_csv(tmp_path / "warwick_people.csv", count=100)
+    path = Seeder.generate_warwick_people_csv(tmp_path / "warwick_people.csv", count=100)
 
     with path.open(newline="", encoding="utf-8") as stream:
         roles = {row["role"] for row in csv.DictReader(stream)}
