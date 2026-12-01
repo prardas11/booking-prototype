@@ -8,14 +8,14 @@ from features.bookings.slot_calendar import SlotCalendar
 
 
 def test_authenticate_finds_seeded_user_case_insensitively(app_db):
-    user = AuthService(app_db).authenticate_demo(" stu000001 ")
+    user = AuthService(app_db).find_user(" stu000001 ")
     assert user is not None
     assert user.role == "Student"
     assert user.course == "Engineering Design"
 
 
 def test_authenticate_rejects_unknown_id(app_db):
-    assert AuthService(app_db).authenticate_demo("STU999999") is None
+    assert AuthService(app_db).find_user("STU999999") is None
 
 
 @pytest.mark.parametrize(

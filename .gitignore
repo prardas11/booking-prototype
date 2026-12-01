@@ -22,3 +22,14 @@ htmlcov/
 .DS_Store
 *.sqlite3
 *.egg-info/
+
+# Streamlit secrets (OIDC client secrets, cookie secret)
+.streamlit/secrets.toml
+
+# Local environment (SMTP passwords, peppers)
+.env
+.env.*
+!.env.example
+
+# Local backups (may contain secrets)
+*.bak

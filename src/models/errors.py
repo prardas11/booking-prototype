@@ -25,3 +25,31 @@ class BookingError(Exception):
 
 class RegistrationError(ValueError):
     """A registration input that fails an eligibility or password check."""
+
+
+class SignInError(ValueError):
+    """A sign-in that cannot continue, with a message safe to show."""
+
+
+class EmailDeliveryError(SignInError):
+    """The sign-in email could not be sent (SMTP settings, network or provider refusal)."""
+
+
+class DirectoryRejected(SignInError):
+    """The mock directory says the person is unknown, inactive or has another role."""
+
+
+class OidcSignInError(SignInError):
+    """A Google/Microsoft identity that cannot be signed in."""
+
+
+class ChallengeError(ValueError):
+    """An email code or link that cannot be accepted."""
+
+
+class ResendTooSoon(ChallengeError):
+    """A new code was requested before the cooldown ended."""
+
+    def __init__(self, seconds: int) -> None:
+        super().__init__(f"Wait {seconds} seconds before requesting another code.")
+        self.seconds = seconds

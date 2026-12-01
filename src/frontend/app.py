@@ -13,13 +13,14 @@ from frontend.pages.booking_search_page import BookingSearchPage
 from frontend.pages.home_page import HomePage
 from frontend.pages.reports_page import ReportsPage
 from frontend.pages.registration_page import RegistrationPage
-from frontend.pages.sign_in_page import SignInPage
+from frontend.pages.sign_in_page import OIDC_ERROR_KEY, PENDING_KEY, SignInPage
 from endpoints.endpoints import Endpoints
 import config
 from frontend.ui import APP_NAME, ICON, LOGO, ROLE_LABELS, Ui
 from frontend.viewmodels.auth_view_model import AuthViewModel
 
 _ROLE_LABELS = ROLE_LABELS
+_SESSION_KEY = "user_id"
 _SIDEBAR_NAVIGATION = (
     ("home", "Dashboard", ":material/space_dashboard:"),
     ("bookings", "Bookings", ":material/event:"),
@@ -35,25 +36,70 @@ class App:
     @staticmethod
     @st.cache_resource
     def ensure_database(db_path: str, student_dataset_path: str) -> str:
-        """Prepare schema v6 and load the configured Warwick directory once."""
+        """Prepare the current schema and load the configured directory once."""
         Endpoints.ensure_database(Path(db_path), Path(student_dataset_path))
         return db_path
 
     @staticmethod
     def current_user(api) -> User | None:
-        code = st.session_state.get("institutional_id")
-        return AuthViewModel(api).current_user(code)
+        return AuthViewModel(api).current_user(st.session_state.get(_SESSION_KEY))
 
     @staticmethod
     def _sign_in(user: User) -> None:
         App._clear_booking_state()
-        st.session_state["institutional_id"] = user.institutional_id
+        st.session_state.pop(PENDING_KEY, None)
+        st.session_state[_SESSION_KEY] = user.user_id
         Ui.flash(f"Welcome, {user.display_name}. You are signed in as {_ROLE_LABELS[user.role]}.")
         st.rerun()
 
     @staticmethod
     def _clear_booking_state() -> None:
         Ui.clear_booking_navigation_state()
+
+    @staticmethod
+    def _oidc_logged_in() -> bool:
+        try:
+            return bool(st.user.get("is_logged_in", False))
+        except Exception:
+            return False
+
+    @staticmethod
+    def _handle_email_link(api) -> None:
+        """Finish sign-in from an emailed one-time link (``?auth_token=``)."""
+        token = st.query_params.get("auth_token")
+        if not token:
+            return
+        del st.query_params["auth_token"]
+        try:
+            user = AuthViewModel(api).sign_in_with_link(token)
+        except (AuthViewModel.ChallengeError, AuthViewModel.SignInError) as error:
+            Ui.flash(str(error), "error")
+            return
+        App._sign_in(user)
+
+    @staticmethod
+    def _handle_oidc_return(api) -> None:
+        """After Google/Microsoft: directory check, then map to an account (once)."""
+        if st.session_state.get(_SESSION_KEY) is not None or not App._oidc_logged_in():
+            return
+        if st.session_state.get(OIDC_ERROR_KEY):
+            return
+        try:
+            user = AuthViewModel(api).sign_in_with_identity(dict(st.user))
+        except AuthViewModel.SignInError as error:
+            st.session_state[OIDC_ERROR_KEY] = str(error)
+            return
+        App._sign_in(user)
+
+    @staticmethod
+    def _log_out() -> None:
+        for key in (_SESSION_KEY, PENDING_KEY, OIDC_ERROR_KEY):
+            st.session_state.pop(key, None)
+        App._clear_booking_state()
+        Ui.flash("You have logged out.", "info")
+        if App._oidc_logged_in():
+            st.logout()
+        st.rerun()
 
     @staticmethod
     def _public_navigation_pages(api) -> dict[str, object]:
@@ -66,7 +112,7 @@ class App:
             default=True,
         )
         pages["create_account"] = st.Page(
-            lambda: RegistrationPage.render(api, pages),
+            lambda: RegistrationPage.render(api, pages, App._sign_in),
             title="Create account",
             icon=":material/person_add:",
             url_path="create-account",
@@ -97,10 +143,7 @@ class App:
             Ui.user_card(user)
             Ui.render_time_preference()
             if st.button("Log out", icon=":material/logout:", width="stretch"):
-                st.session_state.pop("institutional_id", None)
-                App._clear_booking_state()
-                Ui.flash("You have logged out.", "info")
-                st.rerun()
+                App._log_out()
             st.caption("Prototype · synthetic data")
 
     @staticmethod
@@ -171,9 +214,11 @@ class App:
         )
         api = Endpoints(Path(db_path))
         try:
+            App._handle_email_link(api)
+            App._handle_oidc_return(api)
             user = App.current_user(api)
             if user is None:
-                st.session_state.pop("institutional_id", None)
+                st.session_state.pop(_SESSION_KEY, None)
                 pages = App._public_navigation_pages(api)
                 st.session_state["_public_pages"] = pages
                 st.navigation(list(pages.values()), position="hidden").run()

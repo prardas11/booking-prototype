@@ -313,6 +313,104 @@ class UserRepository:
             ),
         )
 
+    # ---------------------------------------------------------- sign-in (v7)
+
+    def fetch_session_user(self, user_id: int) -> User | None:
+        """A user who may hold a session: directory-linked accounts only.
+
+        Seeded demo accounts (``warwick_person_id IS NULL``) are never returned.
+        """
+        row = self.connection.execute(
+            _USER_SELECT + " WHERE u.user_id = ? AND u.warwick_person_id IS NOT NULL",
+            (user_id,),
+        ).fetchone()
+        return self._to_user(row) if row else None
+
+    def fetch_warwick_person_by_email(self, email: str) -> WarwickPerson | None:
+        row = self.connection.execute(
+            """
+            SELECT institutional_id, email, first_name, last_name, role,
+                   department_code, course_code, active, department_id, course_id
+            FROM warwick_people WHERE email = ?
+            """,
+            (email,),
+        ).fetchone()
+        if row is None:
+            return None
+        values = dict(row)
+        values["active"] = bool(values["active"])
+        return WarwickPerson(**values)
+
+    def max_warwick_person_id(self, low: int, high: int) -> int | None:
+        """Largest numeric directory ID inside ``[low, high]``."""
+        return self.connection.execute(
+            """
+            SELECT MAX(CAST(institutional_id AS INTEGER)) FROM warwick_people
+            WHERE CAST(institutional_id AS INTEGER) BETWEEN ? AND ?
+            """,
+            (low, high),
+        ).fetchone()[0]
+
+    def fetch_registered_user_for_person(self, institutional_id: str) -> User | None:
+        row = self.connection.execute(
+            _USER_SELECT + " WHERE u.warwick_person_id = ?", (institutional_id,)
+        ).fetchone()
+        return self._to_user(row) if row else None
+
+    def fetch_user_contact(self, user_id: int) -> tuple[str, str] | None:
+        """``(email, display_name)`` for a directory-linked account."""
+        row = self.connection.execute(
+            """
+            SELECT user_email, user_display_name FROM users
+            WHERE user_id = ? AND warwick_person_id IS NOT NULL
+            """,
+            (user_id,),
+        ).fetchone()
+        return (row["user_email"], row["user_display_name"]) if row else None
+
+    def fetch_user_directory_id(self, user_id: int) -> str | None:
+        row = self.connection.execute(
+            "SELECT warwick_person_id FROM users WHERE user_id = ?", (user_id,)
+        ).fetchone()
+        return row[0] if row else None
+
+    def set_email_verified(self, user_id: int, verified_at: str) -> None:
+        self.connection.execute(
+            """
+            UPDATE users SET email_verified_at = COALESCE(email_verified_at, ?)
+            WHERE user_id = ?
+            """,
+            (verified_at, user_id),
+        )
+
+    def fetch_email_verified_at(self, user_id: int) -> str | None:
+        row = self.connection.execute(
+            "SELECT email_verified_at FROM users WHERE user_id = ?", (user_id,)
+        ).fetchone()
+        return row[0] if row else None
+
+    def email_in_use(self, email: str) -> bool:
+        """True when a registry person or any account already uses this email."""
+        return (
+            self.connection.execute(
+                """
+                SELECT EXISTS (SELECT 1 FROM warwick_people WHERE email = ?)
+                    OR EXISTS (SELECT 1 FROM users WHERE user_email = ?)
+                """,
+                (email, email),
+            ).fetchone()[0]
+            == 1
+        )
+
+    def fetch_demo_user(self, institutional_id: str) -> User | None:
+        """A seeded demo account (no registry link) by its ID, e.g. ``STU000001``."""
+        row = self.connection.execute(
+            _USER_SELECT
+            + " WHERE u.user_institutional_id = ? AND u.warwick_person_id IS NULL",
+            (institutional_id,),
+        ).fetchone()
+        return self._to_user(row) if row else None
+
     def fetch_demo_users(self) -> list[User]:
         """Fetch only seeded demo accounts, excluding real roster registrations."""
         rows = self.connection.execute(

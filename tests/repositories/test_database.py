@@ -2032,3 +2032,39 @@ def test_audit_and_booking_timestamps_use_local_time(connection):
 
     assert created_at.startswith(expected)
     assert cancelled_at.startswith(expected)
+
+
+def test_v6_database_migrates_to_v7_keeping_users():
+    from repositories.database import CURRENT_SCHEMA_VERSION
+
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    database = Database(Path(":memory:"))
+    database.initialize(connection)
+    # Recreate the v6 shape: no v7 tables or column.
+    connection.executescript(
+        """
+        DROP TABLE auth_events;
+        DROP TABLE auth_challenges;
+        DROP TABLE auth_identities;
+        ALTER TABLE users DROP COLUMN email_verified_at;
+        INSERT INTO department (department_id, department_name) VALUES (1, 'Engineering');
+        INSERT INTO users (
+            user_id, department_id, user_institutional_id, user_display_name,
+            user_email, user_type
+        ) VALUES (1, 1, 'STF000001', 'Demo', 'demo@example.invalid', 'Staff');
+        PRAGMA user_version = 6;
+        """
+    )
+
+    assert database.migrate_to_current(connection) == 1
+    assert connection.execute("PRAGMA user_version").fetchone()[0] == CURRENT_SCHEMA_VERSION == 7
+    assert tuple(
+        connection.execute("SELECT user_institutional_id, email_verified_at FROM users").fetchone()
+    ) == ("STF000001", None)
+    tables = {
+        row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
+    }
+    assert {"auth_identities", "auth_challenges", "auth_events"} <= tables
+    assert database.migrate_to_current(connection) == 0
+    connection.close()

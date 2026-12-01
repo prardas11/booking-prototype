@@ -1,4 +1,4 @@
-"""Password sign-in with persisted lockouts, plus the simulated demo login."""
+"""Password check with persisted lockouts (step 1 of the password + email-code sign-in)."""
 
 from datetime import datetime, timedelta
 
@@ -17,8 +17,8 @@ class AuthService:
         self.connection = connection
         self.users = UserRepository(connection)
 
-    def authenticate_demo(self, institutional_id: str) -> User | None:
-        """Simulated login: look up a seeded user by institutional ID. No password."""
+    def find_user(self, institutional_id: str) -> User | None:
+        """Look up any user by institutional ID. Not a sign-in: no UI path calls this."""
         return self.users.fetch_user_by_institutional_id(institutional_id.strip().upper())
 
     def _check_password(self, password: str, stored_hash: str | None) -> bool:

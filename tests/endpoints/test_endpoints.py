@@ -1,6 +1,6 @@
 import pytest
 
-from conftest import booking_input
+from conftest import STRONG_PASSWORD, booking_input, emailed_code
 from endpoints.endpoints import Endpoints
 from models.booking_requests import BookingFilters, BookingUpdate
 from models.date_range import DateRange
@@ -40,11 +40,40 @@ def test_analytics_report_is_manager_only(api, users, future_weekday):
     assert api.analytics_report(users["manager"], period).summary["total_bookings"] == 0
 
 
-def test_sign_in_and_demo_accounts(api, users):
-    assert api.current_user("stu000001").institutional_id == "STU000001"
-    assert api.current_user(None) is None
-    assert api.sign_in("0000000", "wrong") is None
+def test_demo_accounts_use_mock_login_not_passwords(api, users):
     assert len(api.demo_accounts()) == 4
+    for user in users.values():
+        assert api.start_sign_in(user.institutional_id, "anything-at-all") is None
+        assert api.mock_sign_in(user.institutional_id) == user
+        assert api.current_user(user.user_id) == user
+    assert api.current_user(None) is None
+    assert api.start_sign_in("0000000", "wrong") is None
+
+
+def test_staff_registers_verifies_email_and_signs_in_with_a_code(api, outbox):
+
+    pending = api.register_account("2345678", "pat.staff@example.org", STRONG_PASSWORD)
+    user = api.verify_sign_in_code(pending.challenge_id, emailed_code(outbox[-1]))
+
+    assert user.role == "Staff"
+    assert api.current_user(user.user_id) == user
+    status = api.directory_status(user)
+    assert (status.role, status.active) == ("Staff", True)
+
+
+def test_new_manager_signs_in_with_google_through_endpoints(api):
+    user = api.sign_in_with_identity(
+        {
+            "iss": "https://accounts.google.com",
+            "sub": "g-manager",
+            "email": "manager.new@example.org",
+            "email_verified": True,
+            "name": "New Manager",
+        }
+    )
+
+    assert user.role == "Manager"
+    assert api.current_user(user.user_id) == user
 
 
 def test_time_helpers():

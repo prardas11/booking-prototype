@@ -444,6 +444,8 @@ class Ui:
             st.success(message, icon=":material/check_circle:")
         elif kind == "info":
             st.info(message, icon=":material/info:")
+        elif kind == "error":
+            st.error(message, icon=":material/error:")
 
     @staticmethod
     def show_error(error: Exception) -> None:

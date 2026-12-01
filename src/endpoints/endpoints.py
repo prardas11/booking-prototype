@@ -4,13 +4,18 @@ The frontend imports only this module (and the shared ``models`` and ``config``)
 Business rules live in ``features``; nothing here talks to the database directly.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 import config
 from features.analytics.analytics_service import AnalyticsService
 from features.auth.auth_service import AuthService
+from features.auth.directory_check import DirectoryCheck
+from features.auth.oidc_sign_in_service import OidcSignInService
+from features.auth.sign_in_flow_service import SignInFlowService
 from features.auth.permission_policy import PermissionPolicy
 from features.auth.registration_service import RegistrationService
 from features.bookings.booking_service import BookingService
@@ -24,6 +29,7 @@ from models.booking import Booking
 from models.booking_requests import BookingFilters, BookingInput, BookingUpdate
 from models.date_range import DateRange
 from models.resource import Resource
+from models.sign_in import DirectoryStatus, PendingSignIn
 from models.user import User
 
 
@@ -52,6 +58,9 @@ class Endpoints:
         self._connection = connection if connection is not None else self._setup.connect()
         self._auth = AuthService(self._connection)
         self._registration = RegistrationService(self._connection)
+        self._sign_in = SignInFlowService(self._connection)
+        self._oidc = OidcSignInService(self._connection)
+        self._directory = DirectoryCheck(self._connection)
         self._bookings = BookingService(self._connection)
         self._reference = ReferenceService(self._connection)
         self._suggestions = SuggestionService(self._connection)
@@ -76,20 +85,61 @@ class Endpoints:
 
     # -------------------------------------------------------------- auth
 
-    def current_user(self, institutional_id: str | None) -> User | None:
-        """Resolve the current session identity."""
-        if not institutional_id:
-            return None
-        return self._auth.authenticate_demo(institutional_id)
+    def current_user(self, user_id: int | None) -> User | None:
+        """Resolve the session: directory-linked, active, role unchanged. Never a demo account."""
+        return self._sign_in.session_user(user_id)
 
-    def sign_in(self, institutional_id: str, password: str) -> User | None:
-        return self._auth.authenticate(institutional_id, password)
+    def start_sign_in(self, institutional_id: str, password: str) -> PendingSignIn | None:
+        """Step 1: ID + password + directory check, then email a code and link.
 
-    def register_account(self, institutional_id: str, email: str, password: str) -> User:
-        return self._registration.register_account(institutional_id, email, password)
+        ``None`` means the ID or password is wrong (or locked). Raises ``SignInError``
+        when the directory check fails.
+        """
+        return self._sign_in.start_password_sign_in(institutional_id, password)
+
+    def verify_sign_in_code(self, challenge_id: str, code: str) -> User:
+        """Step 2 with the emailed 6-digit code. Raises ``ChallengeError``."""
+        return self._sign_in.complete_with_code(challenge_id, code)
+
+    def sign_in_with_link(self, token: str) -> User:
+        """Step 2 with the emailed one-time link (``?auth_token=``)."""
+        return self._sign_in.complete_with_link(token)
+
+    def resend_sign_in_code(self, challenge_id: str) -> PendingSignIn:
+        return self._sign_in.resend_code(challenge_id)
+
+    def sign_in_with_identity(self, claims: Mapping[str, Any]) -> User:
+        """Google/Microsoft sign-in: map ``st.user`` claims to an account after the
+        directory check. Raises ``OidcSignInError``."""
+        return self._oidc.sign_in_with_claims(claims)
+
+    def register_account(
+        self, institutional_id: str, email: str, password: str, full_name: str = ""
+    ) -> PendingSignIn:
+        """Add a new person to the registry (role from the ID's first digit), create the
+        account, then email a verification code and link."""
+        user = self._registration.register_account(institutional_id, email, password, full_name)
+        return self._sign_in.start_email_verification(user)
 
     def demo_accounts(self) -> list[User]:
-        return self._reference.list_login_users()
+        """Seeded Student / Staff / Manager demo accounts (empty when mock login is off)."""
+        return self._sign_in.demo_accounts()
+
+    def mock_sign_in(self, identifier: str) -> User:
+        """Mock login with no password: a demo ID, or any registry ID mapped to its person."""
+        return self._sign_in.mock_sign_in(identifier)
+
+    @staticmethod
+    def mock_login_enabled() -> bool:
+        return config.MOCK_LOGIN_ENABLED
+
+    def directory_status(self, user: User) -> DirectoryStatus | None:
+        """What the mock directory says about this user (for the sidebar badge)."""
+        return self._directory.status_for(user)
+
+    @staticmethod
+    def oidc_provider_labels() -> dict[str, str]:
+        return dict(config.OIDC_PROVIDER_LABELS)
 
     @staticmethod
     def invalid_sign_in_message() -> str:

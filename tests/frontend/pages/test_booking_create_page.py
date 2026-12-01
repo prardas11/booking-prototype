@@ -52,7 +52,8 @@ from pathlib import Path
 from endpoints.endpoints import Endpoints
 from frontend.pages.booking_create_page import BookingCreatePage
 api = Endpoints(Path({str(db_path)!r}))
-user = api.current_user("STU000001")
+from features.auth.auth_service import AuthService
+user = AuthService(api._connection).find_user("STU000001")
 BookingCreatePage.render(api, user)
 api.close()
 """

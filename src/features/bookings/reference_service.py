@@ -25,10 +25,6 @@ class ReferenceService:
     def list_courses(self) -> list[str]:
         return self.departments.fetch_courses()
 
-    def list_login_users(self) -> list[User]:
-        """Seeded synthetic accounts offered on the simulated login."""
-        return self.users.fetch_demo_users()
-
     def list_students(self) -> list[User]:
         return self.users.fetch_users(role="Student")
 

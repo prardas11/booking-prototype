@@ -36,7 +36,7 @@ from features.auth.auth_service import AuthService
 from frontend.pages.booking_manage_page import BookingManagePage
 from repositories.database import Database
 connection = Database(Path({str(db_path)!r})).connect()
-user = AuthService(connection).authenticate_demo("STU000001")
+user = AuthService(connection).find_user("STU000001")
 connection.close()
 BookingManagePage._cancel_dialog(user, {booking.booking_id})
 """
@@ -77,7 +77,7 @@ from features.auth.auth_service import AuthService
 from frontend.pages.booking_manage_page import BookingManagePage
 from repositories.database import Database
 connection = Database(Path({str(db_path)!r})).connect()
-user = AuthService(connection).authenticate_demo("STF000001")
+user = AuthService(connection).find_user("STF000001")
 connection.close()
 BookingManagePage._delete_dialog(user, {booking.booking_id})
 """
@@ -116,7 +116,8 @@ from pathlib import Path
 from endpoints.endpoints import Endpoints
 from frontend.pages.booking_manage_page import BookingManagePage
 api = Endpoints(Path({str(db_path)!r}))
-user = api.current_user({code!r})
+from features.auth.auth_service import AuthService
+user = AuthService(api._connection).find_user({code!r})
 BookingManagePage.render(api, user)
 api.close()
 """

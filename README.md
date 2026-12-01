@@ -40,13 +40,35 @@ $env:PYTHONPATH = "src"
 streamlit run src/frontend/app.py
 ```
 
-The app uses a Warwick-inspired purple theme configured in `.streamlit/config.toml`.
+The app uses a Warwick-purple design system: theme in `.streamlit/config.toml`, styles and shared components in `src/frontend/ui.py` (`Ui.inject_styles`).
 
-On first launch the application seeds synthetic departments, courses, resources and demo users, migrates the database to schema version 6, and loads the Warwick directory. Active Students, Staff and Managers can create accounts only when their seven-digit university ID and `@warwick.ac.uk` email match a directory record. The role is assigned from that trusted record, never selected by the registrant. Users set a new password of at least 12 characters; passwords are stored as salted `hashlib.scrypt` hashes. Five failed sign-ins for an ID trigger a five-minute lockout.
+On first launch the app seeds synthetic departments, courses, resources and demo users, migrates the database to schema version 7, and loads the directory. Design and mapping notes: [docs/09_auth_oidc_email_otp_plan.md](docs/09_auth_oidc_email_otp_plan.md).
 
-The **Demo accounts** expander keeps the synthetic Student, Staff and Manager accounts available for demonstrations. These are explicitly demo accounts: seeded role-prefixed IDs are not Warwick IDs and do not authenticate with passwords.
+### Signing in
 
-The default directory is `data/warwick_people.csv`, generated deterministically with seed 42. It contains 5,000 fabricated records and fake `@warwick.ac.uk` addresses for development only; it is not a Warwick University dataset. The CSV is gitignored, and [data/warwick_people.SYNTHETIC.txt](data/warwick_people.SYNTHETIC.txt) documents its synthetic status. To load an approved directory, set `WARWICK_DATASET_PATH` to a CSV with the required columns:
+Every sign-in runs a **mock directory check** against `warwick_people`: the person must be listed, active, and have the same role (Student, Staff or Manager) as their account. A role or active change in the directory takes effect at the next sign-in and ends an open session on its next page load.
+
+1. **Continue with Google or Microsoft** (Streamlit native OIDC). The identity is matched to the directory by email and linked by the provider's subject ID. A directory person with no account gets one with the directory's role. An email the directory has never seen is enrolled with a **mock role**:
+   - emails listed in `MOCK_MANAGER_EMAILS` / `MOCK_STAFF_EMAILS` (comma-separated) get that role;
+   - otherwise an email name starting `manager`/`mgr` gives Manager, and `staff` gives Staff;
+   - everyone else is a Student.
+
+   New IDs come from the role's range (Students 1xxxxxx, Staff 2xxxxxx, Managers 3xxxxxx). Turn enrolment off with `AUTH_AUTO_ENROL=0`.
+2. **University ID and password, then an email code (2FA).** After the password and the directory check, a 6-digit code and a one-time link are emailed. Either finishes sign-in. They expire after 10 minutes, allow 5 wrong codes, and can be resent after 60 seconds. Five wrong passwords lock the ID for five minutes.
+
+**Registration adds new people.** Enter a name, an email, a password and a **new** seven-digit ID. The first digit gives the role: `1…` Student, `2…` Staff, `3…` Manager. The person is added to the registry (`warwick_people`) as active, the account is created, and a verification code and link are emailed. An ID already in the registry, or an email used by a registry person or any account, is refused. The password must be at least 12 characters (salted `hashlib.scrypt`). Google/Microsoft sign-in also adds new people (see above).
+
+**Mock login (prototype).** The **Demo accounts** panel is back: pick a seeded Student, Staff or Manager account and sign in without a password. The same panel has **Sign in with a specific ID**: enter any registry ID (for example `3000001` or `2000001`) or a demo ID (`STU000001`). A registry ID is mapped to that person, the account is created on first use, and the active and role checks still apply. Turn both off with `MOCK_LOGIN_ENABLED=0`. To list IDs you can use:
+
+```bash
+sqlite3 data/bookings.db "SELECT institutional_id, role, email FROM warwick_people WHERE active=1 AND role IN ('Manager','Staff') LIMIT 5;"
+```
+
+**Email delivery.** Settings are environment variables; copy [.env.example](.env.example) to `.env` (gitignored), fill it in, and run `set -a; source .env; set +a` before starting the app. Without `SMTP_HOST`, each email (with its code and link) is printed in the terminal running Streamlit. For real email set `SMTP_HOST`, `SMTP_PORT` (default 587, STARTTLS), `SMTP_USERNAME`, `SMTP_PASSWORD` and `SMTP_FROM`. Set `APP_BASE_URL` for the links and `AUTH_OTP_PEPPER` to a long random secret so pending codes survive restarts.
+
+**Google / Microsoft setup.** Copy [.streamlit/secrets.toml.example](.streamlit/secrets.toml.example) to `.streamlit/secrets.toml` (gitignored), fill in the client IDs and secrets, and register `http://localhost:8501/oauth2callback` as the redirect URI. A provider button only appears when its section exists.
+
+The default directory is `data/warwick_people.csv`, generated deterministically with seed 42. It contains 5,000 fabricated records and fake `@warwick.ac.uk` addresses for development only (directory emails may use any domain); it is not a Warwick University dataset. The CSV is gitignored, and [data/warwick_people.SYNTHETIC.txt](data/warwick_people.SYNTHETIC.txt) documents its synthetic status. To load an approved directory, set `WARWICK_DATASET_PATH` to a CSV with the required columns:
 
 ```text
 institutional_id,email,first_name,last_name,role,department_code,course_code,active

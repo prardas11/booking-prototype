@@ -5,7 +5,7 @@ requires-python = ">=3.11"
 dependencies = [
     "pandas>=2.2",
     "matplotlib>=3.9",
-    "streamlit>=1.37",
+    "streamlit[auth]>=1.42",
 ]
 
 [project.optional-dependencies]

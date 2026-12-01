@@ -20,145 +20,111 @@ _PASSWORD = "Correct-Horse-Battery-72!"
 
 @pytest.fixture
 def current_student(app_db):
-    student = WarwickStudent(
-        student_id=_STUDENT_ID,
-        email=_EMAIL,
-        first_name="Alex",
-        last_name="Sample",
-        department_code="ENGR",
-        course_code="ENGR01",
-        year_of_study=2,
-        enrolment_status="current",
-        department_id=1,
-        course_id=1,
-    )
-    UserRepository(app_db).insert_warwick_students([student])
-    UserRepository(app_db).insert_warwick_people(
-        [
-            WarwickPerson(
-                institutional_id=student.student_id,
-                email=student.email,
-                first_name=student.first_name,
-                last_name=student.last_name,
-                role="Student",
-                department_code=student.department_code,
-                course_code=student.course_code,
-                active=True,
-                department_id=student.department_id,
-                course_id=student.course_id,
-            )
-        ],
-    )
-    app_db.commit()
-    return student
+    """A new student registering: nothing is in the registry until registration adds it."""
+    return _STUDENT_ID
 
 
-def test_fr_reg_01_current_warwick_student_can_register_and_authenticate(app_db, current_student):
+def test_fr_reg_01_new_student_is_added_to_the_registry_and_can_authenticate(app_db):
     user = RegistrationService(app_db).register_student(
-        _STUDENT_ID,
-        _EMAIL.upper(),
-        _PASSWORD,
+        _STUDENT_ID, _EMAIL.upper(), _PASSWORD, "Alex Sample"
     )
 
     row = app_db.execute(
         "SELECT password_hash, student_id FROM users WHERE user_id = ?",
         (user.user_id,),
     ).fetchone()
-    assert user.institutional_id == _STUDENT_ID
+    person = UserRepository(app_db).fetch_warwick_person(_STUDENT_ID)
+    assert (person.role, person.active, person.email) == ("Student", True, _EMAIL)
+    assert (person.first_name, person.last_name) == ("Alex", "Sample")
+    assert user.institutional_id == _STUDENT_ID and user.role == "Student"
     assert row["student_id"] == _STUDENT_ID
-    assert row["password_hash"] != _PASSWORD
     assert row["password_hash"].startswith("scrypt$n=16384,r=8,p=1$")
     assert AuthService(app_db).authenticate(_STUDENT_ID, _PASSWORD) == user
     assert AuthService(app_db).authenticate(_STUDENT_ID, "wrong-password") is None
 
 
-def test_fr_reg_02_non_warwick_email_is_rejected(app_db, current_student):
-    with pytest.raises(RegistrationError, match="@warwick.ac.uk"):
-        RegistrationService(app_db).register_student(
-            _STUDENT_ID,
-            "alex.sample@example.com",
-            _PASSWORD,
-        )
+@pytest.mark.parametrize("email", ["not-an-email", "alex@", "@example.com", "a b@x.com"])
+def test_fr_reg_02_invalid_email_is_rejected(app_db, email):
+    with pytest.raises(RegistrationError, match="valid email"):
+        RegistrationService(app_db).register_student(_STUDENT_ID, email, _PASSWORD)
 
 
-def test_fr_reg_03_student_id_not_on_roster_is_rejected(app_db):
-    with pytest.raises(RegistrationError, match="not on the current"):
-        RegistrationService(app_db).register_student(
-            "7654321",
-            "unknown.person@warwick.ac.uk",
-            _PASSWORD,
-        )
+def test_fr_reg_02b_any_email_domain_is_accepted(app_db):
+    user = RegistrationService(app_db).register_account("1555555", "Sam.Person@Gmail.com", _PASSWORD)
+
+    assert user.institutional_id == "1555555"
+    person = UserRepository(app_db).fetch_warwick_person("1555555")
+    assert person.email == "sam.person@gmail.com"
+    assert (person.first_name, person.last_name) == ("Sam", "Person")  # from the email
 
 
-def test_fr_reg_04_inactive_student_is_rejected(app_db):
-    student = WarwickStudent(
-        student_id="1234568",
-        email="inactive.student@warwick.ac.uk",
-        first_name="Inactive",
-        last_name="Student",
-        department_code="ENGR",
-        course_code="ENGR01",
-        year_of_study=2,
-        enrolment_status="inactive",
-        department_id=1,
-        course_id=1,
-    )
-    UserRepository(app_db).insert_warwick_students([student])
+@pytest.mark.parametrize("institutional_id", ["7654321", "0123456", "123456", "12345678", "STU000001"])
+def test_fr_reg_03_id_must_be_seven_digits_starting_1_2_or_3(app_db, institutional_id):
+    with pytest.raises(RegistrationError, match="starting with 1 for a student"):
+        RegistrationService(app_db).register_account(institutional_id, "x@example.org", _PASSWORD)
+
+
+def _registry_person(app_db, institutional_id="1234568", email="inactive.student@warwick.ac.uk",
+                     active=False):
     UserRepository(app_db).insert_warwick_people(
         [
             WarwickPerson(
-                institutional_id=student.student_id,
-                email=student.email,
-                first_name=student.first_name,
-                last_name=student.last_name,
+                institutional_id=institutional_id,
+                email=email,
+                first_name="In",
+                last_name="Registry",
                 role="Student",
-                department_code=student.department_code,
-                course_code=student.course_code,
-                active=False,
-                department_id=student.department_id,
-                course_id=student.course_id,
+                department_code="ENGR",
+                course_code="ENGR01",
+                active=active,
+                department_id=1,
+                course_id=1,
             )
-        ],
+        ]
     )
     app_db.commit()
 
-    with pytest.raises(RegistrationError, match="not currently active"):
-        RegistrationService(app_db).register_student(
-            student.student_id,
-            student.email,
-            _PASSWORD,
-        )
+
+@pytest.mark.parametrize("active", [True, False])
+def test_fr_reg_04_existing_registry_id_is_rejected(app_db, active):
+    _registry_person(app_db, active=active)
+
+    with pytest.raises(RegistrationError, match="already in the registry"):
+        RegistrationService(app_db).register_student("1234568", "someone.new@example.org", _PASSWORD)
 
 
-def test_fr_reg_05_email_must_match_student_record(app_db, current_student):
-    with pytest.raises(RegistrationError, match="does not match"):
-        RegistrationService(app_db).register_student(
-            _STUDENT_ID,
-            "different.person@warwick.ac.uk",
-            _PASSWORD,
-        )
+def test_fr_reg_05_existing_email_is_rejected(app_db, users):
+    _registry_person(app_db, email="taken@example.org", active=True)
+    service = RegistrationService(app_db)
+
+    with pytest.raises(RegistrationError, match="email is already registered"):
+        service.register_student(_STUDENT_ID, "Taken@Example.org", _PASSWORD)
+    # s1@example.edu belongs to the seeded demo student.
+    with pytest.raises(RegistrationError, match="email is already registered"):
+        service.register_student(_STUDENT_ID, "s1@example.edu", _PASSWORD)
+    assert UserRepository(app_db).fetch_warwick_person(_STUDENT_ID) is None
 
 
-def test_fr_reg_06_student_id_can_only_register_once(app_db, current_student):
+def test_fr_reg_06_an_id_can_only_register_once(app_db):
     RegistrationService(app_db).register_student(_STUDENT_ID, _EMAIL, _PASSWORD)
 
-    with pytest.raises(RegistrationError, match="already exists"):
-        RegistrationService(app_db).register_student(_STUDENT_ID, _EMAIL, _PASSWORD)
+    with pytest.raises(RegistrationError, match="already in the registry"):
+        RegistrationService(app_db).register_student(_STUDENT_ID, "other@example.org", _PASSWORD)
 
 
-def test_fr_reg_07_password_length_and_email_local_part_are_checked(app_db, current_student):
+def test_fr_reg_07_password_length_and_email_local_part_are_checked(app_db):
     with pytest.raises(RegistrationError, match="at least 12"):
-        RegistrationService(app_db).register_student(
-            _STUDENT_ID,
-            _EMAIL,
-            "short",
-        )
+        RegistrationService(app_db).register_student(_STUDENT_ID, _EMAIL, "short")
     with pytest.raises(RegistrationError, match="must not contain"):
         RegistrationService(app_db).register_student(
-            _STUDENT_ID,
-            _EMAIL,
-            "alex.sample.1234567-Secure!",
+            _STUDENT_ID, _EMAIL, "alex.sample.1234567-Secure!"
         )
+    assert UserRepository(app_db).fetch_warwick_person(_STUDENT_ID) is None
+
+
+def test_fr_reg_07b_register_student_refuses_staff_and_manager_ids(app_db):
+    with pytest.raises(RegistrationError, match="starting with 1"):
+        RegistrationService(app_db).register_student("2234567", "s@example.org", _PASSWORD)
 
 
 def test_fr_reg_08_five_failed_attempts_lock_for_five_minutes(app_db, current_student):
@@ -283,26 +249,13 @@ def test_fr_reg_14_registered_warwick_accounts_are_not_demo_accounts(app_db, cur
         ("3234567", "manager.sample@warwick.ac.uk", "Manager"),
     ],
 )
-def test_fr_reg_15_staff_and_managers_get_role_from_directory(
+def test_fr_reg_15_new_staff_and_managers_get_role_from_the_id(
     app_db, institutional_id, email, role
 ):
-    person = WarwickPerson(
-        institutional_id=institutional_id,
-        email=email,
-        first_name="Directory",
-        last_name=role,
-        role=role,
-        department_code="ENGR",
-        course_code=None,
-        active=True,
-        department_id=1,
-        course_id=None,
-    )
-    UserRepository(app_db).insert_warwick_people([person])
-    app_db.commit()
-
     user = RegistrationService(app_db).register_account(institutional_id, email, _PASSWORD)
 
+    person = UserRepository(app_db).fetch_warwick_person(institutional_id)
+    assert (person.role, person.active, person.course_id) == (role, True, None)
     assert user.role == role
     assert user.institutional_id == institutional_id
     assert AuthService(app_db).authenticate(institutional_id, _PASSWORD) == user

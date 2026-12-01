@@ -333,8 +333,8 @@ class Seeder:
                 active_value = row["active"].strip().casefold()
                 if not config.WARWICK_USER_ID_PATTERN.fullmatch(institutional_id):
                     raise ValueError(f"Invalid university ID in dataset row {line_number}.")
-                if not email.partition("@")[0] or email.rpartition("@")[2] != "warwick.ac.uk":
-                    raise ValueError(f"Invalid Warwick email in dataset row {line_number}.")
+                if not config.EMAIL_PATTERN.fullmatch(email):
+                    raise ValueError(f"Invalid email in dataset row {line_number}.")
                 if role is None:
                     raise ValueError(f"Invalid role in dataset row {line_number}.")
                 if active_value not in {"true", "false", "1", "0"}:

@@ -89,3 +89,105 @@ def users(app_db):
 @pytest.fixture
 def future_weekday():
     return next_weekday(2)  # a Wednesday at least a week ahead
+
+
+# ---------------------------------------------------------------- sign-in (v7)
+
+STRONG_PASSWORD = "Correct-Horse-Battery-72!"
+
+
+@pytest.fixture
+def add_person(app_db):
+    """Insert (or update) a mock-directory record in warwick_people and return it."""
+    from models.user import WarwickPerson
+
+    def _add(
+        institutional_id: str = "1234567",
+        email: str = "alex.sample@example.com",
+        role: str = "Student",
+        active: bool = True,
+    ) -> WarwickPerson:
+        person = WarwickPerson(
+            institutional_id=institutional_id,
+            email=email,
+            first_name="Alex",
+            last_name="Sample",
+            role=role,
+            department_code="ENGR",
+            course_code="ENGR01" if role == "Student" else None,
+            active=active,
+            department_id=1,
+            course_id=1 if role == "Student" else None,
+        )
+        UserRepository(app_db).insert_warwick_people([person])
+        app_db.commit()
+        return person
+
+    return _add
+
+
+@pytest.fixture
+def outbox():
+    """Capture sign-in emails instead of logging or sending them."""
+    from features.auth.email_notifier import ConsoleEmailNotifier, EmailNotifier
+
+    notifier = ConsoleEmailNotifier()
+    EmailNotifier.use(notifier)
+    yield notifier.outbox
+    EmailNotifier.use(None)
+
+
+def emailed_code(message) -> str:
+    import re
+
+    return re.search(r"code to [a-z ]+ is: (\d{6})", message.body).group(1)
+
+
+def emailed_token(message) -> str:
+    import re
+
+    return re.search(r"auth_token=([A-Za-z0-9_\-]+)", message.body).group(1)
+
+
+# ------------------------------------------------- sign-in screens (AppTest)
+
+_AUTH_PAGE_APP = """
+from pathlib import Path
+import streamlit as st
+from endpoints.endpoints import Endpoints
+from frontend.pages.{module} import {cls}
+
+api = Endpoints(Path({db!r}))
+def on_sign_in(user):
+    st.session_state["signed_in_user_id"] = user.user_id
+{cls}.render(api, {{"create_account": "https://example.com/create",
+                   "sign_in": "https://example.com/sign-in"}}, on_sign_in)
+api.close()
+"""
+
+
+@pytest.fixture
+def disk_db(app_db, tmp_path):
+    def _copy():
+        path = tmp_path / "ui.db"
+        with sqlite3.connect(path) as disk:
+            app_db.backup(disk)
+        return path
+
+    return _copy
+
+
+def auth_page_app(module: str, cls: str, db_path):
+    from streamlit.testing.v1 import AppTest
+
+    return AppTest.from_string(
+        _AUTH_PAGE_APP.format(module=module, cls=cls, db=str(db_path)), default_timeout=10
+    )
+
+
+def widget_input(app, label: str):
+    return next(widget for widget in app.text_input if widget.label == label)
+
+
+def widget_button(app, label: str):
+    return next(widget for widget in app.button if widget.label == label)
