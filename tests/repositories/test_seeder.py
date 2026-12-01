@@ -1,8 +1,8 @@
 import re
 import sqlite3
 
-from booking_app.config import CLOSING_TIME, OPENING_TIME, UNDERUSED_THRESHOLD
-from booking_app.seed import seed_database
+from config import CLOSING_TIME, OPENING_TIME, UNDERUSED_THRESHOLD
+from repositories.seeder import Seeder
 
 
 def _counts(connection):
@@ -24,7 +24,7 @@ def _counts(connection):
 
 
 def _seed_database(path, seed=73):
-    seed_database(path, seed=seed, reset=True)
+    Seeder.seed_database(path, seed=seed, reset=True)
     connection = sqlite3.connect(path)
     connection.row_factory = sqlite3.Row
     return connection

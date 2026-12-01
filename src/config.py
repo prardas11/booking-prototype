@@ -20,7 +20,7 @@ PRESSURE_WEEK_MULTIPLIER = 1.5
 # Default analytics window in calendar days.
 DEFAULT_ANALYTICS_DAYS = 30
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DB_PATH = Path(
     os.environ.get("BOOKING_DB_PATH", PROJECT_ROOT / "data" / "bookings.db")
 )

@@ -4,16 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from booking_app.db import (
-    check_foreign_keys,
-    get_connection,
-    initialize_database,
-    migrate_database,
-)
+from repositories.database import Database
 
 
 def test_default_database_path_is_under_data(monkeypatch):
-    from booking_app import config
+    import config
 
     monkeypatch.delenv("BOOKING_DB_PATH", raising=False)
     monkeypatch.setattr(config, "DB_PATH", config.DB_PATH)
@@ -119,7 +114,7 @@ CREATE TABLE audit_log (
 @pytest.fixture
 def connection():
     connection = sqlite3.connect(":memory:")
-    initialize_database(connection)
+    Database(Path(':memory:')).initialize(connection)
     yield connection
     connection.close()
 
@@ -286,9 +281,9 @@ def test_user_type_rejects_unsupported_values(connection):
 
 
 def test_get_connection_enforces_foreign_keys(tmp_path: Path):
-    connection = get_connection(tmp_path / "foreign-keys.sqlite3")
+    connection = Database(tmp_path / "foreign-keys.sqlite3").connect()
     try:
-        initialize_database(connection)
+        Database(Path(':memory:')).initialize(connection)
         assert connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1
         assert connection.execute("SELECT 1 AS enabled").fetchone()["enabled"] == 1
         with pytest.raises(sqlite3.IntegrityError):
@@ -380,7 +375,7 @@ def test_migrate_database_upgrades_legacy_schema_and_data():
         "INSERT INTO audit_log (id, actor_user_id, action, booking_id, created_at) VALUES (1, 1, 'CREATE', 1, '2026-04-14 09:00:00')"
     )
 
-    assert migrate_database(connection) is True
+    assert Database(Path(':memory:')).migrate(connection) is True
 
     tables = {
         row[0]
@@ -504,14 +499,14 @@ def test_v5_to_v6_migration_preserves_demo_and_registered_accounts():
     )
 
     migration_path = (
-        Path(__file__).parents[1]
+        Path(__file__).parents[2]
         / "src"
-        / "booking_app"
+        / "repositories"
         / "migrations"
         / "v5_to_v6.sql"
     )
     connection.executescript(migration_path.read_text(encoding="utf-8"))
-    check_foreign_keys(connection)
+    Database.check_foreign_keys(connection)
 
     registered = connection.execute(
         """
@@ -1942,13 +1937,13 @@ def test_booking_report_shows_who_the_booking_is_for(connection):
 
 
 def test_check_foreign_keys_passes_on_a_clean_database(connection):
-    check_foreign_keys(connection)
+    Database.check_foreign_keys(connection)
 
 
 def test_check_foreign_keys_detects_rows_written_without_enforcement(tmp_path: Path):
     path = tmp_path / "orphans.sqlite3"
-    enforced = get_connection(path)
-    initialize_database(enforced)
+    enforced = Database(path).connect()
+    Database(Path(':memory:')).initialize(enforced)
     enforced.close()
 
     plain = sqlite3.connect(path)  # foreign keys are off on a plain connection
@@ -1956,7 +1951,7 @@ def test_check_foreign_keys_detects_rows_written_without_enforcement(tmp_path: P
     plain.commit()
 
     with pytest.raises(sqlite3.IntegrityError, match="booking_resource"):
-        check_foreign_keys(plain)
+        Database.check_foreign_keys(plain)
     plain.close()
 
 
