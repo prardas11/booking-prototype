@@ -10,19 +10,18 @@ class RegistrationPage:
     @staticmethod
     def render(api, pages: dict[str, object]) -> None:
         st.html('<div style="height: 1.5rem"></div>')
-        left, right = st.columns([1.15, 1], gap="large")
+        left, right = st.columns([1.15, 1], gap="large", vertical_alignment="center")
         with left:
             Ui.product_panel(
                 APP_NAME,
                 "Create your account once, then book learning resources across the "
                 "university in a few clicks.",
             )
-        with right, st.container(border=True):
-            st.image(str(LOGO), width=240)
-            Ui.page_header(
+        with right, st.container(border=True, key="auth_card"):
+            st.image(str(LOGO), width=220)
+            Ui.auth_header(
                 "Create account",
                 "Available to active Warwick students, staff and managers listed in the university directory.",
-                icon="📝",
             )
             Ui.show_flash()
             with st.form("warwick_registration", border=False):

@@ -4,6 +4,7 @@ import re
 from datetime import date, datetime, timedelta
 from html import escape
 from pathlib import Path
+from urllib.parse import quote
 
 import streamlit as st
 
@@ -80,12 +81,35 @@ h1, h2, h3 {letter-spacing: -0.01em;}
 .lrb-date .d {font-size:1.2rem; font-weight:700;}
 .lrb-date .m {font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em;}
 
-.lrb-features {display:grid; gap:.85rem; margin-top:1.25rem;}
-.lrb-feature {display:flex; gap:.8rem; align-items:flex-start;}
-.lrb-feature-icon {flex:0 0 34px; height:34px; border-radius:9px; background:rgba(255,255,255,.16);
-  display:flex; align-items:center; justify-content:center; font-size:1rem;}
-.lrb-feature b {color:#fff;}
-.lrb-feature span {color: rgba(255,255,255,.8); font-size:.9rem;}
+.lrb-auth-hero {position: relative; overflow: hidden; padding: 2.5rem 2.5rem 2rem;
+  min-height: 560px; display: flex; flex-direction: column;}
+.lrb-auth-hero::before, .lrb-auth-hero::after {content: ""; position: absolute; border-radius: 50%;
+  pointer-events: none;}
+.lrb-auth-hero::before {width: 420px; height: 420px; right: -160px; top: -170px;
+  background: radial-gradient(circle, rgba(255,255,255,.14) 0%, rgba(255,255,255,0) 70%);}
+.lrb-auth-hero::after {width: 320px; height: 320px; left: -140px; bottom: -150px;
+  background: radial-gradient(circle, rgba(255,255,255,.10) 0%, rgba(255,255,255,0) 70%);}
+.lrb-auth-hero > * {position: relative;}
+.lrb-auth-hero .lrb-chip {align-self: flex-start;}
+.lrb-auth-hero h1 {font-size: 2.1rem; line-height: 1.15; margin-bottom: .6rem;}
+.lrb-auth-hero p {max-width: 34rem; line-height: 1.55;}
+.lrb-features {display:grid; gap:1.1rem; margin-top:1.75rem; margin-bottom:1.6rem;}
+.lrb-feature {display:flex; gap:.9rem; align-items:flex-start;}
+.lrb-feature-icon {flex:0 0 38px; height:38px; border-radius:10px; background:rgba(255,255,255,.12);
+  border: 1px solid rgba(255,255,255,.18); display:flex; align-items:center; justify-content:center;}
+.lrb-feature-title {color:#fff; font-weight:700; font-size:.98rem; line-height:1.3;}
+.lrb-feature-text {color: rgba(255,255,255,.78); font-size:.88rem; line-height:1.45; margin-top:.15rem;}
+.lrb-trust {margin-top: auto; padding-top: 1.5rem; display:flex; flex-wrap: wrap; gap: .5rem 1.25rem;
+  border-top: 1px solid rgba(255,255,255,.16); color: rgba(255,255,255,.85); font-size: .8rem;
+  font-weight: 600;}
+.lrb-trust-item {display:inline-flex; align-items:center; gap:.35rem;}
+
+.st-key-auth_card {background: #fff; border-radius: 16px !important; padding: 1.5rem 1.6rem 1.25rem !important;
+  box-shadow: 0 12px 32px rgba(59, 31, 69, .10), 0 2px 6px rgba(59, 31, 69, .05);}
+.lrb-auth-title {font-size: 1.75rem; font-weight: 700; color: #2B2630; margin-top: .75rem;
+  letter-spacing: -0.01em;}
+.lrb-auth-subtitle {color: #665E6B; font-size: .95rem; margin: .3rem 0 .4rem 0;}
+.st-key-auth_card [data-testid="stFormSubmitButton"] button {min-height: 2.75rem; font-weight: 600;}
 
 .lrb-user {display:flex; gap:.7rem; align-items:center; padding:.75rem; border:1px solid #E4DCE8;
   border-radius:12px; background:#FAF8FB;}
@@ -97,16 +121,43 @@ h1, h2, h3 {letter-spacing: -0.01em;}
 </style>
 """
 
+def _svg(body: str, size: int = 18, color: str = "#fff", stroke: float = 2) -> str:
+    """A line icon as an <i> element painted with a data-URI SVG (st.html strips inline SVG)."""
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" '
+        f'viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="{stroke}" '
+        f'stroke-linecap="round" stroke-linejoin="round">{body}</svg>'
+    )
+    uri = "data:image/svg+xml;charset=utf-8," + quote(svg)
+    return (
+        f'<i aria-hidden="true" style="display:inline-block;width:{size}px;height:{size}px;'
+        f"background:url('{uri}') center/contain no-repeat;flex:0 0 auto\"></i>"
+    )
+
+
+_ICON_CALENDAR = _svg(
+    '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'
+    '<path d="m9 16 2 2 4-4"/>'
+)
+_ICON_SHIELD = _svg('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>')
+_ICON_USERS = _svg(
+    '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>'
+    '<path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>'
+)
+_ICON_CHART = _svg('<path d="M3 3v18h18"/><path d="M7 16v-4M12 16V8M17 16v-7"/>')
+_ICON_CHECK = _svg('<path d="M20 6 9 17l-5-5"/>', size=14, color="#ffffff", stroke=2.5)
+
 _FEATURES = [
-    ("📅", "Book in seconds",
+    (_ICON_CALENDAR, "Book in seconds",
      "Study rooms, computer labs, equipment, support sessions and group spaces."),
-    ("🛡️", "No double bookings",
+    (_ICON_SHIELD, "No double bookings",
      "Only free times are offered, and every booking is re-checked before it is saved."),
-    ("👥", "Built for every role",
+    (_ICON_USERS, "Built for every role",
      "Students, staff and the Learning Resources team each see what they need."),
-    ("📊", "Insight for planning",
+    (_ICON_CHART, "Insight for planning",
      "Utilisation, peak times and pressure weeks, with privacy-safe exports."),
 ]
+_TRUST_POINTS = ("Role-based access", "Privacy-safe reporting", "Live availability")
 
 
 class Ui:
@@ -127,14 +178,28 @@ class Ui:
         """The branded product panel shown beside the sign-in and registration forms."""
         features = "".join(
             f'<div class="lrb-feature"><div class="lrb-feature-icon">{icon}</div>'
-            f"<div><b>{escape(name)}</b><br><span>{escape(body)}</span></div></div>"
+            f'<div><div class="lrb-feature-title">{escape(name)}</div>'
+            f'<div class="lrb-feature-text">{escape(body)}</div></div></div>'
             for icon, name, body in _FEATURES
         )
+        trust = "".join(
+            f'<span class="lrb-trust-item">{_ICON_CHECK}{escape(point)}</span>'
+            for point in _TRUST_POINTS
+        )
         st.html(
-            '<div class="lrb-hero" style="padding:2.25rem 2.25rem 2rem; min-height: 520px;">'
+            '<div class="lrb-hero lrb-auth-hero">'
             '<span class="lrb-chip">University of Warwick · learning resources</span>'
             f"<h1>{escape(title)}</h1><p>{escape(text)}</p>"
-            f'<div class="lrb-features">{features}</div></div>'
+            f'<div class="lrb-features">{features}</div>'
+            f'<div class="lrb-trust">{trust}</div></div>'
+        )
+
+    @staticmethod
+    def auth_header(title: str, description: str) -> None:
+        """Heading inside the sign-in / registration card (no rule underneath)."""
+        st.html(
+            f'<div class="lrb-auth-title">{escape(title)}</div>'
+            f'<div class="lrb-auth-subtitle">{escape(description)}</div>'
         )
 
     @staticmethod

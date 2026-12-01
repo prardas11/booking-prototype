@@ -17,7 +17,7 @@ class SignInPage:
         on_sign_in: Callable[[User], None],
     ) -> None:
         st.html('<div style="height: 1.5rem"></div>')
-        left, right = st.columns([1.15, 1], gap="large")
+        left, right = st.columns([1.15, 1], gap="large", vertical_alignment="center")
         with left:
             Ui.product_panel(
                 APP_NAME,
@@ -25,17 +25,20 @@ class SignInPage:
                 "students and staff need, with live availability and clear reporting.",
             )
         with right:
-            with st.container(border=True):
-                st.image(str(LOGO), width=240)
-                Ui.page_header(
-                    "Sign in",
+            with st.container(border=True, key="auth_card"):
+                st.image(str(LOGO), width=220)
+                Ui.auth_header(
+                    "Welcome back",
                     "Enter your user ID and password to access your bookings.",
-                    icon="🔑",
                 )
                 Ui.show_flash()
                 with st.form("warwick_sign_in", border=False):
-                    institutional_id = st.text_input("User ID", max_chars=32)
-                    password = st.text_input("Password", type="password")
+                    institutional_id = st.text_input(
+                        "User ID", max_chars=32, placeholder="Enter your user ID"
+                    )
+                    password = st.text_input(
+                        "Password", type="password", placeholder="Enter your password"
+                    )
                     submitted = st.form_submit_button(
                         "Sign in",
                         type="primary",
