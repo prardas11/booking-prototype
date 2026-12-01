@@ -14,6 +14,50 @@ status below names the module that enforces it, or says that none does yet.
 | Accessibility (NFR-06) | Core forms, navigation, and reports may be inaccessible to people who rely on keyboards, labels, or non-colour cues. | Form fields have visible labels, required fields are marked with `*`, and chart status is shown by text or symbols (`▼ underused`, `▲ pressure`, value labels) with a paired table for each chart. Streamlit widgets provide the keyboard basics. Not yet done: a verified keyboard-only pass over the core flows, and non-colour cues on every chart. | Partly implemented |
 | Usability and safe data entry | Free-text reasons and unclear validation may encourage unnecessary disclosure or lead to incorrect bookings. | The reason is limited to the booking purpose, required fields are labelled, and `ValidationError` messages tell the user what to fix in plain language (`ui.show_error`). The new-booking form also offers only free start and end times for the chosen resource and date. | Implemented |
 
+## CSV exports (T4-03)
+
+The Reports page offers eight CSV exports. All of them come from
+`export_tables()` in `src/booking_app/services/analytics_service.py`, so every
+export passes the same checks:
+
+1. **Role check:** only the Learning Resources Manager may export (BR-07).
+   Students and Staff receive `PermissionDenied`.
+2. **No identifiers at source:** analytics rows are read by
+   `repositories.fetch_analytics_rows()`, which selects no user IDs, names or
+   contact details.
+3. **Column allow-list:** each export is cut to the columns listed for it in
+   `EXPORT_COLUMNS`, in that order. Any other column is dropped, and an empty
+   period still produces the allow-listed headers (BR-29).
+4. **Small-group suppression:** in the department and course exports, any group
+   with fewer than 5 bookings, including 0, shows “suppressed” instead of a
+   number. Within larger groups, active or cancelled counts under 5 are also
+   suppressed (BR-30, `analytics.privacy_safe_group_summary()`).
+
+| Export | Allow-listed columns |
+|---|---|
+| `resource_utilisation` | resource_name, resource_type, booked_minutes, available_minutes, utilisation, underused |
+| `resource_frequency` | resource_name, resource_type, active_bookings |
+| `cancellations` | group, total_bookings, cancelled_bookings, cancellation_rate |
+| `weekly_demand` | week_start, active_bookings, pressure_limit, pressure_week |
+| `busiest_days` | weekday, active_bookings |
+| `busiest_times` | time, active_bookings |
+| `department_demand` | department, total_bookings, active_bookings, cancelled_bookings |
+| `course_demand` | course, total_bookings, active_bookings, cancelled_bookings |
+
+**Why no column ending in `_id` is exported:** an internal key such as
+`booking_id` or `user_id` can be joined back to the bookings or users table to
+identify a person.
+
+**Tests:** `tests/test_exports.py` checks that every export has an allow-list,
+that no allow-list contains an ID or personal column, that each export's
+columns match its allow-list exactly, that no CSV contains an institutional ID,
+seeded display name or e-mail address, that small and zero groups are
+suppressed, that an empty period keeps its headers, and that only the Manager
+can export.
+
+**Known limitation:** complementary suppression is not applied, so a total
+shown elsewhere could let a reader work out a hidden group's figure.
+
 ## Assumptions
 
 - The 12-month retention period is a proposed prototype policy, not an existing institutional retention requirement; confirm it with the university before use with real data.

@@ -1,4 +1,8 @@
-"""Permission-checked analytics and report tables (BR-06, BR-07)."""
+"""Permission-checked analytics and report tables (BR-06, BR-07).
+
+Every CSV export is limited to an explicit column allow-list (T4-03, BR-29).
+Small department and course groups are suppressed in ``analytics`` (BR-30).
+"""
 
 from dataclasses import dataclass
 
@@ -6,6 +10,23 @@ import pandas as pd
 
 from booking_app import analytics, auth, config, repositories
 from booking_app.models import DateRange, User
+
+
+# The only columns each CSV export may contain, in output order (T4-03).
+# None is an ID, a name or contact details (BR-29).
+EXPORT_COLUMNS = {
+    "resource_utilisation": [
+        "resource_name", "resource_type", "booked_minutes",
+        "available_minutes", "utilisation", "underused",
+    ],
+    "resource_frequency": ["resource_name", "resource_type", "active_bookings"],
+    "cancellations": ["group", "total_bookings", "cancelled_bookings", "cancellation_rate"],
+    "weekly_demand": ["week_start", "active_bookings", "pressure_limit", "pressure_week"],
+    "busiest_days": ["weekday", "active_bookings"],
+    "busiest_times": ["time", "active_bookings"],
+    "department_demand": ["department", "total_bookings", "active_bookings", "cancelled_bookings"],
+    "course_demand": ["course", "total_bookings", "active_bookings", "cancelled_bookings"],
+}
 
 
 @dataclass(frozen=True)
@@ -73,7 +94,7 @@ def export_tables(report: AnalyticsReport, user: User) -> dict[str, pd.DataFrame
     weeks = report.pressure_weeks.copy()
     if not weeks.empty:
         weeks["week_start"] = weeks["week_start"].dt.date
-    return {
+    tables = {
         "resource_utilisation": utilisation,
         "resource_frequency": report.resource_frequency,
         "cancellations": cancellations,
@@ -83,3 +104,12 @@ def export_tables(report: AnalyticsReport, user: User) -> dict[str, pd.DataFrame
         "department_demand": report.departments,
         "course_demand": report.courses,
     }
+    return {name: _allow_listed(name, table) for name, table in tables.items()}
+
+
+def _allow_listed(name: str, table: pd.DataFrame) -> pd.DataFrame:
+    """Keep only the export's allow-listed columns, in order; drop anything else."""
+    columns = EXPORT_COLUMNS[name]
+    if table.empty:
+        return pd.DataFrame(columns=columns)
+    return table.loc[:, columns]

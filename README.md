@@ -57,6 +57,40 @@ python -m booking_app.seed --db data/bookings.db --reset
 
 The generator uses seed `42` by default; pass `--seed <integer>` to select another repeatable dataset. It creates a fixed 12-week semester (1 September–23 November 2025) with 3,000 bookings and 300 cancellations. Synthetic user labels avoid real personal data, peak bookings are concentrated Tuesday–Thursday from 13:00 to 17:00, and two resources are allocated few active bookings to model underuse. `--reset` replaces the selected database file.
 
+## Export reports (Learning Resources Manager)
+
+Log in as the Manager and open **Reports**. Pick a period, then download any
+table as CSV, or all eight as one ZIP file. Exports never include names,
+institutional IDs or internal keys: each is limited to an explicit column
+allow-list (`EXPORT_COLUMNS` in `src/booking_app/services/analytics_service.py`),
+and department or course groups with fewer than 5 bookings show “suppressed”.
+See [CSV exports](docs/04_ethics_privacy_usability.md#csv-exports-t4-03) for
+the full rules.
+
+## Benchmark analytics (NFR-05)
+
+```text
+python -m booking_app.benchmark
+```
+
+The benchmark seeds exactly 3,000 synthetic bookings into a temporary database
+and times the analytics report in two separate steps: **retrieval** (the SQL
+reads) and **analysis** (every pandas table on the analytics page, including
+small-group suppression). Pass `--db <path>` to keep the database file.
+
+Measured on a team laptop (Windows) on 27 November 2026:
+
+| Step | Time |
+|---|---|
+| Retrieval | 0.011 s |
+| Analysis | 0.110 s |
+| Total | 0.121 s |
+
+NFR-05 requires under 2 seconds. The automated tests check that the benchmark
+uses 3,000 bookings and reports both times, but deliberately set no time limit,
+because timings vary between machines. Re-run the benchmark when analytics
+functions change.
+
 ## Run the tests
 
 ```text

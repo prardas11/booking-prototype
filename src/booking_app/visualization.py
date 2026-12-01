@@ -1,8 +1,9 @@
 """matplotlib figures for the analytics page.
 
 Colours come from a CVD-validated reference palette with separate light and
-dark steps. Status (underused, pressure week) is always shown by a text label
-as well as colour, and every chart is paired with a table on the page.
+dark steps. No chart relies on colour alone (T4-02, NFR-06): bar values and
+heatmap counts are written as text, and status (underused, pressure week) has
+a text label as well as a colour. Every chart is paired with a table on the page.
 """
 
 from dataclasses import dataclass
@@ -12,6 +13,7 @@ import matplotlib
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
@@ -96,7 +98,9 @@ def vertical_bars(
 ) -> Figure:
     theme = theme_for(dark)
     fig, ax = _figure(theme, height=3.0)
-    ax.bar(labels, values, width=0.66, color=theme.series)
+    bars = ax.bar(labels, values, width=0.66, color=theme.series)
+    ax.bar_label(bars, labels=[f"{v:,.0f}" for v in values], padding=2,
+                 color=theme.text_secondary, fontsize=8)
     ax.grid(axis="x", visible=False)
     if len(labels) > 8:
         ax.tick_params(axis="x", labelrotation=45)
@@ -160,6 +164,14 @@ def heatmap(matrix: pd.DataFrame, *, dark: bool = False) -> Figure:
     ax.spines["bottom"].set_visible(False)
     cmap = LinearSegmentedColormap.from_list("seq", theme.sequential)
     image = ax.imshow(matrix.values, cmap=cmap, aspect="auto")
+    # Write each count in its cell so the heatmap can be read without colour,
+    # in dark text on light cells and light text on dark cells.
+    for row, col in np.ndindex(matrix.shape):
+        value = matrix.values[row, col]
+        red, green, blue, _ = image.cmap(image.norm(value))
+        light_cell = 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.5
+        ax.text(col, row, f"{value:,.0f}", ha="center", va="center", fontsize=7,
+                color="#191919" if light_cell else "#ffffff")
     ax.set_xticks(range(len(matrix.columns)), matrix.columns, rotation=45)
     ax.set_yticks(range(len(matrix.index)), [d[:3] for d in matrix.index])
     bar = fig.colorbar(image, ax=ax, fraction=0.03, pad=0.02)
