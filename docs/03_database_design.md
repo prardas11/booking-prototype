@@ -4,7 +4,8 @@ The schema is for the `repositories` package's SQLite data layer, consistent
 with [the architecture](./02_architecture.md). It uses reference tables for
 `department`, `course`, `resource_type`, and `booking_statuses`; operational
 records in `users`, `resources`, `session_slot`, `bookings`, and
-`booking_resource`; and a separate `audit_log` for change history.
+`booking_resource`; special-resource department/user access in
+`special_resource_access`; and a separate `audit_log` for change history.
 
 ## Entity relationship diagram
 
@@ -18,11 +19,13 @@ erDiagram
     COURSE }o--|| DEPARTMENT : references
     BOOKINGS }o--|| COURSE : references
     USERS }o--|| DEPARTMENT : references
+    SPECIAL_RESOURCE_ACCESS }o--|| DEPARTMENT : restricts
+    SPECIAL_RESOURCE_ACCESS }o--|| USERS : permits
     RESOURCES }o--|| RESOURCE_TYPE : references
     SESSION_SLOT }o--|| RESOURCES : references
     RESOURCE_CLOSURE o{--o| RESOURCES : references
     BOOKINGS }o--|| SESSION_SLOT : references
-    RESOURCES }o--|| DEPARTMENT : references
+    RESOURCES }o--o| DEPARTMENT : optionally references
     BOOKINGS }o--|| BOOKING_STATUSES : references
     USERS ||--o{ AUDIT_LOG : performs
     BOOKINGS o|--o{ AUDIT_LOG : records
@@ -44,7 +47,7 @@ erDiagram
         INTEGER resource_id PK
         INTEGER location_id FK
         INTEGER resource_type_id FK
-        INTEGER department_id FK
+        INTEGER department_id FK "nullable"
         VARCHAR(255) name
         INTEGER is_active
         INTEGER capacity
@@ -132,13 +135,18 @@ erDiagram
         TEXT change_summary
         DATETIME changed_at
     }
+
+    SPECIAL_RESOURCE_ACCESS {
+        INTEGER department_id PK, FK
+        INTEGER user_id PK, FK
+    }
 ```
 | Table | Group | Main function | Key relationships | Supports |
 |---|---|---|---|---|
 | `users` | People | Stores all system users (students, staff, managers); `user_type` drives permissions | Links to `department` and `course`; referenced by `bookings` as booker, attendee, or approver | Authorisation, department and course analytics |
 | `department` | People | Lookup of departments so names stay consistent | Referenced by `users`, `course`, and `resources` | Per-department demand and underuse |
 | `course` | People | Lookup of courses, each belonging to a department | Links to `department`; referenced by `users` and `bookings` | Course-level demand analysis |
-| `resources` | Resources | Central catalogue of everything bookable (rooms, labs, equipment, sessions), with status, capacity, owning department, and opening hours | Links to `locations`, `resource_type`, and `department`; referenced by `booking_resource` and `session_slot` | Availability checks, utilisation, most-booked resources |
+| `resources` | Resources | Central catalogue of everything bookable (rooms, labs, equipment, sessions), with status, capacity, optional owning department, and opening hours | Links to `locations` and `resource_type`, and optionally to `department`; referenced by `booking_resource` and `session_slot` | Availability checks, utilisation, most-booked resources |
 | `resource_type` | Resources | Lookup that classifies resources (room, lab, equipment, session) | Referenced by `resources` | Grouping analytics by type |
 | `locations` | Resources | Physical position of a resource: building, floor, room number, step-free access | Referenced by `resources` | Location-based usage, accessibility |
 | `bookings` | Bookings | One record per reservation: who, start and end, status, reason, cancellation time, approver, optional course and slot | Links to `users`, `booking_statuses`, `course`, and `session_slot`; parent of `booking_resource` | CRUD, clash checks, busiest times, cancellations, trends |
@@ -147,9 +155,14 @@ erDiagram
 | `booking_statuses` | Bookings | Lookup of allowed booking lifecycle states (`Booked`, `Cancelled`, `Attended`, `No-show`) | Referenced by `bookings` as `booking_status_id` | Status-transition enforcement, reporting consistency |
 | `resource_closure` | Bookings | Records closure dates globally (`resource_id` NULL) or per resource, with optional reason | Optional link to `resources`; checked by booking and slot triggers and used by `bookings_needing_attention` | Closure enforcement, operational alerts, holiday/maintenance planning |
 | `audit_log` | Governance | Immutable record of booking-related actions and who performed them | Linked to `users` (`actor_user_id`) and optionally `bookings` (`booking_id`) | Traceability, incident review, compliance evidence |
+| `special_resource_access` | Access control | Lists Students permitted to use resources belonging to special departments | Each row references one `department` and one `users` record; `(department_id, user_id)` is unique | Student create/update permission for special resources; cancellation follows existing permissions |
 
 `user_type` from `users` is constrained to `Student`, `Staff`, or `Manager`; `Manager` is
 the stored value for the Learning Resources Manager role.
+
+Resources may have no department (for example, shared study rooms). Department analytics
+group bookings by the resource's department and omit bookings for resources with no department
+from that grouping. Those bookings remain included in overall analytics and resource utilisation.
 
 The schema defines six views: `booking_report`, `seminar_analytics_report`,
 `seminar_analytics_masked`, `booking_export`, `bookings_needing_attention`, and
@@ -222,7 +235,7 @@ CREATE TABLE resources (
     resource_id INTEGER PRIMARY KEY,
     location_id INTEGER NOT NULL,
     resource_type_id INTEGER NOT NULL,
-    department_id INTEGER NOT NULL,
+    department_id INTEGER,
     name TEXT NOT NULL,
     is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
     capacity INTEGER NOT NULL CHECK (capacity > 0),
@@ -324,6 +337,16 @@ CREATE TABLE booking_resource (
         REFERENCES bookings (booking_id) ON DELETE CASCADE,
     FOREIGN KEY (resource_id)
         REFERENCES resources (resource_id) ON DELETE RESTRICT
+);
+
+CREATE TABLE special_resource_access (
+    department_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    PRIMARY KEY (department_id, user_id),
+    FOREIGN KEY (department_id)
+        REFERENCES department (department_id),
+    FOREIGN KEY (user_id)
+        REFERENCES users (user_id)
 );
 
 CREATE TABLE audit_log (

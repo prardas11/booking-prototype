@@ -55,6 +55,7 @@ class AnalyticsService:
         frame = BookingFrame.bookings_frame(self.analytics.fetch_analytics_rows(period))
         resources = self.resources.fetch_resources()
         closures = self.resources.fetch_closures(period)
+        departmental_bookings = frame[frame["department"].notna()]
         return AnalyticsReport(
             period=period,
             summary=UsageMetrics.summary(frame),
@@ -69,7 +70,7 @@ class AnalyticsService:
             trends=UsageMetrics.booking_trends(frame, "W"),
             pressure_weeks=UtilisationMetrics.pressure_weeks(frame, period),
             departments=PrivacyFilter.privacy_safe_group_summary(
-                frame, "department", self.departments.fetch_departments()
+                departmental_bookings, "department", self.departments.fetch_departments()
             ),
             courses=PrivacyFilter.privacy_safe_group_summary(
                 frame, "course", [*self.departments.fetch_courses(), NO_COURSE_LABEL]

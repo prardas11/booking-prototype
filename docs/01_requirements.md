@@ -30,6 +30,7 @@ audit.
 | | FR-18 | Exclude individual student and staff IDs from analytics and exports, and show department or course groups with fewer than five bookings as “suppressed”, not as zero. | Must |
 | **Access control** | FR-19 | Provide a simulated login using seeded users and enforce Student, Staff, and Learning Resources Manager permissions on every booking and analytics operation. | Must |
 | | FR-20 | Give Students create/read/update/cancel access only to their own bookings; give Staff create/read/update/cancel access to any booking and delete access to Cancelled bookings only; give Learning Resources Managers read-only access to bookings, analytics, and reports. | Must |
+| | FR-23 | Restrict bookings of special resources to students listed for that department. | Must |
 
 ## Non-functional requirements
 

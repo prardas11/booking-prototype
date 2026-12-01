@@ -37,11 +37,11 @@ def test_same_seed_generates_identical_counts_and_records(tmp_path):
             _counts(first)
             == _counts(second)
             == {
-                "department": 6,
+                "department": 7,
                 "course": 8,
                 "resource_type": 5,
-                "locations": 12,
-                "resources": 12,
+                "locations": 13,
+                "resources": 13,
                 "session_slot": 240,
                 "users": 200,
                 "bookings": 3000,
@@ -74,6 +74,99 @@ def test_same_seed_generates_identical_counts_and_records(tmp_path):
     finally:
         first.close()
         second.close()
+
+
+def test_br37_seed_includes_bio_labs_access_and_an_unlisted_student(tmp_path):
+    connection = _seed_database(tmp_path / "special-access.db")
+    try:
+        assert connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM special_resource_access access
+            JOIN department department ON department.department_id = access.department_id
+            WHERE department.department_name = 'Bio labs'
+            """
+        ).fetchone()[0] == 3
+        assert connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM resources resource
+            JOIN department department ON department.department_id = resource.department_id
+            WHERE department.department_name = 'Bio labs'
+            """
+        ).fetchone()[0] == 4
+        assert connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM users student
+            WHERE student.user_type = 'Student'
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM special_resource_access access
+                  WHERE access.user_id = student.user_id
+              )
+            """
+        ).fetchone()[0] > 0
+        assert connection.execute("SELECT COUNT(*) FROM bookings").fetchone()[0] == 3000
+        assert connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM bookings booking
+            JOIN booking_statuses status
+              ON status.booking_status_id = booking.booking_status_id
+            WHERE status.booking_status_text = 'Cancelled'
+            """
+        ).fetchone()[0] == 300
+    finally:
+        connection.close()
+
+
+def test_fr23_seeded_study_rooms_are_undepartmentalised_and_labs_are_departmental(tmp_path):
+    connection = _seed_database(tmp_path / "departmental-resources.db")
+    try:
+        study_rooms = connection.execute(
+            """
+            SELECT department_id
+            FROM resources
+            WHERE name LIKE 'Study Room%'
+            """
+        ).fetchall()
+        assert len(study_rooms) == 3
+        assert all(row["department_id"] is None for row in study_rooms)
+
+        lab_departments = connection.execute(
+            """
+            SELECT department.department_name
+            FROM resources resource
+            JOIN department department ON department.department_id = resource.department_id
+            WHERE resource.name LIKE 'Computer Lab%'
+            ORDER BY resource.name
+            """
+        ).fetchall()
+        assert len(lab_departments) == 3
+        assert all(row["department_name"] == "Bio labs" for row in lab_departments)
+
+        special_resource = connection.execute(
+            """
+            SELECT department.department_name
+            FROM resources resource
+            JOIN department department ON department.department_id = resource.department_id
+            WHERE resource.name = 'Bio Lab 1'
+            """
+        ).fetchone()
+        assert special_resource["department_name"] == "Bio labs"
+        assert connection.execute("SELECT COUNT(*) FROM bookings").fetchone()[0] == 3000
+        assert connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM bookings booking
+            JOIN booking_statuses status
+              ON status.booking_status_id = booking.booking_status_id
+            WHERE status.booking_status_text = 'Cancelled'
+            """
+        ).fetchone()[0] == 300
+    finally:
+        connection.close()
 
 
 def test_seeded_bookings_have_no_active_conflicts(tmp_path):

@@ -22,6 +22,24 @@ class PrivacyFilter:
         groups: list[str] | None = None,
     ) -> pd.DataFrame:
         """Active and cancelled bookings per department or course, small groups suppressed (FR-22)."""
+        if frame.empty:
+            columns = [
+                group_by,
+                "total_bookings",
+                "active_bookings",
+                "cancelled_bookings",
+            ]
+            if groups is None:
+                return pd.DataFrame(columns=columns)
+            return pd.DataFrame(
+                {
+                    group_by: groups,
+                    "total_bookings": config.SUPPRESSED_LABEL,
+                    "active_bookings": config.SUPPRESSED_LABEL,
+                    "cancelled_bookings": config.SUPPRESSED_LABEL,
+                }
+            )
+
         grouped = frame.groupby(group_by)
         counts = pd.DataFrame(
             {

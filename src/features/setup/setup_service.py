@@ -17,7 +17,7 @@ class SetupService:
         return Database(self.db_path).connect()
 
     def ensure_database(self, student_dataset_path: Path) -> None:
-        """Prepare schema v6 and load the configured Warwick directory once."""
+        """Prepare the current schema and load the configured Warwick directory once."""
         if not self.db_path.exists():
             Seeder.seed_database(self.db_path)
         dataset_path = Path(student_dataset_path)
@@ -33,9 +33,8 @@ class SetupService:
         database = Database(self.db_path)
         connection = database.connect()
         try:
-            database.migrate(connection)
-            if connection.execute("PRAGMA user_version").fetchone()[0] in (3, 4, 5):
-                database.migrate(connection)
+            while database.migrate(connection):
+                pass
             users = UserRepository(connection)
             if users.count_warwick_people() == 0 or users.count_warwick_nonstudents() == 0:
                 Seeder.load_warwick_people(connection, dataset_path)

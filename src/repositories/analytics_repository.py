@@ -28,7 +28,7 @@ class AnalyticsRepository:
             JOIN resources r ON r.resource_id = br.resource_id
             JOIN resource_type rt ON rt.resource_type_id = r.resource_type_id
             JOIN users attendee ON attendee.user_id = COALESCE(b.booked_for_user_id, b.user_id)
-            JOIN department d ON d.department_id = attendee.department_id
+            LEFT JOIN department d ON d.department_id = r.department_id
             LEFT JOIN course bc ON bc.course_id = b.course_id
             LEFT JOIN course ac ON ac.course_id = attendee.course_id
             WHERE b.booking_date BETWEEN ? AND ?

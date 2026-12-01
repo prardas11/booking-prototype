@@ -49,6 +49,10 @@ These rules define the expected behavior that the pytest suite should verify.
 - **BR-35:** A course booking on a session slot takes the whole slot: it requires the slot to have no other active booking, and blocks all other active bookings while it is active.
 - **BR-36:** A booking records who made it (`user_id`) and, optionally, who it is for (`booked_for_user_id`); only Staff may book for someone else. A slot attendee is the person it is for.
 
+## Special resource access
+
+- **BR-37:** A resource is special when its department has at least one row in `special_resource_access`. A Student may create or update a booking on a special resource only when a row exists for that Student's `user_id` and the resource's `department_id`. This restriction does not block cancellation; existing cancellation permissions still apply. Staff and Learning Resources Managers are not restricted by this table. Read access is unchanged. The rule applies to booking creation and updates, and database triggers on `booking_resource` insertion and resource updates reject unauthorized Student actions that bypass the service. Resources whose department has no `special_resource_access` rows follow the existing rules. The table contains one unique row per `(department_id, user_id)` pair with both columns required.
+
 ## Deletion
 
 - **BR-24:** Only Staff may delete a booking, and the booking must have Cancelled status.
@@ -80,3 +84,4 @@ These rules define the expected behavior that the pytest suite should verify.
 - Manager export permission follows the Manager's agreed read-only access to reports; Students and Staff do not run analytics or export reports.
 - Staff deletion is limited to Cancelled bookings, as confirmed for this rule set, overriding the broader “any booking” permission in the earlier requirements.
 - A successful delete retains an audit_log row for the deleted booking, even if the database represents its booking reference as nullable after deletion.
+- Whether Staff and Learning Resources Managers should also need explicit access rows for special resources is an open question; the current rule leaves them unrestricted.
