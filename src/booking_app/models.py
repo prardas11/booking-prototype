@@ -28,6 +28,34 @@ class User:
 
 
 @dataclass(frozen=True)
+class WarwickStudent:
+    student_id: str
+    email: str
+    first_name: str
+    last_name: str
+    department_code: str
+    course_code: str
+    year_of_study: int
+    enrolment_status: str
+    department_id: int
+    course_id: int
+
+
+@dataclass(frozen=True)
+class WarwickPerson:
+    institutional_id: str
+    email: str
+    first_name: str
+    last_name: str
+    role: Role
+    department_code: str
+    course_code: str | None
+    active: bool
+    department_id: int
+    course_id: int | None
+
+
+@dataclass(frozen=True)
 class Resource:
     resource_id: int
     name: str

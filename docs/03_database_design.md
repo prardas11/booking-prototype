@@ -36,6 +36,8 @@ erDiagram
         VARCHAR(255) user_phone
         VARCHAR(255) user_type
         INTEGER course_id FK "nullable"
+        VARCHAR(255) warwick_person_id FK "nullable"
+        TEXT password_hash "nullable for demo accounts"
     }
 
     RESOURCES {
@@ -153,6 +155,12 @@ The schema defines six views: `booking_report`, `seminar_analytics_report`,
 `seminar_analytics_masked`, `booking_export`, `bookings_needing_attention`, and
 `bookings_without_resource`.
 
+The `warwick_people` directory table stores the trusted identity, email, active
+status and role used during account registration. The registration flow never
+accepts a role from the user; it copies the role from this directory record.
+Local passwords are newly chosen at registration and stored only as scrypt
+hashes. Seeded demo users remain separate accounts without password hashes.
+
 
 
 ## SQLite schema and indexes
@@ -180,12 +188,15 @@ CREATE TABLE course (
 CREATE TABLE users (
     user_id INTEGER PRIMARY KEY,
     department_id INTEGER NOT NULL,
-    user_institutional_id TEXT NOT NULL UNIQUE,  -- prefix matches user_type: STU/STF/MGR + 6 digits
+    user_institutional_id TEXT NOT NULL UNIQUE,  -- seeded demo ID or registered Warwick ID
     user_display_name TEXT NOT NULL,
     user_email TEXT NOT NULL COLLATE NOCASE UNIQUE,
     user_phone TEXT,
     user_type TEXT NOT NULL CHECK (user_type IN ('Student', 'Staff', 'Manager')),
     course_id INTEGER,
+    password_hash TEXT,                         -- scrypt hash for registered Warwick accounts
+    warwick_person_id TEXT UNIQUE,              -- NULL for seeded demo accounts
+    student_id TEXT UNIQUE,                     -- NULL for demo and non-student accounts
     FOREIGN KEY (department_id)
         REFERENCES department (department_id) ON DELETE RESTRICT,
     FOREIGN KEY (course_id)
@@ -435,8 +446,9 @@ Time and connections:
 
 Data-quality rules are also enforced in the database:
 
-- `users.user_institutional_id` must match its role (`STU`, `STF` or `MGR` plus
-  six digits), and `user_email` is unique ignoring case,
+- seeded demo `users.user_institutional_id` values use `STU`, `STF` or `MGR`
+  plus six digits; registered students use their seven-digit Warwick student ID,
+  stored uniquely in `users.student_id`, and `user_email` is unique ignoring case,
 - `booking_resource.quantity` cannot exceed `resources.capacity`
   (`quantity_exceeds_capacity`), and `resources.capacity` cannot exceed the
   type's `resource_max_capacity` (`capacity_exceeds_type_maximum`),
@@ -466,6 +478,16 @@ course reports must suppress groups with fewer than five bookings as
 `seminar_analytics_masked` applies that rule to `seminar_analytics_report`;
 reports shown to users should read the masked view. Weeks are Monday-start
 (`week_start`), and `total_booked_minutes` counts non-cancelled bookings only.
+
+## Warwick student registration (schema v5)
+
+Schema v5 adds the `warwick_students` roster table, unique nullable
+`users.student_id`, nullable scrypt `users.password_hash`, database-backed
+`auth_login_attempts`, and `REGISTER`/`LOGIN_FAILED` audit actions. Migration
+`v4_to_v5.sql` preserves existing demo accounts and booking data. Registration
+requires a roster entry marked `current`; the roster's department and course
+codes resolve to the existing `department` and `course` records. The repository's
+default roster is synthetic and must not be used to verify real identities.
 
 ## Assumptions
 

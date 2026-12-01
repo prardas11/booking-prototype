@@ -10,7 +10,7 @@ _RESOURCE_TYPES = (
     ("Group-work Space", 20),
 )
 _BOOKING_STATUSES = ("Booked", "Cancelled", "Attended", "No-show")
-_CURRENT_TABLES = {
+_V4_TABLES = {
     "department",
     "course",
     "users",
@@ -24,6 +24,8 @@ _CURRENT_TABLES = {
     "booking_resource",
     "audit_log",
 }
+_V5_TABLES = _V4_TABLES | {"warwick_students", "auth_login_attempts"}
+_CURRENT_TABLES = _V5_TABLES | {"warwick_people"}
 _LEGACY_TABLES = {
     "departments",
     "courses",
@@ -68,18 +70,35 @@ def check_foreign_keys(connection: sqlite3.Connection) -> None:
 
 def migrate_database(connection: sqlite3.Connection) -> bool:
     tables = _existing_tables(connection)
-    if _CURRENT_TABLES <= tables:
+    version = connection.execute("PRAGMA user_version").fetchone()[0]
+    if version == 6 and _CURRENT_TABLES <= tables:
         return False
 
-    if not _LEGACY_TABLES <= tables:
+    if version == 5 and _V5_TABLES <= tables:
+        migration_path = Path(__file__).with_name("migrations").joinpath("v5_to_v6.sql")
+        connection.executescript(migration_path.read_text(encoding="utf-8"))
+        check_foreign_keys(connection)
+        return True
+
+    if _V4_TABLES <= tables and version in (3, 4):
+        migration_path = Path(__file__).with_name("migrations").joinpath("v4_to_v5.sql")
+        connection.executescript(migration_path.read_text(encoding="utf-8"))
+        check_foreign_keys(connection)
+        return True
+
+    if _LEGACY_TABLES <= tables:
+        migration_path = Path(__file__).with_name("migrations").joinpath("v1_to_v3.sql")
+        connection.executescript(migration_path.read_text(encoding="utf-8"))
+        check_foreign_keys(connection)
+        return True
+
+    if not _CURRENT_TABLES <= tables:
         raise sqlite3.DatabaseError(
             "Database schema is neither current nor recognized legacy schema"
         )
-
-    migration_path = Path(__file__).with_name("migrations").joinpath("v1_to_v3.sql")
-    connection.executescript(migration_path.read_text(encoding="utf-8"))
-    check_foreign_keys(connection)
-    return True
+    raise sqlite3.DatabaseError(
+        f"Unsupported database schema version {version}; expected version 6"
+    )
 
 
 def initialize_database(connection: sqlite3.Connection) -> None:

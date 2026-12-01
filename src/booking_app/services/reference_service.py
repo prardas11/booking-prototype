@@ -20,7 +20,7 @@ def list_courses(connection: repositories.Connection) -> list[str]:
 
 def list_login_users(connection: repositories.Connection) -> list[User]:
     """Seeded synthetic accounts offered on the simulated login."""
-    return repositories.fetch_users(connection)
+    return repositories.fetch_demo_users(connection)
 
 
 def list_students(connection: repositories.Connection) -> list[User]:

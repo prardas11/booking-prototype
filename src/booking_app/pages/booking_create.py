@@ -1,0 +1,267 @@
+"""Availability-aware booking creation screen."""
+
+from datetime import date, datetime
+
+import streamlit as st
+
+from booking_app import ui
+from booking_app.models import ACTIVE_STATUSES, BookingFilters, BookingInput, User
+from booking_app.viewmodels import auth_view_model, booking_view_model
+
+
+def _resource_label(resource) -> str:
+    return f"{resource.name} · {resource.resource_type} · seats {resource.capacity}"
+
+
+def _unowned_intervals(
+    busy: list[tuple[str, str]],
+    owned_intervals: list[tuple[int, int]],
+) -> list[tuple[str, str]]:
+    result = []
+    for start_text, end_text in busy:
+        start = booking_view_model.minutes_from_time(start_text)
+        end = booking_view_model.minutes_from_time(end_text)
+        cursor = start
+        for owned_start, owned_end in sorted(owned_intervals):
+            if owned_end <= cursor or owned_start >= end:
+                continue
+            if owned_start > cursor:
+                result.append(
+                    (
+                        booking_view_model.time_from_minutes(cursor),
+                        booking_view_model.time_from_minutes(owned_start),
+                    )
+                )
+            cursor = max(cursor, owned_end)
+            if cursor >= end:
+                break
+        if cursor < end:
+            result.append(
+                (
+                    booking_view_model.time_from_minutes(cursor),
+                    booking_view_model.time_from_minutes(end),
+                )
+            )
+    return result
+
+
+def _render_availability(
+    connection,
+    user: User,
+    resource_id: int,
+    busy: list[tuple[str, str]],
+    resource_name: str,
+    day: date,
+) -> None:
+    if not busy:
+        st.success(
+            f"{resource_name} is free all day on {ui.format_date(day)}.",
+            icon="✅",
+        )
+        return
+
+    st.warning(
+        f"**{resource_name} has booked times on {ui.format_date(day)}.**",
+        icon="⛔",
+    )
+    visible_bookings = [
+        booking
+        for booking in booking_view_model.search_bookings(
+            connection,
+            user,
+            BookingFilters(
+                start_date=day,
+                end_date=day,
+                resource_id=resource_id,
+            ),
+        )
+        if booking.status in ACTIVE_STATUSES
+    ]
+    visible_bookings.sort(key=lambda booking: (booking.start_time, booking.end_time))
+    owned_intervals = [
+        (to_minutes(booking.start_time), to_minutes(booking.end_time))
+        for booking in visible_bookings
+        if auth_view_model.owns_booking(user, booking)
+    ]
+
+    for booking in visible_bookings:
+        if booking.user_id == user.user_id:
+            owner_label = "Booked by you"
+        elif booking.attendee_user_id == user.user_id:
+            owner_label = "Booked for you"
+        else:
+            owner_label = "Booked by another user"
+        start = ui.format_time(booking.start_time)
+        end = ui.format_time(booking.end_time)
+        with st.container(border=True):
+            st.markdown(f"**{owner_label}** · {start}–{end}")
+            if auth_view_model.owns_booking(user, booking):
+                if st.button(
+                    f"🧾 Manage booking #{booking.booking_id}",
+                    key=f"busy_booking_{booking.booking_id}",
+                    help="Open this booking in Manage bookings.",
+                ):
+                    ui.navigate_to_booking(
+                        booking.booking_id,
+                        mode="modify",
+                        tab="Active bookings",
+                    )
+
+    if user.role == "Student":
+        for start, end in _unowned_intervals(busy, owned_intervals):
+            st.info(
+                f"Booked by another user · {ui.format_time(start)}–"
+                f"{ui.format_time(end)}"
+            )
+
+
+def render_booking_create_page(connection, user: User) -> None:
+    ui.page_header(
+        "New booking",
+        "Choose an available resource and time. Required fields are marked *.",
+        icon="➕",
+    )
+    ui.show_flash()
+    if not auth_view_model.access_for(user).can_create_booking:
+        st.error("Your role cannot create bookings.", icon="🚫")
+        return
+
+    success = st.session_state.get("create_success")
+    if success:
+        st.success(f"Booking #{success['booking_id']} created successfully.", icon="✅")
+        st.markdown(
+            f"**{success['resource_name']}** · {success['date']} · "
+            f"{success['start']}–{success['end']}"
+        )
+        open_booking, create_another = st.columns(2)
+        if open_booking.button(
+            "🧾 View booking",
+            key="created_booking_view",
+            width="stretch",
+        ):
+            ui.navigate_to_booking(
+                success["booking_id"],
+                mode="view",
+                tab="Active bookings",
+            )
+        if create_another.button(
+            "➕ Create another booking",
+            key="create_another",
+            type="primary",
+            width="stretch",
+        ):
+            st.session_state.pop("create_success", None)
+            for key in (
+                "create_resource",
+                "create_date",
+                "create_start",
+                "create_end",
+                "create_for",
+                "create_reason",
+            ):
+                st.session_state.pop(key, None)
+            st.rerun()
+        return
+
+    resources = booking_view_model.resources(connection, active_only=True)
+    now = datetime.now()
+    today = now.date()
+    with st.container(border=True):
+        st.caption(
+            "Bookings run 08:00–20:00 in 30-minute steps, for 30 minutes to 4 hours, "
+            "from today up to six months ahead. Only free times are offered."
+        )
+        col1, col2 = st.columns(2)
+        resource = col1.selectbox(
+            "🏫 Resource *",
+            resources,
+            format_func=_resource_label,
+            key="create_resource",
+        )
+        booking_date = col2.date_input(
+            "📅 Date *",
+            value=today,
+            min_value=today,
+            max_value=booking_view_model.latest_bookable_date(today),
+            format="DD/MM/YYYY",
+            key="create_date",
+        )
+        col2.caption(f"Selected date: {ui.format_date(booking_date)}")
+
+        busy = booking_view_model.busy_intervals(
+            connection, resource.resource_id, booking_date
+        )
+        _render_availability(
+            connection, user, resource.resource_id, busy, resource.name, booking_date
+        )
+        earliest = None
+        if booking_date == today:
+            minute = now.hour * 60 + now.minute
+            earliest = booking_view_model.round_up_to_slot(minute)
+        starts = booking_view_model.available_start_times(busy, earliest)
+        if not starts:
+            st.error(
+                "No free times left on this day. Choose another date or resource.",
+                icon="⛔",
+            )
+            return
+
+        col3, col4 = st.columns(2)
+        start = col3.selectbox(
+            "🕒 Start time *",
+            starts,
+            key="create_start",
+            format_func=ui.format_time,
+        )
+        end = col4.selectbox(
+            "🕒 End time *",
+            booking_view_model.available_end_times(start, busy),
+            key="create_end",
+            format_func=ui.format_time,
+        )
+        booked_for = None
+        if auth_view_model.access_for(user).can_book_for_others:
+            students = booking_view_model.students(connection)
+            booked_for = st.selectbox(
+                "👤 Book for",
+                [None, *students],
+                format_func=lambda student: (
+                    "Myself"
+                    if student is None
+                    else f"{student.display_name} ({student.institutional_id})"
+                ),
+                help="Staff can make a booking on behalf of a student.",
+                key="create_for",
+            )
+        reason = st.text_area("📝 Reason for booking *", max_chars=200, key="create_reason")
+        submitted = st.button(
+            "➕ Create booking", type="primary", key="create_submit", width="stretch"
+        )
+
+    if not submitted:
+        return
+
+    try:
+        booking = booking_view_model.create_booking(
+            connection,
+            user,
+            BookingInput(
+                resource_id=resource.resource_id,
+                booking_date=booking_date,
+                start_time=start,
+                end_time=end,
+                reason=reason,
+                booked_for_user_id=booked_for.user_id if booked_for else None,
+            ),
+        )
+    except Exception as error:  # noqa: BLE001 - shown to the user
+        ui.show_error(error)
+    else:
+        st.session_state["create_success"] = {
+            "booking_id": booking.booking_id,
+            "resource_name": booking.resource_name,
+            "date": ui.format_date(booking.booking_date),
+            "start": ui.format_time(booking.start_time),
+            "end": ui.format_time(booking.end_time),
+        }
+        st.rerun()

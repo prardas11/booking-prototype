@@ -19,10 +19,24 @@ _TITLES = {
     "department_demand": "Demand by department",
     "course_demand": "Demand by course",
 }
+_ICONS = {
+    "resource_utilisation": "📈",
+    "resource_frequency": "🏆",
+    "cancellations": "↩️",
+    "weekly_demand": "📆",
+    "busiest_days": "📅",
+    "busiest_times": "🕒",
+    "department_demand": "🏢",
+    "course_demand": "📚",
+}
 
 
 def render_reports_page(connection, user: User) -> None:
-    st.title("Reports")
+    ui.page_header(
+        "Reports",
+        "View and download privacy-safe summaries for the selected period.",
+        icon="📄",
+    )
     if not auth.can_export(user):
         st.error("Reports are available to the Learning Resources Manager only.", icon="🚫")
         return
@@ -35,7 +49,8 @@ def render_reports_page(connection, user: User) -> None:
     stamp = f"{period.start:%Y%m%d}-{period.end:%Y%m%d}"
 
     st.caption(
-        f"{period.start:%d %b %Y} – {period.end:%d %b %Y}. Exports contain no student or "
+        f"{ui.format_date(period.start)} – {ui.format_date(period.end)}. "
+        "Exports contain no student or "
         f"staff IDs or names; groups under {config.SUPPRESSION_THRESHOLD} bookings show "
         f"“{config.SUPPRESSED_LABEL}”."
     )
@@ -44,22 +59,29 @@ def render_reports_page(connection, user: User) -> None:
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         for name, table in tables.items():
             archive.writestr(f"{name}_{stamp}.csv", table.to_csv(index=False))
-    st.download_button(
-        "Download all reports (ZIP of CSV files)",
-        buffer.getvalue(),
-        file_name=f"booking_reports_{stamp}.zip",
-        mime="application/zip",
-        type="primary",
-    )
+    with st.container(border=True):
+        st.subheader("📦 Export reports")
+        st.download_button(
+            "📦 Download all reports (ZIP of CSV files)",
+            buffer.getvalue(),
+            file_name=f"booking_reports_{stamp}.zip",
+            mime="application/zip",
+            type="primary",
+        )
 
     for name, table in tables.items():
-        st.subheader(_TITLES[name])
+        st.subheader(f"{_ICONS[name]} {_TITLES[name]}")
         if table.empty:
             st.info("No data for this period.")
             continue
-        st.dataframe(table, hide_index=True, width="stretch")
+        display_table = table.copy()
+        if "week_start" in display_table:
+            display_table["week_start"] = display_table["week_start"].map(ui.format_date)
+        if "time" in display_table:
+            display_table["time"] = display_table["time"].map(ui.format_time)
+        st.dataframe(display_table, hide_index=True, width="stretch")
         st.download_button(
-            f"Download {_TITLES[name].lower()} (CSV)",
+            f"⬇️ Download {_TITLES[name].lower()} (CSV)",
             table.to_csv(index=False).encode("utf-8"),
             file_name=f"{name}_{stamp}.csv",
             mime="text/csv",
