@@ -5,7 +5,7 @@ requires-python = ">=3.11"
 dependencies = [
     "pandas>=2.2",
     "matplotlib>=3.9",
-    "streamlit>=1.37",
+    "streamlit>=1.50",  # app uses width="stretch" and other 1.50+ features
 ]
 
 [project.optional-dependencies]

@@ -49,6 +49,10 @@ These rules define the expected behavior that the pytest suite should verify.
 - **BR-35:** A course booking on a session slot takes the whole slot: it requires the slot to have no other active booking, and blocks all other active bookings while it is active.
 - **BR-36:** A booking records who made it (`user_id`) and, optionally, who it is for (`booked_for_user_id`); only Staff may book for someone else. A slot attendee is the person it is for.
 
+## Special resource access
+
+- **BR-37:** A resource is special when its department has at least one row in `special_resource_access`. A Student may create or update a booking on a special resource only when a row exists for that Student's `user_id` and the resource's `department_id`. This restriction does not block cancellation; existing cancellation permissions still apply. Staff and Learning Resources Managers are not restricted by this table. Read access is unchanged. The rule applies to booking creation and updates, and database triggers on `booking_resource` insertion and resource updates reject unauthorized Student actions that bypass the service. Resources whose department has no `special_resource_access` rows follow the existing rules. The table contains one unique row per `(department_id, user_id)` pair with both columns required.
+
 ## Deletion
 
 - **BR-24:** Only Staff may delete a booking, and the booking must have Cancelled status.
@@ -64,6 +68,8 @@ These rules define the expected behavior that the pytest suite should verify.
 - **BR-28:** The cancellation rate for a period is the number of cancelled bookings divided by all bookings in that period.
 - **BR-29:** Analytics and exports must never show an individual Student or Staff institutional ID or display name.
 - **BR-30:** A department or course group with fewer than five bookings must be displayed as “suppressed,” never as zero.
+- **BR-38:** The no-show rate for a group and period covers student bookings only (the attendee is a Student, whether they booked it or Staff booked it for them). It is the number of No-show bookings divided by the past bookings with attendance recorded (Attended or No-show). Past bookings still marked Booked count as “not recorded” and are left out of the rate. A resource type, department or course with fewer than five recorded bookings, including none, shows “suppressed” in every figure.
+- **BR-39:** Demand for a special-access resource (BR-37) in a period is its active bookings attended by Students divided by the number of Students listed for its department. Staff bookings are left out, and a department with no listed Students has 0 bookings per student. Unlike BR-30 and BR-38, these figures are shown for every department, however few Students are listed.
 
 ## Design rationale
 
@@ -72,6 +78,8 @@ These rules define the expected behavior that the pytest suite should verify.
 - Restricting deletion to Cancelled bookings preserves active reservations and historical demand; audit rows make successful changes traceable even when a booking is deleted.
 - The strict overlap comparison permits back-to-back use of a resource, and excluding the updated booking prevents a false self-conflict.
 - Utilisation and cancellation formulas follow the agreed definitions, while identifier exclusion and small-group suppression reduce disclosure risk in reports.
+- No-shows are reported by group rather than by student: the Manager can see where booked resources go unused and act on it (reminders, booking limits, releasing unclaimed bookings) without singling out individuals. Unrecorded attendance is kept out of the rate so that missing records are not mistaken for misuse.
+- Special-access demand is shown per listed student, so a resource open to a few students is compared fairly with one open to many; the list size is shown as a count only, never as names. Small lists are deliberately not suppressed, so the Manager can see every special department; the privacy review records this as an accepted risk.
 
 ## Assumptions
 
@@ -80,3 +88,4 @@ These rules define the expected behavior that the pytest suite should verify.
 - Manager export permission follows the Manager's agreed read-only access to reports; Students and Staff do not run analytics or export reports.
 - Staff deletion is limited to Cancelled bookings, as confirmed for this rule set, overriding the broader “any booking” permission in the earlier requirements.
 - A successful delete retains an audit_log row for the deleted booking, even if the database represents its booking reference as nullable after deletion.
+- Whether Staff and Learning Resources Managers should also need explicit access rows for special resources is an open question; the current rule leaves them unrestricted.

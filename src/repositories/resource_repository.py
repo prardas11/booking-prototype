@@ -17,7 +17,7 @@ class ResourceRepository:
                    r.weekend_open, r.is_active
             FROM resources r
             JOIN resource_type rt ON rt.resource_type_id = r.resource_type_id
-            JOIN department d ON d.department_id = r.department_id
+            LEFT JOIN department d ON d.department_id = r.department_id
         """
         if active_only:
             sql += " WHERE r.is_active = 1"
@@ -50,3 +50,58 @@ class ResourceRepository:
                 (period.start.isoformat(), period.end.isoformat()),
             )
         ]
+
+    def insert_special_resource_access(self, department_id: int, user_id: int) -> None:
+        """Grant a user access to resources in a special department."""
+        self.connection.execute(
+            """
+            INSERT INTO special_resource_access (department_id, user_id)
+            VALUES (?, ?)
+            """,
+            (department_id, user_id),
+        )
+
+    def delete_special_resource_access(self, department_id: int, user_id: int) -> None:
+        """Revoke a user's access to resources in a special department."""
+        self.connection.execute(
+            """
+            DELETE FROM special_resource_access
+            WHERE department_id = ? AND user_id = ?
+            """,
+            (department_id, user_id),
+        )
+
+    def is_special_resource(self, resource_id: int) -> bool:
+        """Return whether the resource's department has special-access entries."""
+        return bool(
+            self.connection.execute(
+                """
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM resources resource
+                    JOIN special_resource_access access
+                      ON access.department_id = resource.department_id
+                    WHERE resource.resource_id = ?
+                )
+                """,
+                (resource_id,),
+            ).fetchone()[0]
+        )
+
+    def student_has_access(self, user_id: int, resource_id: int) -> bool:
+        """Return whether a user is listed for this resource's department."""
+        return bool(
+            self.connection.execute(
+                """
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM resources resource
+                    JOIN special_resource_access access
+                      ON access.department_id = resource.department_id
+                    WHERE resource.resource_id = ?
+                      AND access.user_id = ?
+                )
+                """,
+                (resource_id, user_id),
+            ).fetchone()[0]
+        )

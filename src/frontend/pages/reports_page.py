@@ -19,6 +19,8 @@ _TITLES = {
     "busiest_times": "Busiest start times",
     "department_demand": "Demand by department",
     "course_demand": "Demand by course",
+    "no_show_rates": "No-show rate by group",
+    "special_access_demand": "Special-access resource demand",
 }
 _ICONS = {
     "resource_utilisation": ":material/bar_chart:",
@@ -29,6 +31,8 @@ _ICONS = {
     "busiest_times": ":material/schedule:",
     "department_demand": ":material/apartment:",
     "course_demand": ":material/school:",
+    "no_show_rates": ":material/person_off:",
+    "special_access_demand": ":material/lock:",
 }
 
 

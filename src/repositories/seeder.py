@@ -10,6 +10,7 @@ from config import CLOSING_TIME, OPENING_TIME
 from models.user import Role, WarwickPerson, WarwickStudent
 from repositories.database import Database
 from repositories.department_repository import DepartmentRepository
+from repositories.resource_repository import ResourceRepository
 from repositories.user_repository import UserRepository
 
 
@@ -27,6 +28,15 @@ DEPARTMENTS = (
     "Health and Life Sciences",
     "Social Sciences",
 )
+SPECIAL_DEPARTMENTS = ("Computing labs", "Bio labs", "Chemistry labs", "Physics labs")
+# Students listed for each special department (BR-37); sizes differ so the
+# special-access analytics have something to compare.
+SPECIAL_ACCESS_STUDENTS = {
+    "Computing labs": 40,
+    "Bio labs": 30,
+    "Chemistry labs": 25,
+    "Physics labs": 12,
+}
 
 COURSES = (
     ("Applied Science", "Applied Sciences"),
@@ -60,6 +70,12 @@ RESOURCES = (
     ("Academic Support Session 2", "Academic Support Session", 1),
     ("Group-work Space 1", "Group-work Space", 8),
     ("Group-work Space 2", "Group-work Space", 10),
+)
+SPECIAL_RESOURCES = (
+    ("Bio Lab 1", "Computer Lab", 20, "Bio labs"),
+    ("Fume Hood Bay 1", "Specialist Equipment", 4, "Chemistry labs"),
+    ("Spectrometer Suite", "Specialist Equipment", 2, "Chemistry labs"),
+    ("Optics Bench 1", "Specialist Equipment", 3, "Physics labs"),
 )
 
 BOOKING_REASONS = (
@@ -492,7 +508,7 @@ class Seeder:
         Seeder._insert_reference_data(connection)
         connection.executemany(
             "INSERT INTO department (department_name) VALUES (?)",
-            ((department,) for department in DEPARTMENTS),
+            ((department,) for department in (*DEPARTMENTS, *SPECIAL_DEPARTMENTS)),
         )
         department_ids = {
             row["department_name"]: row["department_id"]
@@ -529,7 +545,7 @@ class Seeder:
             )
             locations.append(cursor.lastrowid)
 
-        departments = list(department_ids.values())
+        departments = [department_ids[department] for department in DEPARTMENTS]
         connection.executemany(
             """
             INSERT INTO resources (
@@ -542,7 +558,11 @@ class Seeder:
                 (
                     locations[index],
                     resource_type_ids[resource_type],
-                    departments[index % len(departments)],
+                    None
+                    if name.startswith("Study Room")
+                    else department_ids["Computing labs"]
+                    if resource_type == "Computer Lab"
+                    else departments[index % len(departments)],
                     name,
                     capacity,
                     OPENING_TIME,
@@ -551,6 +571,34 @@ class Seeder:
                 for index, (name, resource_type, capacity) in enumerate(RESOURCES)
             ),
         )
+        for index, (name, resource_type, capacity, department) in enumerate(SPECIAL_RESOURCES):
+            cursor = connection.execute(
+                """
+                INSERT INTO locations (
+                    location_name, location_type, floor, room_num, step_free_access
+                )
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                ("Science Building", "Room", 1, f"B{101 + index}", 1),
+            )
+            connection.execute(
+                """
+                INSERT INTO resources (
+                    location_id, resource_type_id, department_id, name, capacity,
+                    weekend_open, open_time, close_time
+                )
+                VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+                """,
+                (
+                    cursor.lastrowid,
+                    resource_type_ids[resource_type],
+                    department_ids[department],
+                    name,
+                    capacity,
+                    OPENING_TIME,
+                    CLOSING_TIME,
+                ),
+            )
 
     @staticmethod
     def _insert_users(connection: sqlite3.Connection, rng: random.Random) -> list[int]:
@@ -649,8 +697,33 @@ class Seeder:
     def _booking_resource_ids(connection: sqlite3.Connection) -> list[int]:
         return [
             row["resource_id"]
-            for row in connection.execute("SELECT resource_id FROM resources ORDER BY resource_id")
+            for row in connection.execute(
+                "SELECT resource_id FROM resources ORDER BY resource_id"
+            )
         ]
+
+    @staticmethod
+    def _insert_special_resource_access(connection: sqlite3.Connection) -> None:
+        """List a different block of students for each special department."""
+        repository = ResourceRepository(connection)
+        offset = 0
+        for department, count in SPECIAL_ACCESS_STUDENTS.items():
+            department_id = connection.execute(
+                "SELECT department_id FROM department WHERE department_name = ?",
+                (department,),
+            ).fetchone()["department_id"]
+            for row in connection.execute(
+                """
+                SELECT user_id
+                FROM users
+                WHERE user_type = 'Student'
+                ORDER BY user_id
+                LIMIT ? OFFSET ?
+                """,
+                (count, offset),
+            ).fetchall():
+                repository.insert_special_resource_access(department_id, row["user_id"])
+            offset += count
 
     @staticmethod
     def _insert_session_slots(
@@ -810,6 +883,7 @@ class Seeder:
             Seeder._insert_lookups_and_resources(connection)
             session_slots_by_resource = Seeder._insert_session_slots(connection)
             bookable_user_ids = Seeder._insert_users(connection, rng)
+            Seeder._insert_special_resource_access(connection)
             staff_user_ids = [
                 row["user_id"]
                 for row in connection.execute(
@@ -827,6 +901,16 @@ class Seeder:
             ]
             course_booking_target = 120
             resources = Seeder._booking_resource_ids(connection)
+            special_access_users: dict[int, set[int]] = {}
+            for row in connection.execute(
+                """
+                SELECT resource.resource_id, access.user_id
+                FROM resources resource
+                JOIN special_resource_access access
+                  ON access.department_id = resource.department_id
+                """
+            ):
+                special_access_users.setdefault(row["resource_id"], set()).add(row["user_id"])
             active_status_ids = {
                 row["booking_status_text"]: row["booking_status_id"]
                 for row in connection.execute(
@@ -849,7 +933,13 @@ class Seeder:
 
             resource_assignments = [
                 resource_id for resource_id in resources[:10] for _ in range(266)
-            ] + [resource_id for resource_id in resources[10:] for _ in range(20)]
+            ]
+            remaining_active = BOOKING_COUNT - CANCELLED_COUNT - len(resource_assignments)
+            remaining_resources = resources[10:]
+            resource_assignments.extend(
+                remaining_resources[index % len(remaining_resources)]
+                for index in range(remaining_active)
+            )
             resource_assignments.extend(rng.choice(resources) for _ in range(CANCELLED_COUNT))
             statuses = Seeder._booking_statuses(rng)
             slot_attendees: dict[int, set[int]] = {}
@@ -895,6 +985,10 @@ class Seeder:
                     )
 
                 user_id = rng.choice(bookable_user_ids)
+                if resource_id in special_access_users and user_id not in staff_user_id_set:
+                    allowed_users = special_access_users[resource_id]
+                    if user_id not in allowed_users:
+                        user_id = rng.choice(sorted(allowed_users))
                 booked_for_user_id = None
                 course_id = None
                 if (
@@ -985,7 +1079,7 @@ class Seeder:
             connection.commit()
             Database.check_foreign_keys(connection)
             return {
-                "departments": len(DEPARTMENTS),
+                "departments": len(DEPARTMENTS) + len(SPECIAL_DEPARTMENTS),
                 "courses": len(COURSES),
                 "resources": len(RESOURCES),
                 "users": len(bookable_user_ids) + 1,
