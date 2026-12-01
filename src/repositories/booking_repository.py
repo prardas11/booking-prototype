@@ -180,15 +180,16 @@ class BookingRepository:
         end_time: str,
         reason: str,
         booked_for_user_id: int | None = None,
+        slot_id: int | None = None,
     ) -> int:
         """Insert the booking and its resource row. The caller owns the transaction."""
         cursor = self.connection.execute(
             """
             INSERT INTO bookings (
                 user_id, booking_date, start_time, end_time,
-                booking_status_id, booking_reason, booked_for_user_id
+                booking_status_id, booking_reason, booked_for_user_id, slot_id
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 user_id,
@@ -198,6 +199,7 @@ class BookingRepository:
                 self._status_id("Booked"),
                 reason,
                 booked_for_user_id,
+                slot_id,
             ),
         )
         booking_id = cursor.lastrowid
