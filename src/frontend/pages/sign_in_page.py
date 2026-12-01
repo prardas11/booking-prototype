@@ -29,12 +29,12 @@ class SignInPage:
                 st.image(str(LOGO), width=240)
                 Ui.page_header(
                     "Sign in",
-                    "Sign in with your Warwick university ID and password.",
+                    "Enter your user ID and password to access your bookings.",
                     icon="🔑",
                 )
                 Ui.show_flash()
                 with st.form("warwick_sign_in", border=False):
-                    institutional_id = st.text_input("Warwick university ID", max_chars=32)
+                    institutional_id = st.text_input("User ID", max_chars=32)
                     password = st.text_input("Password", type="password")
                     submitted = st.form_submit_button(
                         "Sign in",
