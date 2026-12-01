@@ -97,6 +97,12 @@ api.close()
     return app, db_path
 
 
+def _shown_slot(app) -> str:
+    """The label the user sees for the chosen session (the value itself is a slot ID)."""
+    box = app.selectbox(key="session_slot")
+    return box.options[box.index]
+
+
 def test_session_mode_shows_slot_details_read_only_and_books_a_place(
     app_db, users, future_weekday, tmp_path, monkeypatch
 ):
@@ -107,7 +113,7 @@ def test_session_mode_shows_slot_details_read_only_and_books_a_place(
     slot_id = make_slot(app_db, future_weekday, max_attendees=3)
     app, db_path = _session_app(app_db, tmp_path, monkeypatch, "STU000001")
 
-    assert "3 of 3 places left" in app.selectbox(key="session_slot").value
+    assert "3 of 3 places left" in _shown_slot(app)
     details = {box.label: box for box in app.text_input}
     assert {"Resource", "Date", "Time", "Places"} <= set(details)
     assert all(details[label].disabled for label in ("Resource", "Date", "Time", "Places"))
@@ -136,7 +142,7 @@ def test_full_session_is_flagged_and_rejected_with_a_clear_message(
     )
     app, _ = _session_app(app_db, tmp_path, monkeypatch, "STU000001")
 
-    assert app.selectbox(key="session_slot").value.endswith("Full")
+    assert _shown_slot(app).endswith("Full")
     assert any("This session is full" in w.value for w in app.warning)
 
     app.button(key="session_submit").click().run()

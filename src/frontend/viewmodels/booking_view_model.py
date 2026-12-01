@@ -1,13 +1,14 @@
 """Presentation-facing orchestration for booking workflows."""
 
 from contextlib import contextmanager
-from datetime import date
+from datetime import date, datetime
 from typing import Iterator
 
 from endpoints.endpoints import Endpoints
 from models.booking import Booking
 from models.booking_requests import BookingFilters, BookingInput, BookingUpdate
 from models.resource import Resource
+from models.session_slot import SessionSlot
 from models.user import User
 
 
@@ -62,6 +63,25 @@ class BookingViewModel:
 
     def students(self) -> list[User]:
         return self.api.students()
+
+    def session_slots(
+        self,
+        *,
+        start_date: date | None = None,
+        end_date: date | None = None,
+        resource_id: int | None = None,
+    ) -> list[SessionSlot]:
+        return self.api.session_slots(
+            start_date=start_date, end_date=end_date, resource_id=resource_id
+        )
+
+    def upcoming_session_slots(
+        self, *, now: datetime | None = None, resource_id: int | None = None
+    ) -> list[SessionSlot]:
+        return self.api.upcoming_session_slots(now=now, resource_id=resource_id)
+
+    def session_slot(self, slot_id: int) -> SessionSlot | None:
+        return self.api.session_slot(slot_id)
 
     def departments(self) -> list[str]:
         return self.api.departments()
