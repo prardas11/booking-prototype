@@ -1,9 +1,11 @@
 # Prototype Architecture
 
-The prototype uses four layers with one-way dependencies: Presentation calls
-Service and Analytics; Service and Analytics use Data access; Data does not
-depend on the other layers. Each layer has a small interface so its behavior
-can be tested without running the full Streamlit app.
+The prototype follows MVVM for its authentication and booking workflows:
+Streamlit Views call ViewModels, which coordinate existing business services
+and return typed model records. Services and analytics use repository-backed
+Data access; dependencies point inward and the Data layer does not depend on
+the other layers. Analytics and report Views retain their existing direct
+analytics-service integration for now.
 
 ## 1. Data layer
 
@@ -158,13 +160,39 @@ pandas does the tabulation and privacy suppression. The database also defines
 masked analytics views (`seminar_analytics_masked`), which are tested in
 `test_db.py` but are not used by the app's reports.
 
-## 4. Presentation layer
+## 4. ViewModel layer
+
+**Responsibilities**
+
+- Coordinate high-level account and booking operations used by Views:
+  registration/sign-in, role-aware capabilities, search, availability, create,
+  update, cancellation, deletion, and attendance recording.
+- Combine service and reference-data calls needed to populate screens.
+- Return domain records and presentation-facing capability state without
+  importing Streamlit.
+- Keep orchestration thin; validation, permissions, conflict detection,
+  privacy/suppression, and database transactions remain in their current
+  business/domain modules.
+
+**Must NOT**
+
+- Import Streamlit or page modules, contain SQL, or bypass a business service.
+- Reimplement role permissions, booking rules, or registration checks.
+
+The ViewModels live in `viewmodels/auth_view_model.py` and
+`viewmodels/booking_view_model.py`. They depend on `auth.py`, services, models,
+and connection setup; Views do not call those business services directly.
+
+## 5. View layer
 
 **Responsibilities**
 
 - Provide Streamlit login, home, bookings (find, create, manage), analytics, and report pages.
-- Collect form inputs, call Service or Analytics functions, and display their
-  results and validation/permission errors.
+- Provide Streamlit login, booking, search, analytics, and report pages.
+- Collect form inputs, call ViewModels for account and booking workflows, and
+  display their results and validation/permission errors.
+- Analytics and report screens continue to call the analytics service until a
+  separate MVVM pass includes them.
 - Keep Streamlit session state for the selected seeded user and page state.
 
 **Must NOT**
@@ -183,20 +211,20 @@ def render_analytics_page(connection, user: User) -> None: ... # pages/analytics
 def render_reports_page(connection, user: User) -> None: ...   # pages/reports.py
 ```
 
-`ui.py` holds shared Streamlit helpers (flash messages, error display, the
-period picker) and `visualization.py` builds the matplotlib figures.
-
-The pages are deliberately thin: they translate user actions to function calls
-and render returned values. This makes the same services testable without
-starting a browser.
+Booking and account pages are Views: they translate interaction into
+ViewModel calls and render returned values. Business services and ViewModels
+can be tested without starting a browser.
 
 ## Component diagram
 
 ```mermaid
 flowchart TB
-    U[Authorised user] --> P[Presentation layer<br/>Streamlit pages]
-    P --> S[Service layer<br/>auth, validation, booking rules]
-    P --> A[Analytics layer<br/>pandas tables and privacy suppression]
+    U[Authorised user] --> V[View layer<br/>Streamlit pages]
+    V --> VM[ViewModel layer<br/>auth and booking workflows]
+    VM --> S[Business model<br/>services, permissions, validation]
+    VM --> M[Data models<br/>typed records]
+    S --> M
+    V --> A[Analytics layer<br/>pandas tables and privacy suppression]
     S --> D[Data layer<br/>repositories and parameterised SQL]
     A --> D
     D --> DB[(SQLite database)]
@@ -234,6 +262,9 @@ flowchart TB
 │       │   ├── reference_service.py
 │       │   ├── search_service.py
 │       │   └── analytics_service.py
+│       ├── viewmodels/             # Presentation orchestration for auth/bookings
+│       │   ├── auth_view_model.py
+│       │   └── booking_view_model.py
 │       ├── analytics.py            # pandas tables and privacy suppression
 │       └── visualization.py        # matplotlib figures
 └── tests/

@@ -27,11 +27,38 @@ python -m pip install "pandas>=2.2,<2.3"
 
 ## Run the app
 
+From the repository root, with the project environment activated:
+
 ```text
+PYTHONPATH=src streamlit run src/booking_app/app.py
+```
+
+On Windows PowerShell, set the source path before starting Streamlit:
+
+```powershell
+$env:PYTHONPATH = "src"
 streamlit run src/booking_app/app.py
 ```
 
-On first launch the application seeds synthetic departments, courses, resources and users (Student, Staff and Manager accounts). Log in by selecting a seeded user in the sidebar. This is a simulated login, and the seeded data contains no real student or staff identifiers.
+The app uses a Warwick-inspired purple theme configured in `.streamlit/config.toml`.
+
+On first launch the application seeds synthetic departments, courses, resources and demo users, migrates the database to schema version 6, and loads the Warwick directory. Active Students, Staff and Managers can create accounts only when their seven-digit university ID and `@warwick.ac.uk` email match a directory record. The role is assigned from that trusted record, never selected by the registrant. Users set a new password of at least 12 characters; passwords are stored as salted `hashlib.scrypt` hashes. Five failed sign-ins for an ID trigger a five-minute lockout.
+
+The **Demo accounts** expander keeps the synthetic Student, Staff and Manager accounts available for demonstrations. These are explicitly demo accounts: seeded role-prefixed IDs are not Warwick IDs and do not authenticate with passwords.
+
+The default directory is `data/warwick_people.csv`, generated deterministically with seed 42. It contains 5,000 fabricated records and fake `@warwick.ac.uk` addresses for development only; it is not a Warwick University dataset. The CSV is gitignored, and [data/warwick_people.SYNTHETIC.txt](data/warwick_people.SYNTHETIC.txt) documents its synthetic status. To load an approved directory, set `WARWICK_DATASET_PATH` to a CSV with the required columns:
+
+```text
+institutional_id,email,first_name,last_name,role,department_code,course_code,active
+```
+
+Roles must be exactly `Student`, `Staff` or `Manager`; `active` must be `true`/`false` (or `1`/`0`). Students must have a mapped course; staff and managers may leave `course_code` blank. The seven-digit ID rule and department/course mappings are centralized in `src/booking_app/config.py`. The real Warwick directory and approved code mappings still need to be provided before real account verification; do not use the synthetic fixture for that purpose.
+
+After signing in, use the sidebar to open the role-appropriate screens. Booking search, creation and management have separate views; Students see their own bookings, Staff can manage bookings, and Managers have read-only booking details plus Analytics and privacy-safe Reports.
+
+Authentication and booking screens use an MVVM flow: Streamlit pages are Views, the `viewmodels/` package coordinates high-level screen operations, and existing services/auth rules, typed records, and repositories remain the business/domain and data layers. Analytics and report screens retain their existing service integration.
+
+Manage and Find bookings group records into Active, Cancelled, and Past tabs. Active rows open the selected booking; cancellation requires confirmation. Choose a 12-hour or 24-hour time display in the sidebar. Dates display as `DD/MMM/YYYY`, and booking lists can be sorted by the scheduled booking date or the date the booking was created. Streamlit's calendar inputs use its supported numeric `DD/MM/YYYY` format; the selected date is also shown in the abbreviated-month format.
 
 ## What the app does
 

@@ -15,6 +15,8 @@ from booking_app.models import (
     DateRange,
     Resource,
     User,
+    WarwickPerson,
+    WarwickStudent,
 )
 
 Connection = sqlite3.Connection
@@ -136,6 +138,324 @@ def fetch_users(connection: sqlite3.Connection, role: str | None = None) -> list
             _USER_SELECT + " WHERE u.user_type = ? ORDER BY u.user_institutional_id",
             (role,),
         )
+    return [_to_user(row) for row in rows]
+
+
+def fetch_warwick_reference_ids(
+    connection: Connection,
+) -> tuple[dict[str, int], dict[tuple[str, str], int]]:
+    """Return department and course IDs needed to resolve roster codes."""
+    departments = {
+        row["department_name"]: row["department_id"]
+        for row in connection.execute(
+            "SELECT department_id, department_name FROM department"
+        )
+    }
+    courses = {
+        (row["course_name"], row["department_name"]): row["course_id"]
+        for row in connection.execute(
+            """
+            SELECT c.course_id, c.course_name, d.department_name
+            FROM course c
+            JOIN department d ON d.department_id = c.department_id
+            """
+        )
+    }
+    return departments, courses
+
+
+def insert_warwick_students(
+    connection: Connection, students: list[WarwickStudent]
+) -> None:
+    """Insert mapped student roster records using parameterised SQL."""
+    connection.executemany(
+        """
+        INSERT INTO warwick_students (
+            student_id, email, first_name, last_name, department_code, course_code,
+            year_of_study, enrolment_status, department_id, course_id
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        [
+            (
+                student.student_id,
+                student.email,
+                student.first_name,
+                student.last_name,
+                student.department_code,
+                student.course_code,
+                student.year_of_study,
+                student.enrolment_status,
+                student.department_id,
+                student.course_id,
+            )
+            for student in students
+        ],
+    )
+
+
+def count_warwick_students(connection: Connection) -> int:
+    return connection.execute("SELECT COUNT(*) FROM warwick_students").fetchone()[0]
+
+
+def fetch_warwick_student(
+    connection: Connection, student_id: str
+) -> WarwickStudent | None:
+    row = connection.execute(
+        """
+        SELECT student_id, email, first_name, last_name, department_code, course_code,
+               year_of_study, enrolment_status, department_id, course_id
+        FROM warwick_students WHERE student_id = ?
+        """,
+        (student_id,),
+    ).fetchone()
+    return WarwickStudent(**dict(row)) if row else None
+
+
+def insert_warwick_people(
+    connection: Connection, people: list[WarwickPerson]
+) -> None:
+    """Insert directory records using parameterised SQL."""
+    connection.executemany(
+        """
+        INSERT INTO warwick_people (
+            institutional_id, email, first_name, last_name, role, department_code,
+            course_code, active, department_id, course_id
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(institutional_id) DO UPDATE SET
+            email = excluded.email,
+            first_name = excluded.first_name,
+            last_name = excluded.last_name,
+            role = excluded.role,
+            department_code = excluded.department_code,
+            course_code = excluded.course_code,
+            active = excluded.active,
+            department_id = excluded.department_id,
+            course_id = excluded.course_id
+        """,
+        [
+            (
+                person.institutional_id,
+                person.email,
+                person.first_name,
+                person.last_name,
+                person.role,
+                person.department_code,
+                person.course_code,
+                int(person.active),
+                person.department_id,
+                person.course_id,
+            )
+            for person in people
+        ],
+    )
+
+
+def count_warwick_people(connection: Connection) -> int:
+    return connection.execute("SELECT COUNT(*) FROM warwick_people").fetchone()[0]
+
+
+def count_warwick_nonstudents(connection: Connection) -> int:
+    return connection.execute(
+        "SELECT COUNT(*) FROM warwick_people WHERE role IN ('Staff', 'Manager')"
+    ).fetchone()[0]
+
+
+def fetch_warwick_person(
+    connection: Connection, institutional_id: str
+) -> WarwickPerson | None:
+    row = connection.execute(
+        """
+        SELECT institutional_id, email, first_name, last_name, role,
+               department_code, course_code, active, department_id, course_id
+        FROM warwick_people WHERE institutional_id = ?
+        """,
+        (institutional_id,),
+    ).fetchone()
+    if row is None:
+        return None
+    values = dict(row)
+    values["active"] = bool(values["active"])
+    return WarwickPerson(**values)
+
+
+def registered_person_exists(connection: Connection, institutional_id: str) -> bool:
+    return connection.execute(
+        "SELECT EXISTS (SELECT 1 FROM users WHERE warwick_person_id = ?)",
+        (institutional_id,),
+    ).fetchone()[0] == 1
+
+
+def insert_registered_person(
+    connection: Connection,
+    person: WarwickPerson,
+    password_hash: str,
+) -> int:
+    student_id = person.institutional_id if person.role == "Student" else None
+    cursor = connection.execute(
+        """
+        INSERT INTO users (
+            department_id, user_institutional_id, user_display_name, user_email,
+            user_type, course_id, password_hash, warwick_person_id, student_id
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            person.department_id,
+            person.institutional_id,
+            f"{person.first_name} {person.last_name}",
+            person.email.lower(),
+            person.role,
+            person.course_id,
+            password_hash,
+            person.institutional_id,
+            student_id,
+        ),
+    )
+    return cursor.lastrowid
+
+
+def fetch_registered_person(
+    connection: Connection, institutional_id: str
+) -> tuple[User, str] | None:
+    row = connection.execute(
+        """
+        SELECT u.user_id, u.user_institutional_id, u.user_display_name, u.user_type,
+               u.password_hash, d.department_name, c.course_name
+        FROM users u
+        JOIN department d ON d.department_id = u.department_id
+        LEFT JOIN course c ON c.course_id = u.course_id
+        WHERE u.warwick_person_id = ?
+        """,
+        (institutional_id,),
+    ).fetchone()
+    if row is None:
+        return None
+    return _to_user(row), row["password_hash"]
+
+
+def registered_student_exists(connection: Connection, student_id: str) -> bool:
+    return connection.execute(
+        "SELECT EXISTS (SELECT 1 FROM users WHERE student_id = ?)", (student_id,)
+    ).fetchone()[0] == 1
+
+
+def insert_registered_student(
+    connection: Connection,
+    student: WarwickStudent,
+    password_hash: str,
+) -> int:
+    cursor = connection.execute(
+        """
+        INSERT INTO users (
+            department_id, user_institutional_id, user_display_name, user_email,
+            user_type, course_id, password_hash, student_id
+        )
+        VALUES (?, ?, ?, ?, 'Student', ?, ?, ?)
+        """,
+        (
+            student.department_id,
+            student.student_id,
+            f"{student.first_name} {student.last_name}",
+            student.email.lower(),
+            student.course_id,
+            password_hash,
+            student.student_id,
+        ),
+    )
+    return cursor.lastrowid
+
+
+def fetch_registered_student(
+    connection: Connection, student_id: str
+) -> tuple[User, str] | None:
+    row = connection.execute(
+        """
+        SELECT u.user_id, u.user_institutional_id, u.user_display_name, u.user_type,
+               u.password_hash, d.department_name, c.course_name
+        FROM users u
+        JOIN department d ON d.department_id = u.department_id
+        LEFT JOIN course c ON c.course_id = u.course_id
+        WHERE u.student_id = ?
+        """,
+        (student_id,),
+    ).fetchone()
+    if row is None:
+        return None
+    return _to_user(row), row["password_hash"]
+
+
+def fetch_login_attempt(
+    connection: Connection, student_id: str
+) -> tuple[int, str | None] | None:
+    row = connection.execute(
+        """
+        SELECT failed_attempts, locked_until
+        FROM auth_login_attempts WHERE institutional_id = ?
+        """,
+        (student_id,),
+    ).fetchone()
+    return (row["failed_attempts"], row["locked_until"]) if row else None
+
+
+def set_login_attempt(
+    connection: Connection,
+    student_id: str,
+    failed_attempts: int,
+    locked_until: str | None,
+) -> None:
+    connection.execute(
+        """
+        INSERT INTO auth_login_attempts (institutional_id, failed_attempts, locked_until)
+        VALUES (?, ?, ?)
+        ON CONFLICT(institutional_id) DO UPDATE SET
+            failed_attempts = excluded.failed_attempts,
+            locked_until = excluded.locked_until
+        """,
+        (student_id, failed_attempts, locked_until),
+    )
+
+
+def clear_login_attempt(connection: Connection, student_id: str) -> None:
+    connection.execute(
+        "DELETE FROM auth_login_attempts WHERE institutional_id = ?", (student_id,)
+    )
+
+
+def insert_auth_audit(
+    connection: Connection,
+    action: str,
+    *,
+    actor_user_id: int | None,
+    student_id: str | None,
+    institutional_id: str | None = None,
+    summary: str,
+) -> None:
+    connection.execute(
+        """
+        INSERT INTO audit_log (
+            actor_user_id, action, change_summary, subject_student_id,
+            subject_institutional_id
+        )
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (
+            actor_user_id,
+            action,
+            summary,
+            student_id,
+            institutional_id if institutional_id is not None else student_id,
+        ),
+    )
+
+
+def fetch_demo_users(connection: Connection) -> list[User]:
+    """Fetch only seeded demo accounts, excluding real roster registrations."""
+    rows = connection.execute(
+        _USER_SELECT
+        + " WHERE u.warwick_person_id IS NULL ORDER BY u.user_institutional_id"
+    )
     return [_to_user(row) for row in rows]
 
 

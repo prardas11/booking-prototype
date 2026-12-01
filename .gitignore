@@ -1,5 +1,7 @@
 # Local database files (never commit data)
 data/*.db
+data/warwick_students.csv
+data/warwick_people.csv
 *.db
 data/*.py
 

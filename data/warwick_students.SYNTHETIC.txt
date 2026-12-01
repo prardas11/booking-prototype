@@ -1,0 +1,21 @@
+Synthetic development fixture only. This is not a Warwick University roster and
+must never be used for production authentication. All names, seven-digit IDs and
+@warwick.ac.uk addresses are fabricated. Generated with seed 42.
+
+Department code mapping:
+APSC = Applied Sciences
+ARTS = Arts and Humanities
+BUSM = Business and Management
+ENGR = Engineering
+HLSC = Health and Life Sciences
+SOCS = Social Sciences
+
+Course code mapping:
+APSC01 = Applied Science
+APSC02 = Environmental Studies
+ARTS01 = Creative Practice
+ARTS02 = History and Culture
+BUSM01 = Business Studies
+ENGR01 = Engineering Design
+HLSC01 = Health Sciences
+SOCS01 = Social Policy

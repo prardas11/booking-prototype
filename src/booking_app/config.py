@@ -1,4 +1,5 @@
 import os
+import re
 from pathlib import Path
 
 OPENING_TIME = "08:00"
@@ -23,3 +24,31 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DB_PATH = Path(
     os.environ.get("BOOKING_DB_PATH", PROJECT_ROOT / "data" / "bookings.db")
 )
+WARWICK_DATASET_PATH = Path(
+    os.environ.get(
+        "WARWICK_DATASET_PATH", PROJECT_ROOT / "data" / "warwick_people.csv"
+    )
+)
+WARWICK_STUDENT_ID_PATTERN = re.compile(r"^[0-9]{7}$")
+WARWICK_USER_ID_PATTERN = re.compile(r"^[0-9]{7}$")
+WARWICK_DEPARTMENT_CODES = {
+    "APSC": "Applied Sciences",
+    "ARTS": "Arts and Humanities",
+    "BUSM": "Business and Management",
+    "ENGR": "Engineering",
+    "HLSC": "Health and Life Sciences",
+    "SOCS": "Social Sciences",
+}
+WARWICK_COURSE_CODES = {
+    "APSC01": ("Applied Science", "Applied Sciences"),
+    "APSC02": ("Environmental Studies", "Applied Sciences"),
+    "ARTS01": ("Creative Practice", "Arts and Humanities"),
+    "ARTS02": ("History and Culture", "Arts and Humanities"),
+    "BUSM01": ("Business Studies", "Business and Management"),
+    "ENGR01": ("Engineering Design", "Engineering"),
+    "HLSC01": ("Health Sciences", "Health and Life Sciences"),
+    "SOCS01": ("Social Policy", "Social Sciences"),
+}
+PASSWORD_MIN_LENGTH = 12
+LOGIN_FAILURE_LIMIT = 5
+LOGIN_LOCKOUT_MINUTES = 5

@@ -1,0 +1,11 @@
+Synthetic development fixture only. It is not a Warwick University directory
+and must never be used for production authentication. All names, seven-digit
+IDs and @warwick.ac.uk addresses are fabricated. Roles are synthetic and exist
+only to exercise Student, Staff and Manager registration in development.
+
+The required CSV columns are:
+institutional_id,email,first_name,last_name,role,department_code,course_code,active
+
+The department/course mappings used by this fixture are development-only and
+are defined in src/booking_app/config.py. Replace them with approved official
+directory data and mappings before any real Warwick use.

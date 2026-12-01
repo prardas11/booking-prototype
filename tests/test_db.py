@@ -416,6 +416,126 @@ def test_migrate_database_upgrades_legacy_schema_and_data():
     connection.close()
 
 
+def test_v5_to_v6_migration_preserves_demo_and_registered_accounts():
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    connection.executescript(
+        """
+        PRAGMA foreign_keys = ON;
+        CREATE TABLE department (
+            department_id INTEGER PRIMARY KEY,
+            department_name TEXT NOT NULL UNIQUE
+        );
+        CREATE TABLE course (
+            course_id INTEGER PRIMARY KEY,
+            course_name TEXT NOT NULL,
+            department_id INTEGER NOT NULL REFERENCES department(department_id)
+        );
+        CREATE TABLE users (
+            user_id INTEGER PRIMARY KEY,
+            department_id INTEGER NOT NULL REFERENCES department(department_id),
+            user_institutional_id TEXT NOT NULL UNIQUE,
+            user_display_name TEXT NOT NULL,
+            user_email TEXT NOT NULL UNIQUE,
+            user_phone TEXT,
+            user_type TEXT NOT NULL,
+            course_id INTEGER REFERENCES course(course_id),
+            password_hash TEXT,
+            student_id TEXT UNIQUE
+        );
+        CREATE TABLE bookings (
+            booking_id INTEGER PRIMARY KEY,
+            booking_date TEXT,
+            start_time TEXT,
+            end_time TEXT,
+            booking_status_id INTEGER,
+            user_id INTEGER,
+            course_id INTEGER,
+            slot_id INTEGER,
+            booked_for_user_id INTEGER
+        );
+        CREATE TABLE booking_statuses (
+            booking_status_id INTEGER PRIMARY KEY,
+            booking_status_text TEXT
+        );
+        CREATE TABLE audit_log (
+            id INTEGER PRIMARY KEY,
+            actor_user_id INTEGER,
+            action TEXT,
+            booking_id INTEGER,
+            change_summary TEXT,
+            subject_student_id TEXT,
+            changed_at TEXT
+        );
+        CREATE TABLE warwick_students (
+            student_id TEXT PRIMARY KEY,
+            email TEXT NOT NULL,
+            first_name TEXT NOT NULL,
+            last_name TEXT NOT NULL,
+            department_code TEXT NOT NULL,
+            course_code TEXT NOT NULL,
+            year_of_study INTEGER NOT NULL,
+            enrolment_status TEXT NOT NULL,
+            department_id INTEGER NOT NULL,
+            course_id INTEGER NOT NULL
+        );
+        CREATE TABLE auth_login_attempts (
+            student_id TEXT PRIMARY KEY,
+            failed_attempts INTEGER NOT NULL,
+            locked_until TEXT
+        );
+        INSERT INTO department VALUES (1, 'Engineering');
+        INSERT INTO course VALUES (1, 'Engineering Design', 1);
+        INSERT INTO warwick_students VALUES (
+            '1234567', 'student@warwick.ac.uk', 'Test', 'Student',
+            'ENGR', 'ENGR01', 2, 'current', 1, 1
+        );
+        INSERT INTO users VALUES (
+            1, 1, '1234567', 'Test Student', 'student@warwick.ac.uk',
+            NULL, 'Student', 1, 'existing-hash', '1234567'
+        );
+        INSERT INTO users VALUES (
+            2, 1, 'STF000001', 'Demo Staff', 'demo-staff@example.invalid',
+            NULL, 'Staff', NULL, NULL, NULL
+        );
+        INSERT INTO auth_login_attempts VALUES ('1234567', 2, NULL);
+        PRAGMA user_version = 5;
+        """
+    )
+
+    migration_path = (
+        Path(__file__).parents[1]
+        / "src"
+        / "booking_app"
+        / "migrations"
+        / "v5_to_v6.sql"
+    )
+    connection.executescript(migration_path.read_text(encoding="utf-8"))
+    check_foreign_keys(connection)
+
+    registered = connection.execute(
+        """
+        SELECT user_type, warwick_person_id, student_id
+        FROM users WHERE user_id = 1
+        """
+    ).fetchone()
+    demo = connection.execute(
+        "SELECT user_institutional_id, password_hash FROM users WHERE user_id = 2"
+    ).fetchone()
+    directory = connection.execute(
+        "SELECT role, active FROM warwick_people WHERE institutional_id = '1234567'"
+    ).fetchone()
+
+    assert connection.execute("PRAGMA user_version").fetchone()[0] == 6
+    assert tuple(registered) == ("Student", "1234567", "1234567")
+    assert tuple(demo) == ("STF000001", None)
+    assert tuple(directory) == ("Student", 1)
+    assert connection.execute(
+        "SELECT institutional_id FROM auth_login_attempts"
+    ).fetchone()[0] == "1234567"
+    connection.close()
+
+
 def test_overlap_trigger_rejects_overlap_and_allows_adjacent_booking(connection):
     user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
     _insert_booking(connection, user_id, resource_id, status_id, "09:00", "10:00")

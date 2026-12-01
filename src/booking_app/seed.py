@@ -1,9 +1,11 @@
 import argparse
+import csv
 import random
 import sqlite3
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
+from booking_app import config, repositories
 from booking_app.config import CLOSING_TIME, OPENING_TIME
 from booking_app.db import (
     check_foreign_keys,
@@ -11,6 +13,7 @@ from booking_app.db import (
     initialize_database,
     migrate_database,
 )
+from booking_app.models import Role, WarwickPerson, WarwickStudent
 
 
 DEFAULT_SEED = 42
@@ -76,6 +79,284 @@ SESSION_SLOTS = (
 )
 
 _ACTIVE_STATUSES = ("Booked", "Attended", "No-show")
+_WARWICK_CSV_FIELDS = (
+    "student_id",
+    "email",
+    "first_name",
+    "last_name",
+    "department_code",
+    "course_code",
+    "year_of_study",
+    "enrolment_status",
+)
+_WARWICK_PEOPLE_CSV_FIELDS = (
+    "institutional_id",
+    "email",
+    "first_name",
+    "last_name",
+    "role",
+    "department_code",
+    "course_code",
+    "active",
+)
+_WARWICK_ROLE_VALUES: dict[str, Role] = {
+    "Student": "Student",
+    "Staff": "Staff",
+    "Manager": "Manager",
+}
+_SYNTHETIC_FIRST_NAMES = (
+    "Alex", "Bailey", "Casey", "Devon", "Emery", "Finley", "Harper", "Jordan",
+    "Kai", "Logan", "Morgan", "Parker", "Quinn", "Riley", "Robin", "Sam",
+    "Taylor", "Avery", "Cameron", "Drew",
+)
+_SYNTHETIC_LAST_NAMES = (
+    "Ashford", "Bennett", "Carter", "Dawson", "Ellis", "Fletcher", "Gray",
+    "Hayes", "Irwin", "James", "Kendall", "Lane", "Marlow", "Nolan", "Oakley",
+    "Perry", "Quincy", "Reed", "Sawyer", "Turner", "Vale", "Warren", "York",
+    "Zeller",
+)
+_SYNTHETIC_COURSE_CODES = tuple(config.WARWICK_COURSE_CODES)
+
+
+def generate_warwick_students_csv(
+    path: str | Path = config.WARWICK_DATASET_PATH,
+    *,
+    seed: int = DEFAULT_SEED,
+    count: int = 5000,
+) -> Path:
+    """Write a deterministic, explicitly synthetic registration fixture."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    rng = random.Random(seed)
+    with path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=_WARWICK_CSV_FIELDS)
+        writer.writeheader()
+        for number in range(1, count + 1):
+            first = rng.choice(_SYNTHETIC_FIRST_NAMES)
+            last = rng.choice(_SYNTHETIC_LAST_NAMES)
+            course_code = rng.choice(_SYNTHETIC_COURSE_CODES)
+            _, department_name = config.WARWICK_COURSE_CODES[course_code]
+            department_code = next(
+                code
+                for code, name in config.WARWICK_DEPARTMENT_CODES.items()
+                if name == department_name
+            )
+            writer.writerow(
+                {
+                    "student_id": str(1_000_000 + number),
+                    "email": (
+                        f"{first.lower()}.{last.lower()}.{number:04d}@warwick.ac.uk"
+                    ),
+                    "first_name": first,
+                    "last_name": last,
+                    "department_code": department_code,
+                    "course_code": course_code,
+                    "year_of_study": rng.randint(1, 4),
+                    "enrolment_status": "current" if rng.random() < 0.94 else "inactive",
+                }
+            )
+    return path
+
+
+def load_warwick_students(
+    connection: sqlite3.Connection, path: str | Path
+) -> int:
+    """Load a student CSV and resolve its department/course codes to app IDs."""
+    path = Path(path)
+    if not path.is_file():
+        raise FileNotFoundError(f"Warwick student dataset not found: {path}")
+
+    departments, courses = repositories.fetch_warwick_reference_ids(connection)
+    students: list[WarwickStudent] = []
+    with path.open(newline="", encoding="utf-8-sig") as stream:
+        reader = csv.DictReader(stream)
+        if tuple(reader.fieldnames or ()) != _WARWICK_CSV_FIELDS:
+            raise ValueError(
+                "Warwick student dataset must have columns: "
+                + ", ".join(_WARWICK_CSV_FIELDS)
+            )
+        for line_number, row in enumerate(reader, start=2):
+            student_id = row["student_id"].strip()
+            email = row["email"].strip().lower()
+            department_code = row["department_code"].strip()
+            course_code = row["course_code"].strip()
+            if not config.WARWICK_STUDENT_ID_PATTERN.fullmatch(student_id):
+                raise ValueError(f"Invalid student ID in dataset row {line_number}.")
+            department_name = config.WARWICK_DEPARTMENT_CODES.get(department_code)
+            course_mapping = config.WARWICK_COURSE_CODES.get(course_code)
+            if (
+                department_name is None
+                or course_mapping is None
+                or course_mapping[1] != department_name
+            ):
+                raise ValueError(f"Unmapped course or department in row {line_number}.")
+            course_name = course_mapping[0]
+            department_id = departments.get(department_name)
+            course_id = courses.get((course_name, department_name))
+            if department_id is None or course_id is None:
+                raise ValueError(
+                    f"Roster mapping for row {line_number} is missing from the app database."
+                )
+            try:
+                year_of_study = int(row["year_of_study"])
+            except (TypeError, ValueError) as error:
+                raise ValueError(f"Invalid study year in dataset row {line_number}.") from error
+            students.append(
+                WarwickStudent(
+                    student_id=student_id,
+                    email=email,
+                    first_name=row["first_name"].strip(),
+                    last_name=row["last_name"].strip(),
+                    department_code=department_code,
+                    course_code=course_code,
+                    year_of_study=year_of_study,
+                    enrolment_status=row["enrolment_status"].strip().lower(),
+                    department_id=department_id,
+                    course_id=course_id,
+                )
+            )
+    with repositories.write_transaction(connection):
+        repositories.insert_warwick_students(connection, students)
+    return len(students)
+
+
+def generate_warwick_people_csv(
+    path: str | Path = config.WARWICK_DATASET_PATH,
+    *,
+    seed: int = DEFAULT_SEED,
+    count: int = 5000,
+) -> Path:
+    """Write a deterministic synthetic directory fixture for all app roles."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    rng = random.Random(seed)
+    manager_count = max(1, count // 250) if count >= 3 else 0
+    staff_count = max(1, count // 50) if count >= 2 else 0
+    staff_count = min(staff_count, count - manager_count)
+    role_counts = (
+        ("Student", count - staff_count - manager_count, 1_000_000),
+        ("Staff", staff_count, 2_000_000),
+        ("Manager", manager_count, 3_000_000),
+    )
+    with path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=_WARWICK_PEOPLE_CSV_FIELDS)
+        writer.writeheader()
+        for role, role_count, id_offset in role_counts:
+            for number in range(1, role_count + 1):
+                first = rng.choice(_SYNTHETIC_FIRST_NAMES)
+                last = rng.choice(_SYNTHETIC_LAST_NAMES)
+                department_code = rng.choice(tuple(config.WARWICK_DEPARTMENT_CODES))
+                course_code = (
+                    rng.choice(
+                        tuple(
+                            code
+                            for code, mapping in config.WARWICK_COURSE_CODES.items()
+                            if mapping[1]
+                            == config.WARWICK_DEPARTMENT_CODES[department_code]
+                        )
+                    )
+                    if role == "Student"
+                    else ""
+                )
+                writer.writerow(
+                    {
+                        "institutional_id": str(id_offset + number),
+                        "email": (
+                            f"{first.lower()}.{last.lower()}."
+                            f"{id_offset + number}@warwick.ac.uk"
+                        ),
+                        "first_name": first,
+                        "last_name": last,
+                        "role": role,
+                        "department_code": department_code,
+                        "course_code": course_code,
+                        "active": (
+                            "true" if role != "Student" or rng.random() < 0.94 else "false"
+                        ),
+                    }
+                )
+    return path
+
+
+def load_warwick_people(
+    connection: sqlite3.Connection, path: str | Path
+) -> int:
+    """Load verified directory records and map their role/department/course."""
+    path = Path(path)
+    if not path.is_file():
+        raise FileNotFoundError(f"Warwick directory dataset not found: {path}")
+
+    departments, courses = repositories.fetch_warwick_reference_ids(connection)
+    people: list[WarwickPerson] = []
+    with path.open(newline="", encoding="utf-8-sig") as stream:
+        reader = csv.DictReader(stream)
+        if tuple(reader.fieldnames or ()) != _WARWICK_PEOPLE_CSV_FIELDS:
+            raise ValueError(
+                "Warwick directory dataset must have columns: "
+                + ", ".join(_WARWICK_PEOPLE_CSV_FIELDS)
+            )
+        for line_number, row in enumerate(reader, start=2):
+            institutional_id = row["institutional_id"].strip()
+            email = row["email"].strip().lower()
+            first_name = row["first_name"].strip()
+            last_name = row["last_name"].strip()
+            department_code = row["department_code"].strip()
+            course_code = row["course_code"].strip() or None
+            role = _WARWICK_ROLE_VALUES.get(row["role"].strip())
+            active_value = row["active"].strip().casefold()
+            if not config.WARWICK_USER_ID_PATTERN.fullmatch(institutional_id):
+                raise ValueError(f"Invalid university ID in dataset row {line_number}.")
+            if (
+                not email.partition("@")[0]
+                or email.rpartition("@")[2] != "warwick.ac.uk"
+            ):
+                raise ValueError(f"Invalid Warwick email in dataset row {line_number}.")
+            if role is None:
+                raise ValueError(f"Invalid role in dataset row {line_number}.")
+            if active_value not in {"true", "false", "1", "0"}:
+                raise ValueError(f"Invalid active flag in dataset row {line_number}.")
+
+            department_name = config.WARWICK_DEPARTMENT_CODES.get(department_code)
+            department_id = departments.get(department_name) if department_name else None
+            if department_id is None:
+                raise ValueError(f"Unmapped department in dataset row {line_number}.")
+
+            course_id = None
+            if course_code:
+                course_mapping = config.WARWICK_COURSE_CODES.get(course_code)
+                if (
+                    course_mapping is None
+                    or course_mapping[1] != department_name
+                ):
+                    raise ValueError(f"Unmapped course in dataset row {line_number}.")
+                course_id = courses.get((course_mapping[0], department_name))
+                if course_id is None:
+                    raise ValueError(
+                        f"Course mapping in row {line_number} is missing from the app database."
+                    )
+            elif role == "Student":
+                raise ValueError(
+                    f"Student course is required in dataset row {line_number}."
+                )
+
+            people.append(
+                WarwickPerson(
+                    institutional_id=institutional_id,
+                    email=email,
+                    first_name=first_name,
+                    last_name=last_name,
+                    role=role,
+                    department_code=department_code,
+                    course_code=course_code,
+                    active=active_value in {"true", "1"},
+                    department_id=department_id,
+                    course_id=course_id,
+                )
+            )
+    with repositories.write_transaction(connection):
+        connection.execute("UPDATE warwick_people SET active = 0")
+        repositories.insert_warwick_people(connection, people)
+    return len(people)
 
 
 def _insert_reference_data(connection: sqlite3.Connection) -> None:
@@ -111,7 +392,7 @@ def _prepare_database(db_path: Path, reset: bool) -> sqlite3.Connection:
     if not tables:
         initialize_database(connection)
     else:
-        current_tables = {
+        v4_tables = {
             "department",
             "course",
             "users",
@@ -125,6 +406,7 @@ def _prepare_database(db_path: Path, reset: bool) -> sqlite3.Connection:
             "booking_resource",
             "audit_log",
         }
+        current_tables = v4_tables | {"warwick_students", "auth_login_attempts"}
         legacy_tables = {
             "departments",
             "courses",
@@ -138,6 +420,19 @@ def _prepare_database(db_path: Path, reset: bool) -> sqlite3.Connection:
 
         if current_tables <= tables:
             pass
+        elif v4_tables <= tables:
+            migrate_database(connection)
+            tables = {
+                row["name"]
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                )
+            }
+            if not current_tables <= tables:
+                connection.close()
+                raise sqlite3.DatabaseError(
+                    f"{db_path} migration to current schema failed; use --reset to recreate it"
+                )
         elif legacy_tables <= tables:
             migrate_database(connection)
             tables = {
@@ -146,6 +441,14 @@ def _prepare_database(db_path: Path, reset: bool) -> sqlite3.Connection:
                     "SELECT name FROM sqlite_master WHERE type = 'table'"
                 )
             }
+            if v4_tables <= tables and not current_tables <= tables:
+                migrate_database(connection)
+                tables = {
+                    row["name"]
+                    for row in connection.execute(
+                        "SELECT name FROM sqlite_master WHERE type = 'table'"
+                    )
+                }
             if not current_tables <= tables:
                 connection.close()
                 raise sqlite3.DatabaseError(

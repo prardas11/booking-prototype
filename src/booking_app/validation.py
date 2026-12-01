@@ -50,9 +50,9 @@ def slot_times(
 def date_errors(booking_date: date, today: date) -> list[str]:
     latest = latest_bookable_date(today)
     if booking_date < today:
-        return [f"Choose a date from today ({today:%d %b %Y}) onwards."]
+        return [f"Choose a date from today ({today:%d/%b/%Y}) onwards."]
     if booking_date > latest:
-        return [f"Choose a date no later than {latest:%d %b %Y} (six months ahead)."]
+        return [f"Choose a date no later than {latest:%d/%b/%Y} (six months ahead)."]
     return []
 
 

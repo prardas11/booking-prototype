@@ -1,0 +1,259 @@
+bcbab4c prardas11 Fri Nov 27 16:39:55 2026 +0000 Merge pull request #3 from prardas11/feature/create-booking-delete-booking
+eb17778 BlankSharma009 Fri Nov 27 16:29:58 2026 +0000 Merge pull request #2 from prardas11/feature/streamlit-app-signin-conflicts
+b55ecf9 Prarthana Das Fri Nov 27 15:57:55 2026 +0000 fix(analytics): retain busiest group order (FR-22, BR-30)
+
+ src/booking_app/analytics.py |  3 ++-
+ tests/test_analytics.py      | 16 +++++++++++++++-
+ 2 files changed, 17 insertions(+), 2 deletions(-)
+8c12aaf Prarthana Das Fri Nov 27 15:54:55 2026 +0000 fix(seed): remove unused contact data (NFR-03)
+
+ src/booking_app/seed.py | 21 ++++++++++++---------
+ tests/test_seed.py      | 15 +++++++++++++++
+ 2 files changed, 27 insertions(+), 9 deletions(-)
+5c34a4e Prarthana Das Fri Nov 27 15:50:07 2026 +0000 fix(tests): deduplicate booking test helpers (NFR-04)
+
+ tests/conftest.py             | 19 +++++++++++++++++++
+ tests/test_booking_service.py | 11 +++--------
+ tests/test_conflicts.py       | 16 ++--------------
+ 3 files changed, 24 insertions(+), 22 deletions(-)
+d82af82 Prarthana Das Fri Nov 27 15:48:40 2026 +0000 fix(cli): remove unused empty module (NFR-04)
+
+ docs/02_architecture.md        | 5 ++---
+ src/booking_app/cli.py         | 0
+ tests/test_layer_boundaries.py | 6 ++++++
+ 3 files changed, 8 insertions(+), 3 deletions(-)
+1a5d40e Prarthana Das Fri Nov 27 15:45:58 2026 +0000 fix(docs): align schema names and database path (NFR-06)
+
+ README.md                           |  2 +-
+ docs/03_database_design.md          | 29 ++++++++++++++++-------------
+ docs/04_ethics_privacy_usability.md |  2 +-
+ src/booking_app/config.py           |  4 +++-
+ tests/test_db.py                    | 11 +++++++++++
+ 5 files changed, 32 insertions(+), 16 deletions(-)
+7349310 Prarthana Das Fri Nov 27 15:43:22 2026 +0000 docs: add ER gap report (FR-02, BR-25, BR-33)
+
+ docs/er_gap_report.md | 74 +++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 74 insertions(+)
+e4f96fc Prarthana Das Fri Nov 27 15:41:47 2026 +0000 fix(schema): version constrained role and resource types (FR-02)
+
+ src/booking_app/schema.sql |  2 +-
+ tests/test_db.py           | 37 +++++++++++++++++++++++++++++++++++++
+ 2 files changed, 38 insertions(+), 1 deletion(-)
+8f8afad Prarthana Das Fri Nov 27 15:40:30 2026 +0000 fix(architecture): enforce repository transaction boundary (NFR-04)
+
+ docs/02_architecture.md                       |   7 +-
+ src/booking_app/auth.py                       |  17 +++-
+ src/booking_app/repositories.py               |  98 +++++++++++++++++++++++
+ src/booking_app/services/analytics_service.py |   5 +-
+ src/booking_app/services/booking_service.py   | 109 +++++++++-----------------
+ src/booking_app/services/reference_service.py |  16 ++--
+ src/booking_app/services/search_service.py    |  10 ++-
+ tests/test_layer_boundaries.py                |  28 +++++++
+ 8 files changed, 198 insertions(+), 92 deletions(-)
+911595c Prarthana Das Fri Nov 27 15:37:58 2026 +0000 fix(analytics): include zero-booking periods (FR-21, FR-22, BR-30)
+
+ src/booking_app/analytics.py                  | 39 +++++++++++++++++++++------
+ src/booking_app/services/analytics_service.py | 12 ++++++---
+ tests/test_analytics.py                       | 24 +++++++++++++++++
+ 3 files changed, 64 insertions(+), 11 deletions(-)
+e9fab76 Dhruv Sharma Fri Nov 27 14:30:52 2026 +0000 feat: build Streamlit booking app with sign-in page and conflict-safe booking
+
+ README.md                                     |   7 +
+ src/booking_app/analytics.py                  | 263 ++++++++++++++++
+ src/booking_app/app.py                        | 191 +++++++++++-
+ src/booking_app/auth.py                       |  67 ++++
+ src/booking_app/config.py                     |  22 +-
+ src/booking_app/models.py                     | 122 ++++++++
+ src/booking_app/pages/analytics.py            | 111 +++++++
+ src/booking_app/pages/bookings.py             | 328 ++++++++++++++++++++
+ src/booking_app/pages/reports.py              |  67 ++++
+ src/booking_app/repositories.py               | 423 ++++++++++++++++++++++++++
+ src/booking_app/services/analytics_service.py |  80 +++++
+ src/booking_app/services/booking_service.py   | 353 +++++++++++++++++++++
+ src/booking_app/services/reference_service.py |  31 ++
+ src/booking_app/services/search_service.py    |  23 ++
+ src/booking_app/ui.py                         |  85 ++++++
+ src/booking_app/validation.py                 | 153 ++++++++++
+ src/booking_app/visualization.py              | 169 ++++++++++
+ tests/conftest.py                             |  71 +++++
+ tests/test_analytics.py                       | 110 +++++++
+ tests/test_auth.py                            |  76 +++++
+ tests/test_booking_service.py                 | 218 +++++++++++++
+ tests/test_conflicts.py                       | 145 +++++++++
+ tests/test_services.py                        |  45 +++
+ tests/test_visualization.py                   |  35 +++
+ 24 files changed, 3193 insertions(+), 2 deletions(-)
+704812c Wuttada Fri Nov 27 10:45:23 2026 +0000 Merge pull request #1 from prardas11/er-design
+990d5c5 wuttada Thu Nov 26 22:42:02 2026 +0000 feat: update timestamp handling to use local time for created, updated, and changed fields
+
+ docs/03_database_design.md              | 19 ++++++++++++---
+ src/booking_app/db.py                   | 15 ++++++++++++
+ src/booking_app/migrations/v1_to_v3.sql | 12 ++++-----
+ src/booking_app/schema.sql              | 12 ++++-----
+ src/booking_app/seed.py                 |  8 +++++-
+ tests/test_db.py                        | 43 ++++++++++++++++++++++++++++++++-
+ 6 files changed, 92 insertions(+), 17 deletions(-)
+08d25ce wuttada Thu Nov 26 22:39:33 2026 +0000 feat: implement course booking exclusivity and enforce staff-only proxy bookings
+
+ docs/03_database_design.md              |  18 ++++
+ docs/05_business_rules.md               |   2 +
+ src/booking_app/migrations/v1_to_v3.sql | 137 ++++++++++++++++++++-----
+ src/booking_app/schema.sql              | 137 ++++++++++++++++++++-----
+ src/booking_app/seed.py                 |  43 ++++++--
+ tests/test_db.py                        | 175 ++++++++++++++++++++++++++++++++
+ tests/test_seed.py                      |  30 ++++++
+ 7 files changed, 483 insertions(+), 59 deletions(-)
+648f13d wuttada Thu Nov 26 22:03:11 2026 +0000 feat: implement resource closure management and enforce booking restrictions
+
+ docs/03_database_design.md              |  21 +++-
+ src/booking_app/db.py                   |   1 +
+ src/booking_app/migrations/v1_to_v3.sql | 164 +++++++++++++++++++++++++++++---
+ src/booking_app/schema.sql              | 164 +++++++++++++++++++++++++++++---
+ src/booking_app/seed.py                 |   1 +
+ tests/test_db.py                        | 161 +++++++++++++++++++++++++++++++
+ 6 files changed, 481 insertions(+), 31 deletions(-)
+3967311 wuttada Thu Nov 26 14:01:20 2026 +0000 feat: enforce course booking integrity by restricting bookings to staff only
+
+ docs/03_database_design.md              |  6 ++++--
+ src/booking_app/migrations/v1_to_v3.sql | 20 ++++++++---------
+ src/booking_app/schema.sql              | 16 +++++++-------
+ src/booking_app/seed.py                 |  8 +++----
+ tests/test_db.py                        | 38 +++++++++++++++++++++++++++++----
+ tests/test_seed.py                      |  8 +++----
+ 6 files changed, 64 insertions(+), 32 deletions(-)
+39d7528 wuttada Thu Nov 26 13:57:00 2026 +0000 feat: enhance user and booking data integrity with new constraints and triggers
+
+ docs/03_database_design.md              |  15 +++-
+ src/booking_app/migrations/v1_to_v3.sql | 102 ++++++++++++++++++++++-
+ src/booking_app/schema.sql              | 102 ++++++++++++++++++++++-
+ tests/test_db.py                        | 141 ++++++++++++++++++++++++++++++--
+ 4 files changed, 349 insertions(+), 11 deletions(-)
+60ba14d wuttada Thu Nov 26 13:51:12 2026 +0000 feat: enforce course booking integrity by restricting course deletions and user type updates
+
+ docs/03_database_design.md              |  7 ++++++-
+ src/booking_app/migrations/v1_to_v3.sql | 15 +++++++++++++-
+ src/booking_app/schema.sql              | 15 +++++++++++++-
+ tests/test_db.py                        | 36 +++++++++++++++++++++++++++++++++
+ 4 files changed, 70 insertions(+), 3 deletions(-)
+4358ab9 wuttada Thu Nov 26 13:48:18 2026 +0000 fix: enforce resource assignment rules during booking updates
+
+ docs/03_database_design.md              |  2 +-
+ src/booking_app/migrations/v1_to_v3.sql | 14 ++++++++++++++
+ src/booking_app/schema.sql              | 14 ++++++++++++++
+ tests/test_db.py                        | 13 +++++++++++++
+ 4 files changed, 42 insertions(+), 1 deletion(-)
+3bbfe77 wuttada Thu Nov 26 13:28:16 2026 +0000 feat: implement booking conflict resolution triggers and analytics views
+
+ docs/03_database_design.md              |  22 ++-
+ src/booking_app/migrations/v1_to_v3.sql | 245 ++++++++++++++++++++++--
+ src/booking_app/schema.sql              | 245 ++++++++++++++++++++++--
+ src/booking_app/seed.py                 |   5 +-
+ tests/test_db.py                        | 325 +++++++++++++++++++++++++++++++-
+ tests/test_seed.py                      |   8 +
+ 6 files changed, 805 insertions(+), 45 deletions(-)
+0550de2 wuttada Thu Nov 26 13:13:34 2026 +0000 feat: enhance booking system with session slot management and conflict resolution logic; update database schema and migration scripts
+
+ docs/03_database_design.md                         |  18 ++-
+ docs/05_business_rules.md                          |   9 +-
+ src/booking_app/db.py                              |   2 +-
+ .../migrations/{v1_to_v2.sql => v1_to_v3.sql}      | 160 ++++++++++++++++++++-
+ src/booking_app/schema.sql                         | 160 ++++++++++++++++++++-
+ src/booking_app/seed.py                            |  18 ++-
+ tests/test_db.py                                   | 133 ++++++++++++++++-
+ tests/test_seed.py                                 |  39 +++++
+ 8 files changed, 527 insertions(+), 12 deletions(-)
+16c4d72 wuttada Thu Nov 26 12:47:41 2026 +0000 feat: add seminar analytics report view to aggregate course booking data
+
+ src/booking_app/migrations/v1_to_v2.sql |  28 +++++++
+ src/booking_app/schema.sql              |  28 +++++++
+ tests/test_db.py                        | 131 ++++++++++++++++++++++++++++++++
+ 3 files changed, 187 insertions(+)
+f26a239 wuttada Thu Nov 26 12:42:40 2026 +0000 feat: implement booking behalf of the course and restrictions for non-staff users; add booking report view
+
+ src/booking_app/migrations/v1_to_v2.sql |  46 ++++++
+ src/booking_app/schema.sql              |  44 ++++++
+ src/booking_app/seed.py                 |  35 ++++-
+ tests/test_db.py                        | 254 ++++++++++++++++++++++++++++++++
+ tests/test_seed.py                      |  26 ++++
+ 5 files changed, 403 insertions(+), 2 deletions(-)
+94d2882 wuttada Thu Nov 26 12:28:48 2026 +0000 feat: add academic session slot management and related database seeding logic
+
+ src/booking_app/seed.py | 89 +++++++++++++++++++++++++++++++++++++++++++++----
+ tests/test_seed.py      | 30 +++++++++++++++++
+ 2 files changed, 112 insertions(+), 7 deletions(-)
+3e1149c wuttada Thu Nov 26 00:51:54 2026 +0000 docs: table functionality
+
+ .gitignore                 |  1 +
+ docs/03_database_design.md | 18 ++++++++++++++++--
+ 2 files changed, 17 insertions(+), 2 deletions(-)
+ce195bd wuttada Wed Nov 25 23:51:25 2026 +0000 feat: refactor database schema and migration scripts to support new structure
+
+ docs/03_database_design.md              | 455 ++++++++++++++++++--------------
+ docs/sql/initial_schema.sql             | 245 +++++++++++++++++
+ docs/sql/seed_reference_data.sql        |  28 ++
+ src/booking_app/db.py                   |  66 ++++-
+ src/booking_app/migrations/v1_to_v2.sql | 423 +++++++++++++++++++++++++++++
+ src/booking_app/schema.sql              | 284 +++++++++++++-------
+ src/booking_app/seed.py                 | 263 ++++++++++++------
+ tests/test_db.py                        | 282 ++++++++++++++++++--
+ tests/test_seed.py                      |  89 ++++---
+ 9 files changed, 1698 insertions(+), 437 deletions(-)
+fc808cf Prarthana Das Wed Nov 25 18:36:32 2026 +0000 feat: deterministic synthetic semester seed data
+
+ .gitignore                |   1 +
+ README.md                 |   8 +
+ src/booking_app/config.py |   3 +
+ src/booking_app/seed.py   | 472 ++++++++++++++++++++++++++++++++++++++++++++++
+ tests/test_seed.py        | 163 ++++++++++++++++
+ 5 files changed, 647 insertions(+)
+e31b2d8 Prarthana Das Wed Nov 25 17:52:37 2026 +0000 feat: database connection and schema
+
+ src/booking_app/db.py |  33 ++++++++++
+ tests/test_db.py      | 165 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 198 insertions(+)
+92839de Prarthana Das Wed Nov 25 17:35:23 2026 +0000 chore: ignore SQLite database files
+
+ .gitignore | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+1005cf1 Prarthana Das Wed Nov 25 17:35:06 2026 +0000 chore: project skeleton per docs/02_architecture.md
+
+ README.md                                     |  44 ++++++++
+ pyproject.toml                                |  23 ++++
+ src/booking_app/__init__.py                   |   0
+ src/booking_app/analytics.py                  |   0
+ src/booking_app/app.py                        |   2 +
+ src/booking_app/auth.py                       |   0
+ src/booking_app/cli.py                        |   0
+ src/booking_app/config.py                     |   0
+ src/booking_app/db.py                         |   0
+ src/booking_app/models.py                     |   0
+ src/booking_app/pages/__init__.py             |   0
+ src/booking_app/pages/analytics.py            |   0
+ src/booking_app/pages/bookings.py             |   0
+ src/booking_app/pages/reports.py              |   0
+ src/booking_app/repositories.py               |   0
+ src/booking_app/schema.sql                    | 149 ++++++++++++++++++++++++++
+ src/booking_app/seed.py                       |   0
+ src/booking_app/services/__init__.py          |   0
+ src/booking_app/services/analytics_service.py |   0
+ src/booking_app/services/booking_service.py   |   0
+ src/booking_app/services/reference_service.py |   0
+ src/booking_app/services/search_service.py    |   0
+ src/booking_app/validation.py                 |   0
+ src/booking_app/visualization.py              |   0
+ tests/conftest.py                             |   0
+ tests/test_analytics.py                       |   0
+ tests/test_auth.py                            |   0
+ tests/test_booking_service.py                 |   0
+ tests/test_services.py                        |   0
+ tests/test_visualization.py                   |   0
+ 30 files changed, 218 insertions(+)
+287cef2 Prarthana Das Wed Nov 25 17:19:10 2026 +0000 docs: requirements, architecture, database design, ethics review, business rules
+
+ .gitignore                          |  19 +++
+ docs/01_requirements.md             |  94 ++++++++++++
+ docs/02_architecture.md             | 260 ++++++++++++++++++++++++++++++++
+ docs/03_database_design.md          | 286 ++++++++++++++++++++++++++++++++++++
+ docs/04_ethics_privacy_usability.md |  21 +++
+ docs/05_business_rules.md           |  73 +++++++++
+ 6 files changed, 753 insertions(+)

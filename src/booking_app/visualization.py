@@ -16,6 +16,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
+from matplotlib.dates import DateFormatter  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
 
 
@@ -31,22 +32,22 @@ class Theme:
 
 
 LIGHT = Theme(
-    series="#257de0",
-    series_2="#f47230",
+    series="#684278",
+    series_2="#D19A00",
     status_serious="#dc3c3d",
-    text="#191919",
-    text_secondary="#666666",
-    grid="#e7e7e7",
-    sequential=("#f4f8fd", "#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"),
+    text="#2B2630",
+    text_secondary="#665E6B",
+    grid="#E7E1EA",
+    sequential=("#F7F2F9", "#E6D9EB", "#D1BBDD", "#B99CC9", "#9C79AF", "#805B96", "#684278", "#552D62"),
 )
 DARK = Theme(
-    series="#338ced",
-    series_2="#e76624",
+    series="#B99CC9",
+    series_2="#E8BE55",
     status_serious="#eb6263",
     text="#efefef",
     text_secondary="#9c9c9c",
     grid="#303030",
-    sequential=("#1d2530", "#0e3d7e", "#1757ac", "#2370cd", "#338ced", "#6aabf1", "#9dc8f7", "#cce3fd"),
+    sequential=("#34283B", "#493653", "#5E436C", "#775786", "#906CA0", "#AA84BA", "#C6A7D3", "#E6D9EB"),
 )
 
 
@@ -138,6 +139,7 @@ def trend_chart(weekly: pd.DataFrame, *, dark: bool = False) -> Figure:
     x = weekly["week_start"]
     ax.plot(x, weekly["active_bookings"], color=theme.series, linewidth=2,
             marker="o", markersize=4, label="Active bookings")
+    ax.xaxis.set_major_formatter(DateFormatter("%d/%b/%Y"))
     ax.axhline(weekly["pressure_limit"].iloc[0], color=theme.text_secondary,
                linewidth=1, linestyle="--")
     ax.text(x.iloc[0], weekly["pressure_limit"].iloc[0], " pressure limit (1.5 × median)",
@@ -152,7 +154,7 @@ def trend_chart(weekly: pd.DataFrame, *, dark: bool = False) -> Figure:
                         fontsize=8, color=theme.text)
     ax.set_ylim(0, max(weekly["active_bookings"].max(), weekly["pressure_limit"].iloc[0]) * 1.2)
     ax.grid(axis="x", visible=False)
-    fig.autofmt_xdate()
+    fig.autofmt_xdate(rotation=30, ha="right")
     return _finish(fig, ax, theme, ylabel="Active bookings per week")
 
 
