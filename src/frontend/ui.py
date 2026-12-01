@@ -48,8 +48,6 @@ h1, h2, h3 {letter-spacing: -0.01em;}
 [data-testid="stSidebar"] [class*="st-key-sidebar_"] button[kind="tertiary"]:hover {background: #F4F0F6;}
 [data-testid="stSidebar"] [class*="st-key-sidebar_"] button > div {width: 100%; justify-content: flex-start;}
 [data-testid="stSidebar"] [class*="st-key-sidebar_"] button > div > span {gap: .55rem;}
-[class*="st-key-search_booking_"] button {justify-content: flex-start; background: #fff;}
-[class*="st-key-search_booking_"] button > div {width: 100%; justify-content: flex-start;}
 
 .lrb-header {margin-bottom: 1.25rem; padding-bottom: 1rem; border-bottom: 1px solid #E4DCE8;}
 .lrb-eyebrow {font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
@@ -162,6 +160,12 @@ class Ui:
             f'<span class="lrb-badge" style="color:{color};background:{background}">'
             f"{escape(status)}</span>"
         )
+
+    @staticmethod
+    def status_cell_style(status: str) -> str:
+        """CSS for a status cell in a pandas Styler."""
+        color, background = _STATUS_STYLES.get(status, ("#2B2630", "#EFECF1"))
+        return f"color: {color}; background-color: {background}; font-weight: 600;"
 
     @staticmethod
     def date_tile(value: str | date) -> str:
@@ -322,6 +326,7 @@ class Ui:
             "pending_delete_booking_id",
             "manage_booking_tabs",
             "search_booking_tabs",
+            "search_results_table",
             "manage_booking_lookup",
         ):
             st.session_state.pop(key, None)
