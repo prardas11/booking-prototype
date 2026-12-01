@@ -35,3 +35,26 @@ class RetentionRunSummary:
     bookings_deleted: int
     bookings_masked: int
     audit_rows_purged: int = 0
+
+
+@dataclass(frozen=True)
+class RetentionStatus:
+    """Counts only: nothing here identifies a person (Manager view)."""
+
+    cutoff_date: date
+    due_people_without_notice: int
+    awaiting_reply: int
+    replied_agree: int
+    replied_opt_out: int
+    ready_to_process: int
+    next_reply_deadline: date | None
+    notices_deleted: int
+    notices_masked: int
+    bookings_deleted: int
+    bookings_masked: int
+    masked_accounts: int
+    last_processed_on: date | None
+
+    @property
+    def open_notices(self) -> int:
+        return self.awaiting_reply + self.replied_agree + self.replied_opt_out

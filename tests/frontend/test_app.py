@@ -20,4 +20,5 @@ def test_manager_navigation_is_read_only_with_analytics_and_reports(app_db, user
         "manage",
         "analytics",
         "reports",
+        "retention",
     }

@@ -19,6 +19,7 @@ python -m pytest tests/features/retention tests/repositories \
 | Masked accounts | `tests/repositories/test_user_repository.py` | Masked placeholders are not found by ID and cannot be signed into |
 | Endpoints | `tests/endpoints/test_endpoints.py` | Notice, reply and run through `Endpoints` |
 | Home page | `tests/frontend/pages/test_home_page.py` | Buttons shown, reply recorded, nothing shown without a notice |
+| Manager page | `tests/frontend/pages/test_retention_page.py` | Counts shown with no buttons or names; other roles refused |
 
 Run the whole suite with `python -m pytest`.
 
@@ -76,6 +77,8 @@ Use a different Student for each case. `STU000031` has 27 bookings.
 | 12 | Run the command a second time | `Notices issued: 0` and nothing further deleted for settled notices |
 | 13 | Delete a Cancelled booking as Staff, then run the command with `--today` more than 12 months later | `Audit rows purged` is at least 1 and the `DELETE` audit row is gone |
 | 14 | Try to sign in with a masked ID (for example `STU900001`) | The account is not found |
+| 15 | Sign in as a Manager and open **Data retention** in the sidebar | Counts for due, open, replied, ready-to-process and settled notices. No names, IDs or buttons. After steps 4 and 9 the settled numbers rise and the open numbers fall |
+| 16 | Sign in as a Student or Staff | There is no **Data retention** entry in the sidebar |
 
 ### Check the database
 

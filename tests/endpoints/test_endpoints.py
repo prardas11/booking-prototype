@@ -84,3 +84,9 @@ def test_retention_flow_through_endpoints(api, app_db, users):
     summary = api.run_retention(today + timedelta(days=1))
     assert summary.bookings_deleted == 1
     assert api.retention_notice_for(users["student"]) is None
+
+
+def test_retention_status_through_endpoints_is_manager_only(api, users):
+    assert api.retention_status(users["manager"]).open_notices == 0
+    with pytest.raises(PermissionDenied):
+        api.retention_status(users["student"])

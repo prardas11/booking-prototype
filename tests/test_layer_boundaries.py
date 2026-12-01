@@ -22,7 +22,7 @@ FEATURE_DEPENDENCIES = {
     "suggestions": {"auth", "bookings"},
     "analytics": {"auth", "bookings"},
     "setup": set(),
-    "retention": set(),
+    "retention": {"auth"},
 }
 
 

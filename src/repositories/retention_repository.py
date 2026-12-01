@@ -97,6 +97,34 @@ class RetentionRepository:
         )
         return [self._to_notice(row) for row in rows]
 
+    def fetch_status_counts(self) -> dict:
+        """Aggregate notice counts. No person is identified."""
+        open_row = self.connection.execute(
+            """
+            SELECT
+                COUNT(*) FILTER (WHERE response IS NULL) AS awaiting,
+                COUNT(*) FILTER (WHERE response = 'Agree') AS agree,
+                COUNT(*) FILTER (WHERE response = 'Opt out') AS opt_out,
+                MIN(notified_on) FILTER (WHERE response IS NULL) AS oldest_awaiting
+            FROM retention_notice WHERE outcome IS NULL
+            """
+        ).fetchone()
+        closed_row = self.connection.execute(
+            """
+            SELECT
+                COUNT(*) FILTER (WHERE outcome = 'Deleted') AS deleted_notices,
+                COUNT(*) FILTER (WHERE outcome = 'Masked') AS masked_notices,
+                COALESCE(SUM(bookings_affected) FILTER (WHERE outcome = 'Deleted'), 0) AS deleted,
+                COALESCE(SUM(bookings_affected) FILTER (WHERE outcome = 'Masked'), 0) AS masked,
+                MAX(processed_on) AS last_processed
+            FROM retention_notice WHERE outcome IS NOT NULL
+            """
+        ).fetchone()
+        masked_accounts = self.connection.execute(
+            "SELECT COUNT(*) FROM users WHERE is_masked = 1"
+        ).fetchone()[0]
+        return {**dict(open_row), **dict(closed_row), "masked_accounts": masked_accounts}
+
     def record_response(self, notice_id: int, response: str, responded_on: date) -> None:
         self.connection.execute(
             "UPDATE retention_notice SET response = ?, responded_on = ? WHERE notice_id = ?",

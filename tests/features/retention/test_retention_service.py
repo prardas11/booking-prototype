@@ -403,3 +403,57 @@ def test_deleting_slot_and_course_bookings_frees_the_slot(app_db, users, service
     assert service.process_due_notices(LATER) == (2, 0, 2, 0)
     assert _count(app_db, "SELECT COUNT(*) FROM bookings WHERE slot_id = ?", slot_id) == 0
     assert _count(app_db, "SELECT COUNT(*) FROM session_slot WHERE slot_id = ?", slot_id) == 1
+
+
+# ---------------------------------------------------------------- Manager status
+
+
+def test_status_is_for_the_manager_only(app_db, users, service):
+    for role in ("student", "other_student", "staff"):
+        with pytest.raises(PermissionDenied):
+            service.status(users[role], TODAY)
+    assert service.status(users["manager"], TODAY).open_notices == 0
+
+
+def test_status_counts_each_stage_without_naming_anyone(app_db, users, service):
+    _book(app_db, users["student"], start="09:00")
+    _book(app_db, users["other_student"], start="11:00")
+    manager = users["manager"]
+
+    before = service.status(manager, TODAY)
+    assert before.due_people_without_notice == 2
+    assert before.open_notices == 0
+    assert before.next_reply_deadline is None
+
+    service.issue_notices(TODAY)
+    _book(app_db, users["staff"], start="13:00")  # becomes due, but not yet notified
+    notice = service.pending_notice(users["student"])
+    service.respond(users["student"], notice.notice_id, "Opt out", today=TODAY)
+
+    during = service.status(manager, TODAY)
+    assert (during.awaiting_reply, during.replied_opt_out, during.replied_agree) == (1, 1, 0)
+    assert during.open_notices == 2
+    assert during.due_people_without_notice == 1
+    assert during.ready_to_process == 1
+    assert during.next_reply_deadline == LATER
+
+    after_window = service.status(manager, LATER)
+    assert after_window.ready_to_process == 2
+
+
+def test_status_reports_settled_outcomes_and_masked_accounts(app_db, users, service):
+    _book(app_db, users["student"], start="09:00")
+    _book(app_db, users["student"], start="11:00")
+    _book(app_db, users["other_student"], start="13:00")
+    service.issue_notices(TODAY)
+    notice = service.pending_notice(users["student"])
+    service.respond(users["student"], notice.notice_id, "Opt out", today=TODAY)
+    service.process_due_notices(LATER)
+
+    status = service.status(users["manager"], LATER)
+    assert (status.notices_masked, status.bookings_masked) == (1, 2)
+    assert (status.notices_deleted, status.bookings_deleted) == (1, 1)
+    assert status.masked_accounts == 2
+    assert status.open_notices == 0
+    assert status.last_processed_on == LATER
+    assert not hasattr(status, "user_id")

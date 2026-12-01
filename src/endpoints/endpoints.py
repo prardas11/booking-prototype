@@ -25,7 +25,12 @@ from models.booking import Booking
 from models.booking_requests import BookingFilters, BookingInput, BookingUpdate
 from models.date_range import DateRange
 from models.resource import Resource
-from models.retention import RetentionChoice, RetentionNotice, RetentionRunSummary
+from models.retention import (
+    RetentionChoice,
+    RetentionNotice,
+    RetentionRunSummary,
+    RetentionStatus,
+)
 from models.user import User
 
 
@@ -36,6 +41,7 @@ class AuthAccess:
     can_view_analytics: bool
     can_export: bool
     can_record_attendance: bool
+    can_view_retention: bool = False
 
 
 @dataclass(frozen=True)
@@ -107,6 +113,7 @@ class Endpoints:
             can_view_analytics=PermissionPolicy.can_view_analytics(user),
             can_export=PermissionPolicy.can_export(user),
             can_record_attendance=PermissionPolicy.can_record_attendance(user),
+            can_view_retention=PermissionPolicy.can_view_retention(user),
         )
 
     @staticmethod
@@ -230,6 +237,10 @@ class Endpoints:
         self, user: User, notice_id: int, choice: RetentionChoice
     ) -> RetentionNotice:
         return self._retention.respond(user, notice_id, choice)
+
+    def retention_status(self, user: User, today: date | None = None) -> RetentionStatus:
+        """Counts of open and settled retention notices (Manager only)."""
+        return self._retention.status(user, today)
 
     def run_retention(self, today: date | None = None) -> RetentionRunSummary:
         """Scheduled system action: apply due notices, then issue new ones. Not a user action."""

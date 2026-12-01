@@ -14,8 +14,14 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import config
+from features.auth.permission_policy import PermissionPolicy
 from models.errors import PermissionDenied, ValidationError
-from models.retention import RETENTION_CHOICES, RetentionNotice, RetentionRunSummary
+from models.retention import (
+    RETENTION_CHOICES,
+    RetentionNotice,
+    RetentionRunSummary,
+    RetentionStatus,
+)
 from models.user import User
 from repositories.database import Connection, Database
 from repositories.retention_repository import RetentionRepository
@@ -48,6 +54,45 @@ class RetentionService:
 
     def _with_deadline(self, notice: RetentionNotice) -> RetentionNotice:
         return replace(notice, reply_by=self.reply_by(notice))
+
+    # -------------------------------------------------------------- status
+
+    def status(self, user: User, today: date | None = None) -> RetentionStatus:
+        """Read-only counts for the Learning Resources Manager (BR-45)."""
+        PermissionPolicy.require(
+            PermissionPolicy.can_view_retention(user),
+            "The retention status is available to the Learning Resources Manager only.",
+        )
+        today = today or date.today()
+        cutoff = self.cutoff_date(today)
+        counts = self.repository.fetch_status_counts()
+        oldest = counts["oldest_awaiting"]
+        deadline = (
+            date.fromisoformat(oldest) + timedelta(days=config.RETENTION_REPLY_DAYS)
+            if oldest
+            else None
+        )
+        expired = sum(
+            1
+            for notice in self.repository.fetch_open_notices()
+            if self.is_due(notice, today)
+        )
+        last = counts["last_processed"]
+        return RetentionStatus(
+            cutoff_date=cutoff,
+            due_people_without_notice=len(self.repository.fetch_users_with_due_bookings(cutoff)),
+            awaiting_reply=counts["awaiting"],
+            replied_agree=counts["agree"],
+            replied_opt_out=counts["opt_out"],
+            ready_to_process=expired,
+            next_reply_deadline=deadline,
+            notices_deleted=counts["deleted_notices"],
+            notices_masked=counts["masked_notices"],
+            bookings_deleted=counts["deleted"],
+            bookings_masked=counts["masked"],
+            masked_accounts=counts["masked_accounts"],
+            last_processed_on=date.fromisoformat(last) if last else None,
+        )
 
     # ------------------------------------------------------------- notices
 

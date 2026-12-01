@@ -71,6 +71,11 @@ class PermissionPolicy:
         return user.role == "Manager"
 
     @staticmethod
+    def can_view_retention(user: User) -> bool:
+        """Return whether the user may see the retention status (counts only)."""
+        return user.role == "Manager"
+
+    @staticmethod
     def require(allowed: bool, message: str) -> None:
         """Raise PermissionDenied unless the requested action is allowed."""
         if not allowed:
