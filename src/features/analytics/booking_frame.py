@@ -16,6 +16,7 @@ _COLUMNS = [
     "resource_name",
     "resource_type",
     "department",
+    "attendee_role",
     "course",
 ]
 

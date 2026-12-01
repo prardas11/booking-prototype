@@ -86,7 +86,7 @@ Manage and Find bookings group records into Active, Cancelled, and Past tabs. Ac
 
 - **Students** create, view, change and cancel their own bookings.
 - **Staff** do the same for any booking, can book on behalf of a student, record attendance, and delete Cancelled bookings.
-- **Learning Resources Managers** have read-only access to bookings, and are the only role that can open the Analytics and Reports pages and export CSV files. Exports contain no IDs or names, and groups under five bookings show “suppressed”.
+- **Learning Resources Managers** have read-only access to bookings, and are the only role that can open the Analytics and Reports pages and export CSV files. Exports contain no IDs or names, and groups under five bookings show “suppressed”. Analytics also shows the no-show rate of student bookings by resource type, department and course, to show where booked resources go unused without naming anyone, and, for special-access resources, how many students can book each one and how much they use it.
 - Some resources have timetabled session slots with a capacity. Slot-backed bookings take one seat each, and course bookings take a whole slot (see `docs/05_business_rules.md`, BR-31 to BR-36).
 
 ## Rules set in config
@@ -109,7 +109,7 @@ The generator uses seed `42` by default; pass `--seed <integer>` to select anoth
 ## Export reports (Learning Resources Manager)
 
 Log in as the Manager and open **Reports**. Pick a period, then download any
-table as CSV, or all eight as one ZIP file. Exports never include names,
+table as CSV, or all nine as one ZIP file. Exports never include names,
 institutional IDs or internal keys: each is limited to an explicit column
 allow-list (`EXPORT_COLUMNS` in `src/features/analytics/analytics_service.py`),
 and department or course groups with fewer than 5 bookings show “suppressed”.

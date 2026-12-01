@@ -17,6 +17,13 @@ class PermissionPolicy:
         return user.role in ("Student", "Staff")
 
     @staticmethod
+    def can_access_special_resource(
+        user: User, *, is_special: bool, student_has_access: bool
+    ) -> bool:
+        """Students need an access-list entry; other roles retain existing access."""
+        return not is_special or user.role != "Student" or student_has_access
+
+    @staticmethod
     def can_book_for_others(user: User) -> bool:
         """Return whether the user's role can book on another person's behalf."""
         return user.role == "Staff"
