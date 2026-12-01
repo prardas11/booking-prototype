@@ -54,7 +54,7 @@ class BookingSearchPage:
         head, hint = st.columns([1, 2], vertical_alignment="bottom")
         head.markdown(f"**{len(bookings):,} booking{'s' if len(bookings) != 1 else ''}**")
         hint.caption(
-            ":material/touch_app: Select a row to open that booking. "
+            ":material/touch_app: Click a booking to open it. "
             "Click a column heading to sort."
         )
         table = BookingSearchPage._results_table(bookings, user)
@@ -66,14 +66,15 @@ class BookingSearchPage:
             width="stretch",
             height=min(38 + 35 * len(table), 640),
             on_select="rerun",
-            selection_mode="single-row",
+            selection_mode="single-cell",
             column_config={
                 "ID": st.column_config.NumberColumn("ID", format="#%d", width="small"),
             },
         )
-        selected = event.selection.rows if event is not None else []
-        if selected:
-            BookingSearchPage._open_booking(bookings[selected[0]], user)
+        cells = event.selection.cells if event is not None else []
+        if cells:
+            row, _column = cells[0]
+            BookingSearchPage._open_booking(bookings[row], user)
 
     @staticmethod
     def render(api, user: User) -> None:

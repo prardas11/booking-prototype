@@ -96,10 +96,10 @@ class App:
             st.divider()
             Ui.user_card(user)
             Ui.render_time_preference()
-            if st.button("Switch account", icon=":material/logout:", width="stretch"):
+            if st.button("Log out", icon=":material/logout:", width="stretch"):
                 st.session_state.pop("institutional_id", None)
                 App._clear_booking_state()
-                Ui.flash("Signed out. Choose another demo role or account.", "info")
+                Ui.flash("You have logged out.", "info")
                 st.rerun()
             st.caption("Prototype · synthetic data")
 
