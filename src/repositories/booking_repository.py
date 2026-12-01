@@ -96,6 +96,9 @@ class BookingRepository:
         if filters.booking_id is not None:
             clauses.append("b.booking_id = ?")
             params.append(filters.booking_id)
+        if filters.slot_id is not None:
+            clauses.append("b.slot_id = ?")
+            params.append(filters.slot_id)
         if filters.start_date is not None:
             clauses.append("b.booking_date >= ?")
             params.append(filters.start_date.isoformat())

@@ -83,6 +83,10 @@ class BookingViewModel:
     def session_slot(self, slot_id: int) -> SessionSlot | None:
         return self.api.session_slot(slot_id)
 
+    def session_places(self, user: User, slot_id: int) -> list[Booking]:
+        """Places in one session that this user may see: students only see their own (BR-02)."""
+        return self.search_bookings(user, BookingFilters(slot_id=slot_id))
+
     def departments(self) -> list[str]:
         return self.api.departments()
 

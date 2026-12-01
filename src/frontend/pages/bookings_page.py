@@ -22,6 +22,9 @@ class BookingsPage:
         if AuthViewModel.access_for(user).can_create_booking:
             actions.append(("create", "New booking", "Reserve an available resource.", ":material/add_circle:"))
         actions.append(
+            ("sessions", "Sessions", "See places and attendees for timetabled sessions.", ":material/groups:")
+        )
+        actions.append(
             (
                 "manage",
                 "Booking details" if user.role == "Manager" else "Manage a booking",

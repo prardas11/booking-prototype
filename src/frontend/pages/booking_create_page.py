@@ -32,7 +32,7 @@ _FORM_KEYS = (
 
 class BookingCreatePage:
     @staticmethod
-    def _slot_label(slot: SessionSlot) -> str:
+    def slot_label(slot: SessionSlot) -> str:
         day = date.fromisoformat(slot.session_date)
         places = "Full" if slot.is_full else f"{slot.seats_left} of {slot.max_attendees} places left"
         return (
@@ -79,7 +79,7 @@ class BookingCreatePage:
             slot_id = col2.selectbox(
                 "Date and time *",
                 [slot.slot_id for slot in slots if slot.resource_name == session_name],
-                format_func=lambda sid: BookingCreatePage._slot_label(by_id[sid]),
+                format_func=lambda sid: BookingCreatePage.slot_label(by_id[sid]),
                 key="session_slot",
             )
             slot = by_id[slot_id]
