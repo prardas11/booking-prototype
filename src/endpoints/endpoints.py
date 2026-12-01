@@ -151,6 +151,10 @@ class Endpoints:
     def booking_date_bounds(self) -> tuple[date, date] | None:
         return self._reference.booking_date_bounds()
 
+    def daily_booking_counts(self) -> dict[date, int]:
+        """Bookings per date, for choosing a sensible analytics period."""
+        return self._reference.daily_booking_counts()
+
     # ------------------------------------------------------- suggestions
 
     def search_bookings(self, user: User, filters: BookingFilters | None = None) -> list[Booking]:

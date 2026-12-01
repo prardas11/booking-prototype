@@ -67,6 +67,13 @@ class BookingRepository:
             return None
         return date.fromisoformat(row[0]), date.fromisoformat(row[1])
 
+    def fetch_daily_booking_counts(self) -> dict[date, int]:
+        """Number of bookings (any status) on each date that has at least one."""
+        rows = self.connection.execute(
+            "SELECT booking_date, COUNT(*) FROM bookings GROUP BY booking_date"
+        ).fetchall()
+        return {date.fromisoformat(day): count for day, count in rows}
+
     def fetch_booking(self, booking_id: int) -> Booking | None:
         """Fetch one booking and its associated resource and user details."""
         row = self.connection.execute(

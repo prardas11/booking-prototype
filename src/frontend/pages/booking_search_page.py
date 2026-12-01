@@ -55,10 +55,10 @@ class BookingSearchPage:
         Ui.page_header(
             "Find bookings",
             "Filter and browse matching bookings.",
-            icon="🔎",
+            icon=":material/search:",
         )
         if user.role == "Student":
-            st.info("Your results are limited to your own bookings.")
+            st.info("Your results are limited to your own bookings.", icon=":material/lock:")
 
         access = AuthViewModel.access_for(user)
         resources = BookingViewModel(api).resources()
@@ -66,27 +66,27 @@ class BookingSearchPage:
         with st.container(border=True):
             with st.form("search"):
                 col1, col2, col3 = st.columns(3)
-                booking_id = col1.number_input("🧾 Booking ID", min_value=1, step=1, value=None)
-                start = col2.date_input("📅 From date", value=None, format="DD/MM/YYYY")
-                end = col3.date_input("📅 To date", value=None, format="DD/MM/YYYY")
+                booking_id = col1.number_input("Booking ID", min_value=1, step=1, value=None)
+                start = col2.date_input("From date", value=None, format="DD/MM/YYYY")
+                end = col3.date_input("To date", value=None, format="DD/MM/YYYY")
                 col4, col5 = st.columns(2)
-                resource = col4.selectbox("🏫 Resource", [_ANY, *resource_names])
-                status = col5.selectbox("🏷️ Status", [_ANY, *BOOKING_STATUSES])
+                resource = col4.selectbox("Resource", [_ANY, *resource_names])
+                status = col5.selectbox("Status", [_ANY, *BOOKING_STATUSES])
                 department = course = _ANY
                 if user.role != "Student":
                     col6, col7 = st.columns(2)
                     department = col6.selectbox(
-                        "🏢 Department", [_ANY, *BookingViewModel(api).departments()]
+                        "Department", [_ANY, *BookingViewModel(api).departments()]
                     )
-                    course = col7.selectbox("📚 Course", [_ANY, *BookingViewModel(api).courses()])
-                st.form_submit_button("🔎 Search", type="primary")
+                    course = col7.selectbox("Course", [_ANY, *BookingViewModel(api).courses()])
+                st.form_submit_button("Search", type="primary", icon=":material/search:")
 
         if start:
             st.caption(f"From: {Ui.format_date(start)}")
         if end:
             st.caption(f"To: {Ui.format_date(end)}")
         if start and end and end < start:
-            st.error("The 'To date' must be on or after the 'From date'.", icon="⚠️")
+            st.error("The 'To date' must be on or after the 'From date'.", icon=":material/warning:")
             return
         filters = BookingFilters(
             booking_id=int(booking_id) if booking_id else None,
@@ -115,8 +115,9 @@ class BookingSearchPage:
 
         actions = st.columns(2 if access.can_create_booking else 1)
         if actions[0].button(
-            "EDIT bookings" if user.role != "Manager" else "View booking details",
+            "Manage bookings" if user.role != "Manager" else "View booking details",
             key="search_manage_bookings",
+            icon=":material/edit_calendar:",
             width="stretch",
             on_click=Ui.clear_booking_navigation_state,
         ):
@@ -124,6 +125,7 @@ class BookingSearchPage:
         if access.can_create_booking and actions[1].button(
             "New booking",
             key="search_new_booking",
+            icon=":material/add_circle:",
             width="stretch",
             on_click=Ui.clear_booking_navigation_state,
         ):

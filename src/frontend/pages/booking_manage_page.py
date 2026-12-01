@@ -30,14 +30,14 @@ class BookingManagePage:
         times = BookingViewModel.booking_times()
         col1, col2 = st.columns(2)
         start = col1.selectbox(
-            "🕒 Start time *",
+            "Start time *",
             times[:-1],
             index=times.index(start_default) if start_default in times[:-1] else 0,
             key=f"{prefix}_start",
             format_func=Ui.format_time,
         )
         end = col2.selectbox(
-            "🕒 End time *",
+            "End time *",
             times[1:],
             index=times[1:].index(end_default) if end_default in times[1:] else 0,
             key=f"{prefix}_end",
@@ -76,11 +76,11 @@ class BookingManagePage:
         reschedulable = booking.status == "Booked" and booking.slot_id is None
         with st.container(border=True):
             with st.form(f"edit_{booking.booking_id}"):
-                st.subheader("EDIT booking")
+                st.subheader("Edit booking")
                 if reschedulable:
                     resource_ids = [resource.resource_id for resource in resources]
                     resource = st.selectbox(
-                        "🏫 Resource *",
+                        "Resource *",
                         resources,
                         format_func=BookingManagePage._resource_label,
                         index=(
@@ -91,7 +91,7 @@ class BookingManagePage:
                     )
                     current = date.fromisoformat(booking.booking_date)
                     booking_date = st.date_input(
-                        "📅 Date *",
+                        "Date *",
                         value=current,
                         min_value=min(current, today),
                         max_value=max(current, BookingViewModel.latest_bookable_date(today)),
@@ -111,9 +111,9 @@ class BookingManagePage:
                         )
                     )
                 reason = st.text_area(
-                    "📝 Reason for booking *", value=booking.reason or "", max_chars=200
+                    "Reason for booking *", value=booking.reason or "", max_chars=200
                 )
-                submitted = st.form_submit_button("💾 Save changes", type="primary")
+                submitted = st.form_submit_button("Save changes", type="primary", icon=":material/save:")
 
         if not submitted:
             return
@@ -136,7 +136,7 @@ class BookingManagePage:
             st.rerun()
 
     @staticmethod
-    @st.dialog("Cancel this booking?", dismissible=False, icon="⚠️")
+    @st.dialog("Cancel this booking?", dismissible=False, icon=":material/warning:")
     def _cancel_dialog(user: User, booking_id: int) -> None:
         with BookingViewModel.dialog_api() as api:
             BookingManagePage._render_cancel_dialog(api, user, booking_id)
@@ -171,7 +171,7 @@ class BookingManagePage:
             st.rerun()
 
     @staticmethod
-    @st.dialog("Delete cancelled booking?", dismissible=False, icon="🗑️")
+    @st.dialog("Delete cancelled booking?", dismissible=False, icon=":material/delete:")
     def _delete_dialog(user: User, booking_id: int) -> None:
         with BookingViewModel.dialog_api() as api:
             BookingManagePage._render_delete_dialog(api, user, booking_id)
@@ -223,7 +223,7 @@ class BookingManagePage:
             key=f"att_{booking.booking_id}",
             horizontal=True,
         )
-        if st.button("✅ Save attendance", key=f"save_att_{booking.booking_id}"):
+        if st.button("Save attendance", key=f"save_att_{booking.booking_id}"):
             try:
                 BookingViewModel(api).record_attendance(user, booking.booking_id, outcome)
             except Exception as error:  # noqa: BLE001
@@ -235,7 +235,7 @@ class BookingManagePage:
     @staticmethod
     def _support_button(booking: Booking) -> None:
         st.button(
-            "🛟 Request support",
+            "Request support",
             key=f"support_{booking.booking_id}",
             disabled=True,
             help="Support requests are coming soon.",
@@ -272,7 +272,7 @@ class BookingManagePage:
                     allow_delete
                     and AuthViewModel.booking_access_for(user, booking).can_delete
                     and st.button(
-                        "🗑️ Delete cancelled booking",
+                        "Delete cancelled booking",
                         key=f"delete_{booking.booking_id}",
                     )
                 ):
@@ -350,7 +350,7 @@ class BookingManagePage:
                 if mode == "modify":
                     BookingManagePage._render_edit(api, user, booking)
                     if access.can_cancel and st.button(
-                        "🚫 Cancel this booking",
+                        "Cancel this booking",
                         key=f"cancel_selected_{booking.booking_id}",
                     ):
                         BookingManagePage._request_cancel(booking)
@@ -365,17 +365,17 @@ class BookingManagePage:
                         st.session_state["selected_booking_mode"] = "modify"
                         st.rerun()
                     if access.can_cancel and cancel.button(
-                        "🚫 Cancel booking",
+                        "Cancel booking",
                         key=f"cancel_selected_{booking.booking_id}",
                         width="stretch",
                     ):
                         BookingManagePage._request_cancel(booking)
             elif not access.can_read:
-                st.error("You cannot access this booking.", icon="🚫")
+                st.error("You cannot access this booking.", icon=":material/block:")
         elif category == "cancelled":
             BookingManagePage._support_button(booking)
             if AuthViewModel.booking_access_for(user, booking).can_delete and st.button(
-                "🗑️ Delete cancelled booking",
+                "Delete cancelled booking",
                 key=f"delete_selected_{booking.booking_id}",
             ):
                 BookingManagePage._request_delete(booking)
@@ -397,7 +397,7 @@ class BookingManagePage:
     def _render_id_lookup(api, user: User) -> None:
         if user.role == "Student":
             return
-        with st.expander("🔎 Open a booking by ID"):
+        with st.expander("Open a booking by ID"):
             booking_id = st.number_input(
                 "Booking ID",
                 min_value=1,
@@ -426,7 +426,7 @@ class BookingManagePage:
             if user.role == "Manager"
             else "Browse active, cancelled, and past bookings. Actions remain role-restricted."
         )
-        Ui.page_header(title, description, icon="🧾")
+        Ui.page_header(title, description, icon=":material/edit_calendar:")
         Ui.show_flash()
 
         cancel_id = st.session_state.get("pending_cancel_booking_id")

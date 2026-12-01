@@ -51,3 +51,9 @@ def test_time_helpers():
     assert Endpoints.round_up_to_slot(61) == "01:30"
     assert Endpoints.minutes_from_time("09:30") == 570
     assert Endpoints.time_from_minutes(570) == "09:30"
+
+
+def test_daily_booking_counts(api, users, future_weekday):
+    for start, end in (("10:00", "11:00"), ("12:00", "13:00")):
+        api.create_booking(users["student"], booking_input(future_weekday, start, end))
+    assert api.daily_booking_counts()[future_weekday] == 2

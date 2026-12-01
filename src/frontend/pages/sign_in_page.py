@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 import streamlit as st
 
-from frontend.ui import Ui
+from frontend.ui import APP_NAME, LOGO, Ui
 from models.user import User
 from frontend.viewmodels.auth_view_model import AuthViewModel
 
@@ -16,39 +16,53 @@ class SignInPage:
         pages: dict[str, object],
         on_sign_in: Callable[[User], None],
     ) -> None:
-        _, middle, _ = st.columns([1, 2, 1])
-        with middle:
-            Ui.page_header(
-                "Sign in",
-                "Sign in with your Warwick university ID and password.",
-                icon="🔑",
+        st.html('<div style="height: 1.5rem"></div>')
+        left, right = st.columns([1.15, 1], gap="large")
+        with left:
+            Ui.product_panel(
+                APP_NAME,
+                "One place to find and book the spaces, equipment and support sessions "
+                "students and staff need, with live availability and clear reporting.",
             )
-            Ui.show_flash()
-            with st.form("warwick_sign_in"):
-                institutional_id = st.text_input("Warwick university ID", max_chars=32)
-                password = st.text_input("Password", type="password")
-                submitted = st.form_submit_button(
+        with right:
+            with st.container(border=True):
+                st.image(str(LOGO), width=240)
+                Ui.page_header(
                     "Sign in",
-                    type="primary",
-                    width="stretch",
+                    "Sign in with your Warwick university ID and password.",
+                    icon="🔑",
                 )
-            if submitted:
-                user = AuthViewModel(api).sign_in(institutional_id, password)
-                if user is None:
-                    st.error(AuthViewModel.invalid_sign_in_message(), icon="⚠️")
-                else:
-                    on_sign_in(user)
+                Ui.show_flash()
+                with st.form("warwick_sign_in", border=False):
+                    institutional_id = st.text_input("Warwick university ID", max_chars=32)
+                    password = st.text_input("Password", type="password")
+                    submitted = st.form_submit_button(
+                        "Sign in",
+                        type="primary",
+                        width="stretch",
+                        icon=":material/login:",
+                    )
+                if submitted:
+                    user = AuthViewModel(api).sign_in(institutional_id, password)
+                    if user is None:
+                        st.error(
+                            AuthViewModel.invalid_sign_in_message(),
+                            icon=":material/error:",
+                        )
+                    else:
+                        on_sign_in(user)
 
-            st.page_link(
-                pages["create_account"],
-                label="Create account",
-                icon="📝",
-            )
+                st.page_link(
+                    pages["create_account"],
+                    label="New here? Create an account",
+                    icon=":material/person_add:",
+                )
 
-            with st.expander("Demo accounts"):
+            with st.expander("Demo accounts", icon=":material/science:"):
                 st.info(
                     "Demo accounts are synthetic seeded accounts, not real Warwick "
-                    "directory accounts. They do not use passwords."
+                    "directory accounts. They do not use passwords.",
+                    icon=":material/info:",
                 )
                 demo_users = AuthViewModel(api).demo_accounts()
                 role = st.radio(
@@ -69,5 +83,7 @@ class SignInPage:
                     f"Sign in to demo account {chosen.institutional_id}",
                     type="secondary",
                     width="stretch",
+                    icon=":material/arrow_forward:",
                 ):
                     on_sign_in(chosen)
+            st.caption(":material/lock: Prototype: demo accounts use synthetic data only.")
