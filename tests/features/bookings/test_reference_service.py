@@ -50,3 +50,27 @@ def test_session_listing_can_be_limited_to_one_resource_or_date_range(app_db, fu
         for s in reference.list_session_slots(start_date=future_weekday + timedelta(days=1))
     ] == [next_week]
     assert reference.get_session_slot(999) is None
+
+
+# ------------------------------------ session attendees and capacity (T2-03)
+
+
+def test_session_capacity_excludes_cancelled_places(app_db, users, future_weekday):
+    slot_id = make_slot(app_db, future_weekday, max_attendees=2)
+    service = BookingService(app_db)
+
+    def place(user):
+        return service.create_booking(
+            user, booking_input(future_weekday, "09:00", "10:00", slot_id=slot_id, reason="Help")
+        )
+
+    first = place(users["student"])
+    place(users["other_student"])
+    assert ReferenceService(app_db).get_session_slot(slot_id).is_full
+
+    service.cancel_booking(users["student"], first.booking_id)
+
+    slot = ReferenceService(app_db).get_session_slot(slot_id)
+    assert (slot.seats_taken, slot.seats_left, slot.is_full) == (1, 1, False)
+    place(users["staff"])  # the freed seat can be taken
+    assert ReferenceService(app_db).get_session_slot(slot_id).is_full

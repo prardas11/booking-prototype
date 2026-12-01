@@ -88,3 +88,22 @@ def test_view_model_lists_sessions_and_books_a_place(app_db, users, future_weekd
     assert booking.slot_id == slot_id
     assert view_model.session_slot(slot_id).is_full
     assert [s.slot_id for s in view_model.session_slots(start_date=future_weekday)] == [slot_id]
+
+
+# ------------------------------------ session attendees and capacity (T2-03)
+
+
+def test_session_places_are_limited_to_what_each_role_may_see(app_db, users, future_weekday):
+    from conftest import make_slot
+
+    slot_id = make_slot(app_db, future_weekday)
+    view_model = BookingViewModel(Endpoints(connection=app_db))
+    slot = view_model.session_slot(slot_id)
+    mine = view_model.create_booking(users["student"], BookingInput.for_slot(slot, "Help"))
+    view_model.create_booking(users["other_student"], BookingInput.for_slot(slot, "Help"))
+
+    assert [b.booking_id for b in view_model.session_places(users["student"], slot_id)] == [
+        mine.booking_id
+    ]
+    assert len(view_model.session_places(users["staff"], slot_id)) == 2
+    assert len(view_model.session_places(users["manager"], slot_id)) == 2
