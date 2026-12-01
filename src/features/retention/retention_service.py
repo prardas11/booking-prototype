@@ -133,12 +133,18 @@ class RetentionService:
             self.repository.relink_audit_actor(booking_id, actor_id, masked(actor_id))
         self.repository.relink_booking(booking_id, new_booker, new_booked_for, _MASKED_REASON)
 
+    def purge_old_audit_rows(self, today: date) -> int:
+        """Delete audit rows with no booking that are 12 months old (BR-44)."""
+        with Database.write_transaction(self.connection):
+            return self.repository.purge_audit_rows_without_booking(self.cutoff_date(today))
+
     def run(self, today: date | None = None) -> RetentionRunSummary:
-        """One scheduled pass: apply what is due, then notify anyone newly due."""
+        """One scheduled pass: apply what is due, purge old audit rows, notify anyone due."""
         today = today or date.today()
         deleted_n, masked_n, deleted_b, masked_b = self.process_due_notices(today)
+        purged = self.purge_old_audit_rows(today)
         issued = self.issue_notices(today)
-        return RetentionRunSummary(issued, deleted_n, masked_n, deleted_b, masked_b)
+        return RetentionRunSummary(issued, deleted_n, masked_n, deleted_b, masked_b, purged)
 
 
 def main() -> None:
@@ -157,7 +163,8 @@ def main() -> None:
     print(
         f"Notices issued: {summary.notices_issued}. "
         f"Deleted {summary.bookings_deleted} booking(s) ({summary.notices_deleted} notice(s)); "
-        f"masked {summary.bookings_masked} booking(s) ({summary.notices_masked} notice(s))."
+        f"masked {summary.bookings_masked} booking(s) ({summary.notices_masked} notice(s)). "
+        f"Audit rows purged: {summary.audit_rows_purged}."
     )
 
 

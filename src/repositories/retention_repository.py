@@ -140,6 +140,18 @@ class RetentionRepository:
         self.connection.execute("DELETE FROM audit_log WHERE booking_id = ?", (booking_id,))
         self.connection.execute("DELETE FROM bookings WHERE booking_id = ?", (booking_id,))
 
+    def purge_audit_rows_without_booking(self, cutoff: date) -> int:
+        """Delete audit rows that no longer point at a booking and are due for review.
+
+        Covers deletes by Staff, registrations and failed logins, whose actor or subject ID
+        would otherwise be kept for ever.
+        """
+        cursor = self.connection.execute(
+            "DELETE FROM audit_log WHERE booking_id IS NULL AND date(changed_at) <= ?",
+            (cutoff.isoformat(),),
+        )
+        return cursor.rowcount
+
     # ------------------------------------------------------ masking bookings
 
     def fetch_booking_people(self, booking_id: int) -> tuple[int, int | None]:

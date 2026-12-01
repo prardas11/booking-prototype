@@ -30,9 +30,10 @@ class UserRepository:
         )
 
     def fetch_user_by_institutional_id(self, institutional_id: str) -> User | None:
-        """Fetch a user by their institutional account identifier."""
+        """Fetch a real user by institutional ID. Masked retention placeholders are never found."""
         row = self.connection.execute(
-            _USER_SELECT + " WHERE u.user_institutional_id = ?", (institutional_id,)
+            _USER_SELECT + " WHERE u.user_institutional_id = ? AND u.is_masked = 0",
+            (institutional_id,),
         ).fetchone()
         return self._to_user(row) if row else None
 

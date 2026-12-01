@@ -38,6 +38,7 @@ booking. It prints `Notices issued: N`.
 Start the app against the copy:
 
 ```text
+cd ..
 BOOKING_DB_PATH=/tmp/retention-demo.db PYTHONPATH=src streamlit run src/frontend/app.py
 ```
 
@@ -94,4 +95,3 @@ Copy `data/bookings.db` over `/tmp/retention-demo.db` again and repeat from Set 
 
 - The notice is a database row. No email is sent.
 - Nothing schedules the run; it is always started by hand.
-- Auth audit rows (`REGISTER`, `LOGIN_FAILED`) are not covered by retention.

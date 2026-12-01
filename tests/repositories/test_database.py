@@ -2234,3 +2234,30 @@ def test_a_settled_retention_notice_cannot_keep_its_user(connection):
             """,
             (user_id,),
         )
+
+
+def test_migrations_chain_from_version_7_up_to_the_current_version(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    _insert_booking(connection, user_id, resource_id, status_id, "09:00", "10:00")
+    connection.execute("DROP TRIGGER bookings_delete_requires_cancelled")
+    connection.execute("DROP TABLE retention_override")
+    connection.execute("DROP TABLE retention_notice")
+    connection.execute("ALTER TABLE users DROP COLUMN is_masked")
+    connection.execute("PRAGMA user_version = 7")
+    connection.commit()
+
+    database = Database(Path(":memory:"))
+    steps = 0
+    while database.migrate(connection):
+        steps += 1
+
+    assert steps == 2
+    assert connection.execute("PRAGMA user_version").fetchone()[0] == 9
+    assert connection.execute("SELECT COUNT(*) FROM bookings").fetchone()[0] == 1
+    assert connection.execute("SELECT COUNT(*) FROM retention_notice").fetchone()[0] == 0
+    assert connection.execute("SELECT is_masked FROM users").fetchone()[0] == 0
+    Database.check_foreign_keys(connection)
+
+
+def test_a_version_9_database_needs_no_migration(connection):
+    assert Database(Path(":memory:")).migrate(connection) is False

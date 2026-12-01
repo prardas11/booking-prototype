@@ -34,3 +34,4 @@ class RetentionRunSummary:
     notices_masked: int
     bookings_deleted: int
     bookings_masked: int
+    audit_rows_purged: int = 0

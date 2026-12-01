@@ -265,3 +265,141 @@ def test_run_applies_due_notices_then_notifies_newly_due_people(app_db, users, s
     assert summary.notices_issued == 1
     assert service.pending_notice(users["staff"]).booking_count == 1
     assert _count(app_db, "SELECT COUNT(*) FROM bookings WHERE booking_id = ?", third) == 1
+
+
+# ---------------------------------------------------------------- audit rows without a booking
+
+
+def _audit(app_db, actor, action, changed_at, **columns):
+    app_db.execute(
+        "INSERT INTO audit_log (actor_user_id, action, change_summary, changed_at, "
+        "subject_institutional_id) VALUES (?, ?, ?, ?, ?)",
+        (actor.user_id if actor else None, action, "x", changed_at, columns.get("subject")),
+    )
+    app_db.commit()
+
+
+def test_old_audit_rows_without_a_booking_are_purged_and_the_rest_kept(app_db, users, service):
+    _audit(app_db, users["staff"], "DELETE", "2025-03-01 10:00:00")
+    _audit(app_db, None, "LOGIN_FAILED", "2025-03-01 10:00:00", subject="STU000001")
+    _audit(app_db, None, "REGISTER", "2025-12-01 23:59:59", subject="STU000002")  # on the cutoff
+    _audit(app_db, users["staff"], "DELETE", "2026-06-01 10:00:00")  # recent
+    linked = _book(app_db, users["student"], day=RECENT)  # has its own CREATE audit row
+
+    assert service.purge_old_audit_rows(TODAY) == 3
+
+    remaining = app_db.execute("SELECT action, booking_id FROM audit_log ORDER BY id").fetchall()
+    assert [(r["action"], r["booking_id"]) for r in remaining] == [
+        ("DELETE", None),
+        ("CREATE", linked),
+    ]
+
+
+def test_audit_purge_leaves_booking_linked_rows_to_the_booking_outcome(app_db, users, service):
+    booking_id = _book(app_db, users["student"])  # old, so its CREATE row is old too
+    app_db.execute("UPDATE audit_log SET changed_at = '2025-09-10 09:00:00'")
+    app_db.commit()
+
+    assert service.purge_old_audit_rows(TODAY) == 0
+    assert _count(app_db, "SELECT COUNT(*) FROM audit_log WHERE booking_id = ?", booking_id) == 1
+
+
+def test_run_reports_the_purged_audit_rows(app_db, users, service):
+    _audit(app_db, users["staff"], "DELETE", "2025-03-01 10:00:00")
+    assert service.run(TODAY).audit_rows_purged == 1
+    assert service.run(TODAY).audit_rows_purged == 0
+
+
+# -------------------------------------------- masking slot, course and on-behalf-of bookings
+
+
+def _slot_booking(app_db, user, slot_id, *, booked_for=None, course_id=None):
+    cursor = app_db.execute(
+        """
+        INSERT INTO bookings (
+            user_id, booking_date, start_time, end_time, booking_status_id, booking_reason,
+            booked_for_user_id, course_id, slot_id
+        )
+        VALUES (?, '2025-09-10', '14:00', '15:00',
+                (SELECT booking_status_id FROM booking_statuses
+                 WHERE booking_status_text = 'Attended'),
+                'Session', ?, ?, ?)
+        """,
+        (user.user_id, booked_for.user_id if booked_for else None, course_id, slot_id),
+    )
+    app_db.execute(
+        "INSERT INTO booking_resource (booking_id, resource_id, quantity) VALUES (?, 1, 1)",
+        (cursor.lastrowid,),
+    )
+    BookingRepository(app_db).insert_audit(user.user_id, "CREATE", cursor.lastrowid, "slot")
+    app_db.commit()
+    return cursor.lastrowid
+
+
+def _slot(app_db, start="14:00", end="15:00", date_="2025-09-10", capacity=5):
+    return app_db.execute(
+        "INSERT INTO session_slot (resource_id, session_date, start_time, end_time, "
+        "max_attendees) VALUES (1, ?, ?, ?, ?)",
+        (date_, start, end, capacity),
+    ).lastrowid
+
+
+def _opt_out_everyone(app_db, service):
+    service.issue_notices(TODAY)
+    app_db.execute("UPDATE retention_notice SET response = 'Opt out', responded_on = ?", (TODAY.isoformat(),))
+    app_db.commit()
+    return service.process_due_notices(TODAY)
+
+
+def test_masking_keeps_slot_attendees_distinct_and_within_the_slot(app_db, users, service):
+    slot_id = _slot(app_db)
+    first = _slot_booking(app_db, users["student"], slot_id)
+    second = _slot_booking(app_db, users["other_student"], slot_id)
+
+    assert _opt_out_everyone(app_db, service) == (0, 2, 0, 2)
+
+    repo = BookingRepository(app_db)
+    a, b = repo.fetch_booking(first), repo.fetch_booking(second)
+    assert a.slot_id == b.slot_id == slot_id
+    assert a.attendee_user_id != b.attendee_user_id
+    real = {users["student"].user_id, users["other_student"].user_id}
+    assert {a.attendee_user_id, b.attendee_user_id}.isdisjoint(real)
+
+
+def test_masking_a_course_booking_by_staff_keeps_it_a_course_booking(app_db, users, service):
+    slot_id = _slot(app_db)
+    booking_id = _slot_booking(app_db, users["staff"], slot_id, course_id=1)
+
+    assert _opt_out_everyone(app_db, service) == (0, 1, 0, 1)
+
+    booking = BookingRepository(app_db).fetch_booking(booking_id)
+    assert booking.course_booking is True
+    assert booking.booked_by_name == "Masked staff"
+    assert booking.user_id != users["staff"].user_id
+
+
+def test_masking_an_on_behalf_of_booking_keeps_the_booker_a_staff_account(app_db, users, service):
+    slot_id = _slot(app_db)
+    booking_id = _slot_booking(app_db, users["staff"], slot_id, booked_for=users["student"])
+
+    assert _opt_out_everyone(app_db, service) == (0, 1, 0, 1)
+
+    booking = BookingRepository(app_db).fetch_booking(booking_id)
+    roles = {
+        row["user_id"]: row["user_type"]
+        for row in app_db.execute("SELECT user_id, user_type FROM users")
+    }
+    assert roles[booking.user_id] == "Staff"
+    assert roles[booking.booked_for_user_id] == "Student"
+    assert booking.booked_for_user_id != booking.user_id
+
+
+def test_deleting_slot_and_course_bookings_frees_the_slot(app_db, users, service):
+    slot_id = _slot(app_db)
+    _slot_booking(app_db, users["student"], slot_id)
+    _slot_booking(app_db, users["other_student"], slot_id)
+
+    service.issue_notices(TODAY)
+    assert service.process_due_notices(LATER) == (2, 0, 2, 0)
+    assert _count(app_db, "SELECT COUNT(*) FROM bookings WHERE slot_id = ?", slot_id) == 0
+    assert _count(app_db, "SELECT COUNT(*) FROM session_slot WHERE slot_id = ?", slot_id) == 1
