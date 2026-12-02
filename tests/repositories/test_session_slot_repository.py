@@ -1,9 +1,12 @@
 """SessionSlotRepository: slot reads with active seat counts (BR-31, BR-33, BR-35)."""
 
+import itertools
 from datetime import date, timedelta
 
 from conftest import make_slot
 from repositories.booking_repository import BookingRepository
+
+_CODES = itertools.count(500000)
 
 
 def _repository(connection):
@@ -17,6 +20,7 @@ def _place(connection, slot_id, day, user_id, status="Booked"):
     booking_id = bookings.insert_booking(
         user_id=user_id, resource_id=1, booking_date=day.isoformat(),
         start_time="09:00", end_time="10:00", reason="Help", slot_id=slot_id,
+        booking_code=f"{next(_CODES):06d}",
     )
     if status != "Booked":
         bookings.update_booking_fields(booking_id, status=status)
@@ -45,6 +49,7 @@ def test_active_place_lookup_counts_the_attendee_not_the_booker(app_db):
     booking_id = BookingRepository(app_db).insert_booking(
         user_id=3, resource_id=1, booking_date=day.isoformat(), start_time="09:00",
         end_time="10:00", reason="Help", booked_for_user_id=2, slot_id=slot_id,
+        booking_code="409999",
     )
     app_db.commit()
     repository = _repository(app_db)

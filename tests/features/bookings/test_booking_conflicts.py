@@ -94,8 +94,8 @@ def test_adhoc_booking_cannot_overlap_a_timetabled_session(app_db, users, future
         (future_weekday.isoformat(),),
     ).lastrowid
     booking_id = app_db.execute(
-        "INSERT INTO bookings (user_id, booking_date, start_time, end_time, booking_status_id, slot_id) "
-        "VALUES (2, ?, '09:00', '10:00', 1, ?)",
+        "INSERT INTO bookings (user_id, booking_date, start_time, end_time, booking_status_id, slot_id, booking_code) "
+        "VALUES (2, ?, '09:00', '10:00', 1, ?, '200001')",
         (future_weekday.isoformat(), slot_id),
     ).lastrowid
     app_db.execute("INSERT INTO booking_resource VALUES (?, 1, 1)", (booking_id,))

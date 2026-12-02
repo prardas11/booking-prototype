@@ -1,5 +1,6 @@
 """SQLite connection, schema creation, migrations and write transactions."""
 
+import secrets
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
@@ -81,8 +82,32 @@ class Database:
     def migrate(self, connection: sqlite3.Connection) -> bool:
         tables = self._existing_tables(connection)
         version = connection.execute("PRAGMA user_version").fetchone()[0]
-        if version == 8 and _CURRENT_TABLES <= tables:
+        if version == 9 and _CURRENT_TABLES <= tables:
             return False
+
+        if version == 8 and _V7_TABLES <= tables:
+            # v8 -> v9: add bookings.booking_code, then give every existing booking
+            # a unique code. v8_to_v9.sql leaves its transaction open for the backfill.
+            migration_path = Path(__file__).with_name("migrations").joinpath("v8_to_v9.sql")
+            try:
+                connection.executescript(migration_path.read_text(encoding="utf-8"))
+                used_codes: set[str] = set()
+                for row in connection.execute("SELECT booking_id FROM bookings").fetchall():
+                    code = f"{secrets.randbelow(1_000_000):06d}"
+                    while code in used_codes:
+                        code = f"{secrets.randbelow(1_000_000):06d}"
+                    used_codes.add(code)
+                    connection.execute(
+                        "UPDATE bookings SET booking_code = ? WHERE booking_id = ?",
+                        (code, row[0]),
+                    )
+                connection.execute("PRAGMA user_version = 9")
+                connection.commit()
+            except BaseException:
+                if connection.in_transaction:
+                    connection.rollback()
+                raise
+            return True
 
         if version == 7 and _V7_TABLES <= tables:
             migration_path = Path(__file__).with_name("migrations").joinpath("v7_to_v8.sql")
@@ -119,7 +144,7 @@ class Database:
                 "Database schema is neither current nor recognized legacy schema"
             )
         raise sqlite3.DatabaseError(
-            f"Unsupported database schema version {version}; expected version 8"
+            f"Unsupported database schema version {version}; expected version 9"
         )
 
     def initialize(self, connection: sqlite3.Connection) -> None:

@@ -166,6 +166,7 @@ def test_br37_database_trigger_rejects_direct_student_insert(app_db, users, futu
         start_time="10:00",
         end_time="11:00",
         reason="Study",
+        booking_code="400001",
     )
     assert booking_repository.fetch_booking(booking_id) is not None
 

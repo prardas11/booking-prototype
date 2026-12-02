@@ -29,6 +29,11 @@ class Booking:
     course_booking: bool
     created_at: str
     updated_at: str
+    booking_code: str
+
+    def __post_init__(self) -> None:
+        if not self.booking_code:
+            raise ValueError(f"Booking {self.booking_id} has no booking code")
 
     @property
     def is_active(self) -> bool:

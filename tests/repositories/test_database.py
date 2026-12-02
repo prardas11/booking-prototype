@@ -2181,3 +2181,24 @@ def test_audit_and_booking_timestamps_use_local_time(connection):
 
     assert created_at.startswith(expected)
     assert cancelled_at.startswith(expected)
+
+
+def test_v8_to_v9_migration_backfills_unique_booking_codes(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    _insert_booking(connection, user_id, resource_id, status_id, "09:00", "10:00")
+    _insert_booking(connection, user_id, resource_id, status_id, "10:00", "11:00")
+    connection.executescript(
+        """
+        DROP INDEX idx_bookings_booking_code;
+        ALTER TABLE bookings DROP COLUMN booking_code;
+        PRAGMA user_version = 8;
+        """
+    )
+
+    assert Database(Path(":memory:")).migrate(connection) is True
+
+    codes = [row[0] for row in connection.execute("SELECT booking_code FROM bookings")]
+    assert connection.execute("PRAGMA user_version").fetchone()[0] == 9
+    assert len(codes) == 2 and len(set(codes)) == 2
+    assert all(code is not None and len(code) == 6 and code.isdigit() for code in codes)
+    assert Database(Path(":memory:")).migrate(connection) is False

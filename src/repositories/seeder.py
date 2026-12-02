@@ -946,6 +946,9 @@ class Seeder:
         """Create the deterministic 12-week synthetic semester dataset."""
         database_path = Path(db_path)
         rng = random.Random(seed)
+        # Separate stream so adding codes does not change the rest of the seed data.
+        code_rng = random.Random(f"booking-codes-{seed}")
+        used_codes: set[str] = set()
         connection = Seeder._prepare_database(database_path, reset)
         try:
             Seeder._insert_lookups_and_resources(connection)
@@ -1086,6 +1089,11 @@ class Seeder:
                                 user_id = rng.choice(bookable_user_ids)
                         attendees.add(booked_for_user_id or user_id)
 
+                booking_code = f"{code_rng.randrange(1_000_000):06d}"
+                while booking_code in used_codes:
+                    booking_code = f"{code_rng.randrange(1_000_000):06d}"
+                used_codes.add(booking_code)
+
                 booking_start = datetime.combine(booking_date, time.fromisoformat(start_time))
                 created_at = booking_start - timedelta(days=rng.randint(1, 30))
                 updated_at = (
@@ -1115,9 +1123,10 @@ class Seeder:
                         cancelled_at,
                         course_id,
                         slot_id,
-                        booked_for_user_id
+                        booked_for_user_id,
+                        booking_code
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         user_id,
@@ -1134,6 +1143,7 @@ class Seeder:
                         course_id,
                         slot_id,
                         booked_for_user_id,
+                        booking_code,
                     ),
                 )
                 connection.execute(
