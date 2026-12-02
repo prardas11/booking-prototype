@@ -8,7 +8,9 @@ def test_student_navigation_excludes_manager_screens(app_db, users):
 
 def test_staff_navigation_excludes_manager_screens(app_db, users):
     pages = App._navigation_pages(app_db, users["staff"])
-    assert set(pages) == {"home", "bookings", "search", "create", "sessions", "manage"}
+    assert set(pages) == {
+        "home", "bookings", "search", "create", "sessions", "manage", "availability",
+    }
 
 
 def test_manager_navigation_is_read_only_with_analytics_and_reports(app_db, users):
