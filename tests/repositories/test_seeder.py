@@ -575,3 +575,41 @@ def test_upcoming_slots_leave_the_semester_slots_unchanged(tmp_path):
         assert after == before
     finally:
         connection.close()
+
+
+# ----------------------------------- mock advance booking on a closed day (T2-05)
+
+
+def test_disruption_demo_creates_advance_bookings_on_a_closed_day(tmp_path):
+    connection = _seed_database(tmp_path / "disruption.db")
+    monday = date(2030, 6, 3)
+    try:
+        created = Seeder.add_disruption_demo(connection, today=monday)
+
+        rows = connection.execute(
+            """
+            SELECT b.booking_date, b.created_at, u.user_institutional_id, r.name
+            FROM bookings b
+            JOIN booking_resource br ON br.booking_id = b.booking_id
+            JOIN resources r ON r.resource_id = br.resource_id
+            JOIN users u ON u.user_id = b.user_id
+            WHERE b.booking_date >= ?
+            """,
+            (monday.isoformat(),),
+        ).fetchall()
+        assert created == len(rows) == 2
+        assert {row["user_institutional_id"] for row in rows} == {"STU000001", "STU000002"}
+        for row in rows:
+            day = date.fromisoformat(row["booking_date"])
+            assert day >= monday + timedelta(days=10) and day.weekday() < 5
+            assert row["name"] == "Study Room 1"
+            # booked weeks in advance, before the room became unavailable
+            assert date.fromisoformat(row["created_at"][:10]) <= monday - timedelta(days=14)
+        [closure] = connection.execute(
+            "SELECT closure_date FROM resource_closure WHERE closure_date >= ?",
+            (monday.isoformat(),),
+        ).fetchall()
+        assert closure["closure_date"] == rows[0]["booking_date"]
+        assert Seeder.add_disruption_demo(connection, today=monday) == 0  # added once only
+    finally:
+        connection.close()

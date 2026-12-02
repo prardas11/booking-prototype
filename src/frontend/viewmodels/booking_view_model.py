@@ -6,6 +6,7 @@ from typing import Iterator
 
 from endpoints.endpoints import Endpoints
 from models.booking import Booking
+from models.booking_alert import BookingAlert, ResourceSuggestion, UnavailableResource
 from models.booking_requests import BookingFilters, BookingInput, BookingUpdate
 from models.resource import Resource
 from models.session_slot import SessionSlot
@@ -92,6 +93,36 @@ class BookingViewModel:
 
     def courses(self) -> list[str]:
         return self.api.courses()
+
+    # ------------------------------------- unavailable resources (T2-05)
+
+    def booking_alerts(self, user: User) -> list[BookingAlert]:
+        return self.api.booking_alerts(user)
+
+    def all_booking_alerts(self, user: User) -> list[BookingAlert]:
+        return self.api.all_booking_alerts(user)
+
+    def switch_booking_resource(
+        self, user: User, booking_id: int, suggestion: ResourceSuggestion
+    ) -> Booking:
+        return self.api.switch_booking_resource(user, booking_id, suggestion)
+
+    def close_resource_for_day(
+        self, user: User, resource_id: int, day: date, reason: str | None
+    ) -> int:
+        return self.api.close_resource_for_day(user, resource_id, day, reason)
+
+    def take_resource_out_of_service(self, user: User, resource_id: int) -> int:
+        return self.api.take_resource_out_of_service(user, resource_id)
+
+    def reopen_resource_day(self, user: User, resource_id: int, day: date) -> None:
+        self.api.reopen_resource_day(user, resource_id, day)
+
+    def return_resource_to_service(self, user: User, resource_id: int) -> None:
+        self.api.return_resource_to_service(user, resource_id)
+
+    def resource_unavailability(self, user: User) -> list[UnavailableResource]:
+        return self.api.resource_unavailability(user)
 
     @staticmethod
     def available_start_times(

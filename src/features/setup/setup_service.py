@@ -43,5 +43,6 @@ class SetupService:
             if users.count_warwick_people() == 0 or users.count_warwick_nonstudents() == 0:
                 Seeder.load_warwick_people(connection, dataset_path)
             Seeder.add_upcoming_session_slots(connection)
+            Seeder.add_disruption_demo(connection)
         finally:
             connection.close()

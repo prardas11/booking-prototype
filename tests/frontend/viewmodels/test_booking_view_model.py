@@ -107,3 +107,26 @@ def test_session_places_are_limited_to_what_each_role_may_see(app_db, users, fut
     ]
     assert len(view_model.session_places(users["staff"], slot_id)) == 2
     assert len(view_model.session_places(users["manager"], slot_id)) == 2
+
+
+# ------------------------------- unavailable-resource suggestions (T2-05)
+
+
+def test_view_model_passes_alerts_and_availability_actions_through(app_db, users, future_weekday):
+    from conftest import add_resource
+
+    add_resource(app_db, 3, "Study Room 2", "Study Room", 6)
+    view_model = BookingViewModel(Endpoints(connection=app_db))
+    booking = _book(app_db, users["student"], future_weekday)
+
+    assert view_model.close_resource_for_day(users["staff"], 1, future_weekday, "Leak") == 1
+    [alert] = view_model.booking_alerts(users["student"])
+    assert alert.message == "Study Room 1 is closed that day (Leak)."
+    assert len(view_model.all_booking_alerts(users["staff"])) == 1
+    assert len(view_model.resource_unavailability(users["staff"])) == 1
+
+    moved = view_model.switch_booking_resource(users["student"], booking.booking_id, alert.suggestions[0])
+    assert moved.resource_id == 3
+    view_model.reopen_resource_day(users["staff"], 1, future_weekday)
+    assert view_model.take_resource_out_of_service(users["staff"], 1) == 0
+    view_model.return_resource_to_service(users["staff"], 1)

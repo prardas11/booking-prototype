@@ -71,6 +71,11 @@ class PermissionPolicy:
         return user.role == "Manager"
 
     @staticmethod
+    def can_manage_availability(user: User) -> bool:
+        """Return whether the user may close resources or take them out of service (T2-05)."""
+        return user.role == "Staff"
+
+    @staticmethod
     def require(allowed: bool, message: str) -> None:
         """Raise PermissionDenied unless the requested action is allowed."""
         if not allowed:

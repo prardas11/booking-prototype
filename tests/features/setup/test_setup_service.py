@@ -4,6 +4,7 @@ import pytest
 
 from features.setup.setup_service import SetupService
 from repositories.seeder import Seeder
+from repositories.user_repository import UserRepository
 
 
 def test_ensure_database_seeds_and_loads_the_directory(tmp_path):
@@ -54,3 +55,25 @@ def test_every_start_tops_up_upcoming_sessions_without_duplicates(tmp_path):
 
     assert first > 0
     assert upcoming() == first
+
+
+def test_every_start_keeps_one_mock_disrupted_booking_for_the_demo(tmp_path):
+    """A demo student always has an advance booking on a closed day (T2-05)."""
+    from features.suggestions.disruption_service import DisruptionService
+    from repositories.database import Database
+
+    db_path = tmp_path / "bookings.db"
+    dataset = tmp_path / "people.csv"
+    Seeder.generate_warwick_people_csv(dataset, count=30)
+
+    SetupService(db_path).ensure_database(dataset)
+    SetupService(db_path).ensure_database(dataset)
+
+    connection = Database(db_path).connect()
+    try:
+        student = UserRepository(connection).fetch_user_by_institutional_id("STU000001")
+        [alert] = DisruptionService(connection).my_alerts(student)
+        assert alert.reason == "closed_date"
+        assert alert.suggestions  # there is somewhere else to go
+    finally:
+        connection.close()

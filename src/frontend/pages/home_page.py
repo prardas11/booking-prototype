@@ -9,6 +9,8 @@ from frontend.ui import ROLE_LABELS, Ui
 from frontend.viewmodels.analytics_view_model import AnalyticsViewModel
 from frontend.viewmodels.auth_view_model import AuthViewModel
 from frontend.viewmodels.booking_view_model import BookingViewModel
+from models.booking import Booking
+from models.booking_alert import BookingAlert, ResourceSuggestion
 from models.user import User
 
 _ROLE_PERMISSIONS = {
@@ -28,6 +30,8 @@ _ROLE_PERMISSIONS = {
     ],
 }
 _UPCOMING_LIMIT = 6
+_SESSION_MODE = "Place in a timetabled session"  # BookingCreatePage's session option
+_GREYED = "opacity:.5;filter:grayscale(1)"
 
 
 class HomePage:
@@ -57,11 +61,170 @@ class HomePage:
         ):
             st.switch_page(pages[key])
 
+    # ------------------------------------- unavailable resources (T2-05)
+
     @staticmethod
-    def _render_upcoming(user: User, upcoming) -> None:
+    @st.dialog("A booked resource is no longer available", icon=":material/warning:", width="large")
+    def _alerts_dialog(items: list[tuple[str, str, str]]) -> None:
+        st.markdown(
+            "**These bookings need your attention.** A resource you booked in advance is "
+            "no longer available on that day. Your bookings stay on the dashboard, greyed "
+            "out, with suggestions you can switch to in one click."
+        )
+        for title, message, best in items:
+            st.markdown(f"**{title}**  \n{message}  \n{best}")
+        if st.button(
+            "Review on the dashboard", type="primary", width="stretch", key="alerts_dialog_close"
+        ):
+            st.rerun()
+
+    @staticmethod
+    def _when(booking: Booking) -> str:
+        return (
+            f"{Ui.format_date(booking.booking_date)} · "
+            f"{Ui.format_time(booking.start_time)}–{Ui.format_time(booking.end_time)}"
+        )
+
+    @staticmethod
+    def _suggestion_text(suggestion: ResourceSuggestion) -> str:
+        places = f" · {suggestion.seats_left} places left" if suggestion.seats_left else ""
+        return (
+            f"**{suggestion.resource_name}** · {suggestion.resource_type} · "
+            f"{Ui.format_date(suggestion.booking_date)} · "
+            f"{Ui.format_time(suggestion.start_time)}–{Ui.format_time(suggestion.end_time)}"
+            f"{places}  \n:material/lightbulb: {suggestion.match}"
+        )
+
+    @staticmethod
+    def _render_alert_notice(user: User, alerts: list[BookingAlert]) -> None:
+        """A pop-up once per sign-in, and a notice that stays while bookings are affected."""
+        if not alerts:
+            return
+        count = len(alerts)
+        verb = "needs" if count == 1 else "need"
+        st.warning(
+            f"**{count} of your upcoming bookings {verb} attention:** the resource is no "
+            "longer available. Suggestions are shown with each booking below.",
+            icon=":material/warning:",
+        )
+        seen_key = f"_alerts_popup_seen_{user.user_id}"
+        if not st.session_state.get(seen_key):
+            st.session_state[seen_key] = True
+            HomePage._alerts_dialog(
+                [
+                    (
+                        f"{alert.booking.resource_name} · {HomePage._when(alert.booking)}",
+                        alert.message,
+                        (
+                            f"Suggested instead: {alert.suggestions[0].resource_name}, "
+                            f"{Ui.format_time(alert.suggestions[0].start_time)}–"
+                            f"{Ui.format_time(alert.suggestions[0].end_time)}"
+                        )
+                        if alert.suggestions
+                        else "No free alternative that day: use Modify to choose another date.",
+                    )
+                    for alert in alerts
+                ]
+            )
+
+    @staticmethod
+    def _open_create_for_session(suggestion: ResourceSuggestion | None = None) -> None:
+        pages = st.session_state["_pages"]
+        if "create" not in pages:
+            return
+        st.session_state["create_kind"] = _SESSION_MODE
+        if suggestion is not None:
+            st.session_state["session_resource"] = suggestion.resource_name
+            st.session_state["session_slot"] = suggestion.slot_id
+        st.switch_page(pages["create"])
+
+    @staticmethod
+    def _render_affected(api, user: User, booking: Booking, alert: BookingAlert) -> None:
+        """The booking greyed out, with Modify and Cancel, and the suggestions in full colour."""
+        with st.container(border=True):
+            tile, details, modify, cancel = st.columns(
+                [0.7, 4, 1.1, 1.1], vertical_alignment="center"
+            )
+            tile.html(f'<div style="{_GREYED}">{Ui.date_tile(booking.booking_date)}</div>')
+            details.markdown(
+                f'<div style="{_GREYED}"><strong>{booking.resource_name}</strong> · '
+                f"{HomePage._when(booking)} · #{booking.booking_id}</div>"
+                '<span style="color:#b45309;font-weight:500">Resource unavailable</span>',
+                unsafe_allow_html=True,
+            )
+            access = AuthViewModel.booking_access_for(user, booking)
+            if access.can_update and modify.button(
+                "Modify",
+                key=f"home_modify_{booking.booking_id}",
+                help="Choose another resource, date or time.",
+                icon=":material/edit:",
+                type="primary",
+                width="stretch",
+            ):
+                if booking.slot_id is not None:
+                    HomePage._open_create_for_session()
+                else:
+                    Ui.navigate_to_booking(booking.booking_id, mode="modify", tab="Active bookings")
+            if access.can_cancel and cancel.button(
+                "Cancel",
+                key=f"home_cancel_{booking.booking_id}",
+                help="Open a confirmation before cancelling.",
+                icon=":material/event_busy:",
+                width="stretch",
+            ):
+                Ui.navigate_to_booking(
+                    booking.booking_id, mode="view", tab="Active bookings", confirm_cancel=True
+                )
+            st.caption(f":material/warning: {alert.message}")
+            if not alert.suggestions:
+                st.info(
+                    "No free alternative that day. Use Modify to choose another date or time.",
+                    icon=":material/info:",
+                )
+                return
+            st.markdown("**Suggested instead**")
+            for index, suggestion in enumerate(alert.suggestions):
+                text, action = st.columns([3.2, 1.6], vertical_alignment="center")
+                text.markdown(HomePage._suggestion_text(suggestion))
+                if suggestion.slot_id is not None:
+                    if action.button(
+                        "Book this session",
+                        key=f"home_session_{booking.booking_id}_{index}",
+                        width="stretch",
+                    ):
+                        HomePage._open_create_for_session(suggestion)
+                    continue
+                if access.can_update and action.button(
+                    f"Switch to {suggestion.resource_name}",
+                    key=f"home_switch_{booking.booking_id}_{index}",
+                    icon=":material/swap_horiz:",
+                    width="stretch",
+                ):
+                    try:
+                        moved = BookingViewModel(api).switch_booking_resource(
+                            user, booking.booking_id, suggestion
+                        )
+                    except Exception as error:  # noqa: BLE001 - shown to the user
+                        Ui.show_error(error)
+                    else:
+                        Ui.flash(
+                            f"Booking #{moved.booking_id} moved to {moved.resource_name}, "
+                            f"{HomePage._when(moved)}."
+                        )
+                        st.rerun()
+
+    @staticmethod
+    def _render_upcoming(api, user: User, upcoming, alerts: list[BookingAlert]) -> None:
         sort_by = Ui.sort_picker("home_upcoming")
-        shown = Ui.sort_bookings(upcoming, sort_by)[:_UPCOMING_LIMIT]
+        by_id = {alert.booking.booking_id: alert for alert in alerts}
+        ordered = Ui.sort_bookings(upcoming, sort_by)
+        affected = [b for b in ordered if b.booking_id in by_id]
+        others = [b for b in ordered if b.booking_id not in by_id]
+        shown = affected + others[: max(_UPCOMING_LIMIT - len(affected), 0)]
         for booking in shown:
+            if booking.booking_id in by_id:
+                HomePage._render_affected(api, user, booking, by_id[booking.booking_id])
+                continue
             with st.container(border=True):
                 tile, details, modify, cancel = st.columns(
                     [0.7, 4, 1.1, 1.1], vertical_alignment="center"
@@ -115,6 +278,8 @@ class HomePage:
     def _render_member_home(api, user: User) -> None:
         bookings = BookingViewModel(api)
         upcoming = bookings.home_bookings(user, date.today())
+        alerts = bookings.booking_alerts(user)
+        HomePage._render_alert_notice(user, alerts)
         mine = bookings.my_bookings(user)
         attended = sum(1 for b in mine if b.status == "Attended")
         nxt = min(upcoming, key=lambda b: (b.booking_date, b.start_time), default=None)
@@ -139,13 +304,25 @@ class HomePage:
         with left:
             Ui.section("Your upcoming bookings")
             if upcoming:
-                HomePage._render_upcoming(user, upcoming)
+                HomePage._render_upcoming(api, user, upcoming, alerts)
             else:
                 st.info(
                     "You have no upcoming bookings. Start one from New booking.",
                     icon=":material/event_available:",
                 )
         with right:
+            if AuthViewModel.access_for(user).can_manage_availability:
+                affected = len(bookings.all_booking_alerts(user))
+                if affected:
+                    Ui.section("Needs attention")
+                    with st.container(border=True):
+                        st.markdown(
+                            f"**{affected} booking{'s' if affected != 1 else ''}** across the "
+                            "service sit on a closed or out-of-service resource."
+                        )
+                        HomePage._quick_link(
+                            "availability", "Open resource availability", ":material/event_busy:"
+                        )
             Ui.section("Quick actions")
             with st.container(border=True):
                 HomePage._quick_link("create", "Make a new booking", ":material/add_circle:")
