@@ -14,7 +14,7 @@ def test_ensure_database_seeds_and_loads_the_directory(tmp_path):
     SetupService(db_path).ensure_database(dataset)
 
     with sqlite3.connect(db_path) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 6
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 7
         assert connection.execute("SELECT COUNT(*) FROM warwick_people").fetchone()[0] > 0
 
 

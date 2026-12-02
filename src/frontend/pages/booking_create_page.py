@@ -133,6 +133,7 @@ class BookingCreatePage:
         success = st.session_state.get("create_success")
         if success:
             st.success(f"Booking #{success['booking_id']} created successfully.", icon="✅")
+            st.markdown(f"Your booking code: **`{success['booking_code']}`**")
             st.markdown(
                 f"**{success['resource_name']}** · {success['date']} · "
                 f"{success['start']}–{success['end']}"
@@ -260,6 +261,7 @@ class BookingCreatePage:
         else:
             st.session_state["create_success"] = {
                 "booking_id": booking.booking_id,
+                "booking_code": booking.booking_code,
                 "resource_name": booking.resource_name,
                 "date": Ui.format_date(booking.booking_date),
                 "start": Ui.format_time(booking.start_time),

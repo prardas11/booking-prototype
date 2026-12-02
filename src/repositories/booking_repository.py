@@ -32,7 +32,8 @@ SELECT
     b.slot_id,
     b.course_id IS NOT NULL AS course_booking,
     b.created_at,
-    b.updated_at
+    b.updated_at,
+    b.booking_code
 FROM bookings b
 JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id
 JOIN booking_resource br ON br.booking_id = b.booking_id
@@ -172,6 +173,7 @@ class BookingRepository:
         start_time: str,
         end_time: str,
         reason: str,
+        booking_code: str,
         booked_for_user_id: int | None = None,
     ) -> int:
         """Insert the booking and its resource row. The caller owns the transaction."""
@@ -179,9 +181,9 @@ class BookingRepository:
             """
             INSERT INTO bookings (
                 user_id, booking_date, start_time, end_time,
-                booking_status_id, booking_reason, booked_for_user_id
+                booking_status_id, booking_reason, booked_for_user_id, booking_code
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 user_id,
@@ -191,6 +193,7 @@ class BookingRepository:
                 self._status_id("Booked"),
                 reason,
                 booked_for_user_id,
+                booking_code,
             ),
         )
         booking_id = cursor.lastrowid
@@ -199,6 +202,14 @@ class BookingRepository:
             (booking_id, resource_id),
         )
         return booking_id
+
+    def booking_code_exists(self, booking_code: str) -> bool:
+        return (
+            self.connection.execute(
+                "SELECT 1 FROM bookings WHERE booking_code = ?", (booking_code,)
+            ).fetchone()
+            is not None
+        )
 
     def update_booking_fields(
         self,

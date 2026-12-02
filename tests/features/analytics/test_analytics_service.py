@@ -37,6 +37,7 @@ def exports(app_db, users):
             start_time="10:00",
             end_time="11:00",
             reason="Study",
+            booking_code=f"10000{day}",
         )
     BookingRepository(app_db).insert_booking(
         user_id=2,
@@ -45,6 +46,7 @@ def exports(app_db, users):
         start_time="12:00",
         end_time="13:00",
         reason="Study",
+        booking_code="100009",
     )
     app_db.commit()
     report = AnalyticsService(app_db).build_report(users["manager"], WEEK)

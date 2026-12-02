@@ -22,6 +22,7 @@ def _insert_past_booking(connection, user_id=1, resource_id=1):
         start_time="10:00",
         end_time="11:00",
         reason="Old",
+        booking_code="100001",
     )
     connection.commit()
     return booking_id
@@ -255,3 +256,14 @@ def test_historical_booking_reason_can_change_but_date_cannot_move_to_past(app_d
             past_id,
             BookingUpdate(booking_date=date.today() - timedelta(days=3)),
         )
+
+
+def test_create_booking_assigns_a_unique_six_digit_code(app_db, users, future_weekday):
+    service = BookingService(app_db)
+    first = service.create_booking(users["student"], _input(future_weekday, "10:00", "11:00"))
+    second = service.create_booking(users["student"], _input(future_weekday, "12:00", "13:00"))
+
+    for booking in (first, second):
+        assert booking.booking_code is not None
+        assert len(booking.booking_code) == 6 and booking.booking_code.isdigit()
+    assert first.booking_code != second.booking_code

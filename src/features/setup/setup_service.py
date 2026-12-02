@@ -34,7 +34,7 @@ class SetupService:
         connection = database.connect()
         try:
             database.migrate(connection)
-            if connection.execute("PRAGMA user_version").fetchone()[0] in (3, 4, 5):
+            if connection.execute("PRAGMA user_version").fetchone()[0] in (3, 4, 5, 6):
                 database.migrate(connection)
             users = UserRepository(connection)
             if users.count_warwick_people() == 0 or users.count_warwick_nonstudents() == 0:

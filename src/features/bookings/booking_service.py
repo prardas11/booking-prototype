@@ -1,5 +1,6 @@
 """Booking create/update/cancel/delete with permission, validation and audit rules."""
 
+import secrets
 from contextlib import contextmanager
 from datetime import date, datetime
 from typing import Iterator
@@ -139,6 +140,9 @@ class BookingService:
             raise BookingError(self._conflict_message(conflicts))
 
         with self._write():
+            # Inside the write transaction (BEGIN IMMEDIATE), so no other writer
+            # can claim the same code between the check and the insert.
+            booking_code = self._new_booking_code()
             booking_id = self.bookings.insert_booking(
                 user_id=user.user_id,
                 resource_id=data.resource_id,
@@ -147,6 +151,7 @@ class BookingService:
                 end_time=data.end_time,
                 reason=BookingValidator.clean_reason(data.reason),
                 booked_for_user_id=booked_for,
+                booking_code=booking_code,
             )
             self.bookings.insert_audit(
                 user.user_id,
@@ -155,6 +160,13 @@ class BookingService:
                 f"Created {data.booking_date} {data.start_time}-{data.end_time}",
             )
         return self.bookings.fetch_booking(booking_id)
+
+    def _new_booking_code(self) -> str:
+        """A random six-digit code, e.g. '048213', not used by any other booking."""
+        while True:
+            code = f"{secrets.randbelow(1_000_000):06d}"
+            if not self.bookings.booking_code_exists(code):
+                return code
 
     def update_booking(
         self,

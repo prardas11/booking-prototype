@@ -188,6 +188,9 @@ CREATE TABLE bookings (
     course_id INTEGER,
     slot_id INTEGER,
     booked_for_user_id INTEGER,
+    booking_code TEXT CHECK (
+        booking_code GLOB '[0-9][0-9][0-9][0-9][0-9][0-9]'
+    ),
     FOREIGN KEY (user_id)
         REFERENCES users (user_id) ON DELETE RESTRICT,
     FOREIGN KEY (booking_status_id)
@@ -287,6 +290,7 @@ CREATE INDEX idx_bookings_user_date ON bookings (user_id, booking_date);
 CREATE INDEX idx_bookings_status ON bookings (booking_status_id);
 CREATE INDEX idx_bookings_slot ON bookings (slot_id);
 CREATE INDEX idx_bookings_booked_for ON bookings (booked_for_user_id);
+CREATE UNIQUE INDEX idx_bookings_booking_code ON bookings (booking_code);
 CREATE INDEX idx_bookings_date_time_status
     ON bookings (booking_date, start_time, end_time, booking_status_id);
 CREATE INDEX idx_booking_resource_resource ON booking_resource (resource_id);
@@ -1112,4 +1116,4 @@ WHERE NOT EXISTS (
     SELECT 1 FROM booking_resource br WHERE br.booking_id = b.booking_id
 );
 
-PRAGMA user_version = 6;
+PRAGMA user_version = 7;
