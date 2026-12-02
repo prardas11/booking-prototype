@@ -50,11 +50,8 @@ class BookingManagePage:
     def _render_details(booking: Booking) -> None:
         with st.container(border=True):
             col1, col2, col3 = st.columns(3)
-            col1.markdown(
-                f"**Booking #{booking.booking_id}**  \n"
-                f"Code: `{booking.booking_code}`  \n"
-                f"{booking.status}"
-            )
+            col1.markdown(f"**Booking #{booking.booking_id}**  \n{booking.status}")
+            col1.html(Ui.booking_code_badge(booking.booking_code))
             col2.markdown(
                 f"**{booking.resource_name}**  \n"
                 f"{Ui.format_date(booking.booking_date)}, "
