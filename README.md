@@ -66,6 +66,7 @@ Manage and Find bookings group records into Active, Cancelled, and Past tabs. Ac
 - **Staff** do the same for any booking, can book on behalf of a student, record attendance, and delete Cancelled bookings.
 - **Learning Resources Managers** have read-only access to bookings, and are the only role that can open the Analytics and Reports pages and export CSV files. Exports contain no IDs or names, and groups under five bookings show “suppressed”. Analytics also shows the no-show rate of student bookings by resource type, department and course, to show where booked resources go unused without naming anyone, and, for special-access resources, how many students can book each one and how much they use it.
 - Some resources have timetabled session slots with a capacity. Slot-backed bookings take one seat each, and course bookings take a whole slot (see `docs/05_business_rules.md`, BR-31 to BR-36).
+- **New booking** offers *Place in a timetabled session*: pick a session, see its places left, and book a seat. The session's resource, date and times are read-only. Every app start adds upcoming weekday sessions for the next four weeks (09:00 and 13:00 with 50 places, and a 16:00 small-group session with 3 places) on each Academic Support Session resource, so there is always something to book; the 2025 semester data is unchanged.
 
 ## Rules set in config
 

@@ -91,6 +91,14 @@ SESSION_SLOTS = (
     (time(13, 0), time(14, 0), 50),
 )
 
+# Upcoming sessions keep the live app bookable on any date; the 2025 semester stays fixed.
+UPCOMING_SLOT_WEEKS = 4
+UPCOMING_SESSION_SLOTS = (
+    (time(9, 0), time(10, 0), 50),
+    (time(13, 0), time(14, 0), 50),
+    (time(16, 0), time(17, 0), 3),  # small-group session
+)
+
 _ACTIVE_STATUSES = ("Booked", "Attended", "No-show")
 _WARWICK_CSV_FIELDS = (
     "student_id",
@@ -777,6 +785,66 @@ class Seeder:
                     )
 
         return slots_by_resource
+
+    @staticmethod
+    def add_upcoming_session_slots(
+        connection: sqlite3.Connection,
+        *,
+        today: date | None = None,
+        weeks: int = UPCOMING_SLOT_WEEKS,
+    ) -> int:
+        """Add weekday session slots from today for the coming weeks; return how many.
+
+        Existing slots are kept, so this is safe to run every time the app starts.
+        Closed dates and inactive resources are skipped. No bookings are created.
+        """
+        today = today or date.today()
+        resource_ids = [
+            row[0]
+            for row in connection.execute(
+                """
+                SELECT r.resource_id
+                FROM resources r
+                JOIN resource_type rt ON rt.resource_type_id = r.resource_type_id
+                WHERE rt.resource_type_name = 'Academic Support Session'
+                  AND r.is_active = 1
+                ORDER BY r.resource_id
+                """
+            )
+        ]
+        added = 0
+        for day_offset in range(weeks * 7):
+            day = today + timedelta(days=day_offset)
+            if day.weekday() >= 5:
+                continue
+            session_date = day.isoformat()
+            for resource_id in resource_ids:
+                for start_time, end_time, max_attendees in UPCOMING_SESSION_SLOTS:
+                    cursor = connection.execute(
+                        """
+                        INSERT OR IGNORE INTO session_slot (
+                            resource_id, session_date, start_time, end_time, max_attendees
+                        )
+                        SELECT ?, ?, ?, ?, ?
+                        WHERE NOT EXISTS (
+                            SELECT 1 FROM resource_closure c
+                            WHERE c.closure_date = ?
+                              AND (c.resource_id IS NULL OR c.resource_id = ?)
+                        )
+                        """,
+                        (
+                            resource_id,
+                            session_date,
+                            start_time.strftime("%H:%M"),
+                            end_time.strftime("%H:%M"),
+                            max_attendees,
+                            session_date,
+                            resource_id,
+                        ),
+                    )
+                    added += cursor.rowcount
+        connection.commit()
+        return added
 
     @staticmethod
     def _choose_slot(rng: random.Random) -> tuple[date, str, str]:

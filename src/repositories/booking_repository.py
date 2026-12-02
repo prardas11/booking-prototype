@@ -96,6 +96,9 @@ class BookingRepository:
         if filters.booking_id is not None:
             clauses.append("b.booking_id = ?")
             params.append(filters.booking_id)
+        if filters.slot_id is not None:
+            clauses.append("b.slot_id = ?")
+            params.append(filters.slot_id)
         if filters.start_date is not None:
             clauses.append("b.booking_date >= ?")
             params.append(filters.start_date.isoformat())
@@ -180,15 +183,16 @@ class BookingRepository:
         end_time: str,
         reason: str,
         booked_for_user_id: int | None = None,
+        slot_id: int | None = None,
     ) -> int:
         """Insert the booking and its resource row. The caller owns the transaction."""
         cursor = self.connection.execute(
             """
             INSERT INTO bookings (
                 user_id, booking_date, start_time, end_time,
-                booking_status_id, booking_reason, booked_for_user_id
+                booking_status_id, booking_reason, booked_for_user_id, slot_id
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 user_id,
@@ -198,6 +202,7 @@ class BookingRepository:
                 self._status_id("Booked"),
                 reason,
                 booked_for_user_id,
+                slot_id,
             ),
         )
         booking_id = cursor.lastrowid

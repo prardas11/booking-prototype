@@ -8,6 +8,7 @@ from frontend.ui import Ui
 from models.booking import Booking
 from models.booking_requests import BookingFilters, BookingUpdate
 from models.user import User
+from frontend.pages.sessions_page import SessionsPage
 from frontend.viewmodels.auth_view_model import AuthViewModel
 from frontend.viewmodels.booking_view_model import BookingViewModel
 
@@ -342,6 +343,11 @@ class BookingManagePage:
             on_click=BookingManagePage._clear_selection,
         )
         BookingManagePage._render_details(booking)
+        if booking.slot_id:
+            slot = BookingViewModel(api).session_slot(booking.slot_id)
+            if slot is not None:
+                with st.expander("Session places and attendees"):
+                    SessionsPage.render_panel(api, user, slot)
 
         if category == "active":
             access = AuthViewModel.booking_access_for(user, booking)

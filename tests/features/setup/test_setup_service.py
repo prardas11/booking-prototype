@@ -31,3 +31,26 @@ def test_connect_enforces_foreign_keys(tmp_path):
         assert connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1
     finally:
         connection.close()
+
+
+def test_every_start_tops_up_upcoming_sessions_without_duplicates(tmp_path):
+    """The app always has sessions to book, whatever today's date is (T2-02)."""
+    from datetime import date
+
+    db_path = tmp_path / "bookings.db"
+    dataset = tmp_path / "people.csv"
+    Seeder.generate_warwick_people_csv(dataset, count=30)
+    today = date.today().isoformat()
+
+    def upcoming():
+        with sqlite3.connect(db_path) as connection:
+            return connection.execute(
+                "SELECT COUNT(*) FROM session_slot WHERE session_date >= ?", (today,)
+            ).fetchone()[0]
+
+    SetupService(db_path).ensure_database(dataset)
+    first = upcoming()
+    SetupService(db_path).ensure_database(dataset)
+
+    assert first > 0
+    assert upcoming() == first
