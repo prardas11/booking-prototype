@@ -13,6 +13,7 @@ from frontend.pages.booking_search_page import BookingSearchPage
 from frontend.pages.home_page import HomePage
 from frontend.pages.reports_page import ReportsPage
 from frontend.pages.registration_page import RegistrationPage
+from frontend.pages.resource_access_page import ResourceAccessPage
 from frontend.pages.sign_in_page import SignInPage
 from endpoints.endpoints import Endpoints
 import config
@@ -26,6 +27,7 @@ _SIDEBAR_NAVIGATION = (
     ("search", "Find bookings", ":material/search:"),
     ("create", "New booking", ":material/add_circle:"),
     ("manage", "Manage booking", ":material/edit_calendar:"),
+    ("access_requests", "Request access", ":material/lock_open:"),
     ("analytics", "Analytics", ":material/insights:"),
     ("reports", "Reports", ":material/description:"),
 )
@@ -35,7 +37,7 @@ class App:
     @staticmethod
     @st.cache_resource
     def ensure_database(db_path: str, student_dataset_path: str) -> str:
-        """Prepare schema v6 and load the configured Warwick directory once."""
+        """Prepare the current schema and load the configured Warwick directory once."""
         Endpoints.ensure_database(Path(db_path), Path(student_dataset_path))
         return db_path
 
@@ -78,11 +80,14 @@ class App:
         user: User, pages: dict[str, object], current: object | None = None
     ) -> None:
         with st.sidebar:
+            access = AuthViewModel.access_for(user)
             for key, label, icon in _SIDEBAR_NAVIGATION:
                 if key not in pages:
                     continue
                 if key == "manage" and user.role == "Manager":
                     label = "Booking details"
+                if key == "access_requests" and access.can_review_special_resource_access:
+                    label = "Review access requests"
                 active = current is not None and pages[key] == current
                 if st.button(
                     label,
@@ -133,6 +138,21 @@ class App:
                 title="New booking",
                 icon=":material/add_circle:",
                 url_path="new-booking",
+            )
+        if (
+            access.can_request_special_resource_access
+            or access.can_review_special_resource_access
+        ):
+            access_title = (
+                "Request access"
+                if access.can_request_special_resource_access
+                else "Review access requests"
+            )
+            pages["access_requests"] = st.Page(
+                lambda: ResourceAccessPage.render(api, user),
+                title=access_title,
+                icon=":material/lock_open:",
+                url_path="access-requests",
             )
         pages["manage"] = st.Page(
             lambda: BookingManagePage.render(api, user),

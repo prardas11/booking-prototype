@@ -4,80 +4,105 @@ The schema is for the `repositories` package's SQLite data layer, consistent
 with [the architecture](./02_architecture.md). It uses reference tables for
 `department`, `course`, `resource_type`, and `booking_statuses`; operational
 records in `users`, `resources`, `session_slot`, `bookings`, and
-`booking_resource`; special-resource department/user access in
-`special_resource_access`; and a separate `audit_log` for change history.
+`booking_resource`; per-student `special_resource_access` and
+`special_resource_access_requests` tables; and a separate `audit_log` for change history.
 
 ## Entity relationship diagram
 
 ```mermaid
 erDiagram
-    RESOURCES }o--|| LOCATIONS : references
-    BOOKINGS }o--|| USERS : references
-    BOOKING_RESOURCE ||--|| BOOKINGS : references
-    BOOKING_RESOURCE ||--|| RESOURCES : references
-    USERS }o--|| COURSE : references
-    COURSE }o--|| DEPARTMENT : references
-    BOOKINGS }o--|| COURSE : references
-    USERS }o--|| DEPARTMENT : references
-    SPECIAL_RESOURCE_ACCESS }o--|| DEPARTMENT : restricts
-    SPECIAL_RESOURCE_ACCESS }o--|| USERS : permits
-    RESOURCES }o--|| RESOURCE_TYPE : references
-    SESSION_SLOT }o--|| RESOURCES : references
-    RESOURCE_CLOSURE o{--o| RESOURCES : references
-    BOOKINGS }o--|| SESSION_SLOT : references
-    RESOURCES }o--o| DEPARTMENT : optionally references
-    BOOKINGS }o--|| BOOKING_STATUSES : references
-    USERS ||--o{ AUDIT_LOG : performs
-    BOOKINGS o|--o{ AUDIT_LOG : records
+    DEPARTMENT ||--o{ COURSE : "has"
+    DEPARTMENT ||--o{ USERS : "belongs to"
+    DEPARTMENT |o--o{ RESOURCES : "owns (nullable)"
+    DEPARTMENT ||--o{ SPECIAL_RESOURCE_ACCESS : "grants access for"
+    DEPARTMENT ||--o{ SPECIAL_RESOURCE_ACCESS_REQUESTS : "requested access for"
+    DEPARTMENT ||--o{ WARWICK_STUDENTS : "roster department"
+    DEPARTMENT ||--o{ WARWICK_PEOPLE : "directory department"
+
+    COURSE |o--o{ USERS : "enrols (nullable)"
+    COURSE |o--o{ BOOKINGS : "course booking (nullable)"
+    COURSE ||--o{ WARWICK_STUDENTS : "roster course"
+    COURSE |o--o{ WARWICK_PEOPLE : "directory course (nullable)"
+
+    WARWICK_PEOPLE |o--o| USERS : "registered as"
+    USERS ||--o{ SPECIAL_RESOURCE_ACCESS : "listed for department"
+    USERS ||--o{ SPECIAL_RESOURCE_ACCESS_REQUESTS : "requests access"
+    USERS |o--o{ SPECIAL_RESOURCE_ACCESS_REQUESTS : "reviews request"
+    USERS ||--o{ BOOKINGS : "makes (user_id)"
+    USERS |o--o{ BOOKINGS : "booked for (booked_for_user_id)"
+    USERS |o--o{ BOOKINGS : "approves (approved_by)"
+    USERS |o--o{ AUDIT_LOG : "acts (actor_user_id)"
+
+    LOCATIONS ||--o{ RESOURCES : "houses"
+    RESOURCE_TYPE ||--o{ RESOURCES : "classifies"
+    RESOURCES ||--o{ SESSION_SLOT : "offers"
+    RESOURCES |o--o{ RESOURCE_CLOSURE : "closed (NULL = all resources)"
+    RESOURCES ||--o{ BOOKING_RESOURCE : "booked as"
+
+    SESSION_SLOT |o--o{ BOOKINGS : "session place (nullable)"
+    BOOKINGS ||--o{ BOOKING_RESOURCE : "covers"
+    BOOKING_STATUSES ||--o{ BOOKINGS : "status"
+    BOOKINGS |o--o{ AUDIT_LOG : "records (nullable)"
 
     USERS {
         INTEGER user_id PK
         INTEGER department_id FK
-        VARCHAR(255) user_institutional_id UK
-        VARCHAR(255) user_display_name
-        VARCHAR(255) user_email
-        VARCHAR(255) user_phone
-        VARCHAR(255) user_type
+        TEXT user_institutional_id UK "seeded demo ID or 7-digit Warwick ID"
+        TEXT user_display_name
+        TEXT user_email UK "case-insensitive"
+        TEXT user_phone "nullable"
+        TEXT user_type "Student, Staff or Manager"
         INTEGER course_id FK "nullable"
-        VARCHAR(255) warwick_person_id FK "nullable"
-        TEXT password_hash "nullable for demo accounts"
+        TEXT password_hash "scrypt; NULL for demo accounts"
+        TEXT warwick_person_id FK "nullable, unique"
+        TEXT student_id UK "nullable, registered students"
     }
 
-    RESOURCES {
-        INTEGER resource_id PK
-        INTEGER location_id FK
-        INTEGER resource_type_id FK
-        INTEGER department_id FK "nullable"
-        VARCHAR(255) name
-        INTEGER is_active
-        INTEGER capacity
-        BOOLEAN weekday_open
-        BOOLEAN weekend_open
-        DATETIME open_time
-        DATETIME close_time
+    WARWICK_PEOPLE {
+        TEXT institutional_id PK "7-digit"
+        TEXT email UK
+        TEXT first_name
+        TEXT last_name
+        TEXT role "Student, Staff or Manager"
+        TEXT department_code
+        TEXT course_code "nullable"
+        INTEGER active "0 or 1"
+        INTEGER department_id FK
+        INTEGER course_id FK "nullable"
     }
 
-    BOOKINGS {
-        INTEGER booking_id PK
+    WARWICK_STUDENTS {
+        TEXT student_id PK "7-digit"
+        TEXT email UK
+        TEXT first_name
+        TEXT last_name
+        TEXT department_code
+        TEXT course_code
+        INTEGER year_of_study
+        TEXT enrolment_status
+        INTEGER department_id FK
+        INTEGER course_id FK
+    }
+
+    AUTH_LOGIN_ATTEMPTS {
+        TEXT institutional_id PK
+        INTEGER failed_attempts
+        TEXT locked_until "nullable"
+    }
+
+    SPECIAL_RESOURCE_ACCESS {
+        INTEGER department_id PK, FK
+        INTEGER user_id PK, FK
+    }
+
+    SPECIAL_RESOURCE_ACCESS_REQUESTS {
+        INTEGER request_id PK
+        INTEGER department_id FK
         INTEGER user_id FK
-        DATE booking_date
-        TIMESTAMP start_time
-        TIMESTAMP end_time
-        INTEGER booking_status_id FK
-        VARCHAR(255) booking_reason
-        DATETIME created_at
-        DATETIME updated_at
-        DATETIME cancelled_at
-        INTEGER approved_by FK "nullable"
-        INTEGER course_id FK "nullable"
-        INTEGER slot_id FK "nullable"
-        INTEGER booked_for_user_id FK "nullable"
-    }
-
-    BOOKING_RESOURCE {
-        INTEGER booking_id FK
-        INTEGER resource_id FK
-        INTEGER quantity
+        TEXT status "Pending, Approved, Denied"
+        TEXT requested_at
+        INTEGER reviewed_by FK "nullable"
+        TEXT reviewed_at "nullable"
     }
 
     LOCATIONS {
@@ -85,39 +110,42 @@ erDiagram
         TEXT location_name
         TEXT location_type
         INTEGER floor
-        VARCHAR(255) room_num
-        BOOLEAN step_free_access
-    }
-
-    COURSE {
-        INTEGER course_id PK
-        VARCHAR(255) course_name
-        INTEGER department_id FK
-    }
-
-    DEPARTMENT {
-        INTEGER department_id PK
-        VARCHAR(255) department_name
+        TEXT room_num
+        INTEGER step_free_access "0 or 1"
     }
 
     RESOURCE_TYPE {
         INTEGER resource_type_id PK
-        VARCHAR(255) resource_type_name
+        TEXT resource_type_name UK "five allowed types"
         INTEGER resource_max_capacity
+    }
+
+    RESOURCES {
+        INTEGER resource_id PK
+        INTEGER location_id FK
+        INTEGER resource_type_id FK
+        INTEGER department_id FK "nullable, NULL for study rooms"
+        TEXT name
+        INTEGER is_active "0 or 1"
+        INTEGER capacity
+        INTEGER weekday_open "0 or 1"
+        INTEGER weekend_open "0 or 1"
+        TEXT open_time "HH:MM"
+        TEXT close_time "HH:MM"
     }
 
     SESSION_SLOT {
         INTEGER slot_id PK
         INTEGER resource_id FK
-        DATE session_date
-        DATETIME start_time
-        TIMESTAMP end_time
+        TEXT session_date "YYYY-MM-DD"
+        TEXT start_time "HH:MM"
+        TEXT end_time "HH:MM"
         INTEGER max_attendees
     }
 
     RESOURCE_CLOSURE {
         INTEGER closure_id PK
-        DATE closure_date
+        TEXT closure_date "YYYY-MM-DD"
         INTEGER resource_id FK "nullable"
         TEXT reason "nullable"
     }
@@ -127,13 +155,38 @@ erDiagram
         TEXT booking_status_text
     }
 
+    BOOKINGS {
+        INTEGER booking_id PK
+        INTEGER user_id FK
+        TEXT booking_date "YYYY-MM-DD"
+        TEXT start_time "HH:MM"
+        TEXT end_time "HH:MM"
+        INTEGER booking_status_id FK
+        TEXT booking_reason "max 200 characters"
+        TEXT created_at
+        TEXT updated_at
+        TEXT cancelled_at "nullable"
+        INTEGER approved_by FK "nullable"
+        INTEGER course_id FK "nullable"
+        INTEGER slot_id FK "nullable"
+        INTEGER booked_for_user_id FK "nullable"
+    }
+
+    BOOKING_RESOURCE {
+        INTEGER booking_id PK, FK
+        INTEGER resource_id PK, FK
+        INTEGER quantity
+    }
+
     AUDIT_LOG {
         INTEGER id PK
-        INTEGER actor_user_id FK
-        TEXT action
-        INTEGER booking_id FK "nullable after booking deletion"
+        INTEGER actor_user_id FK "nullable"
+        TEXT action "CREATE, UPDATE, CANCEL, DELETE, APPROVE, REGISTER, LOGIN_FAILED"
+        INTEGER booking_id FK "nullable"
         TEXT change_summary
-        DATETIME changed_at
+        TEXT subject_student_id "nullable"
+        TEXT subject_institutional_id "nullable"
+        TEXT changed_at
     }
 
     SPECIAL_RESOURCE_ACCESS {
@@ -146,6 +199,8 @@ erDiagram
 | `users` | People | Stores all system users (students, staff, managers); `user_type` drives permissions | Links to `department` and `course`; referenced by `bookings` as booker, attendee, or approver | Authorisation, department and course analytics |
 | `department` | People | Lookup of departments so names stay consistent | Referenced by `users`, `course`, and `resources` | Per-department demand and underuse |
 | `course` | People | Lookup of courses, each belonging to a department | Links to `department`; referenced by `users` and `bookings` | Course-level demand analysis |
+| `special_resource_access` | Access control | Lists individual users who may book resources in a special department | Composite primary key `(department_id, user_id)` references `department` and `users` | Student booking authorization for special resources |
+| `special_resource_access_requests` | Access control | Stores student requests for restricted special-resource departments and Staff/Manager decisions | Links `department`, requesting `users`, and optional reviewing `users`; one pending request per user and department | Access-request submission and review |
 | `resources` | Resources | Central catalogue of everything bookable (rooms, labs, equipment, sessions), with status, capacity, optional owning department, and opening hours | Links to `locations` and `resource_type`, and optionally to `department`; referenced by `booking_resource` and `session_slot` | Availability checks, utilisation, most-booked resources |
 | `resource_type` | Resources | Lookup that classifies resources (room, lab, equipment, session) | Referenced by `resources` | Grouping analytics by type |
 | `locations` | Resources | Physical position of a resource: building, floor, room number, step-free access | Referenced by `resources` | Location-based usage, accessibility |
@@ -155,7 +210,6 @@ erDiagram
 | `booking_statuses` | Bookings | Lookup of allowed booking lifecycle states (`Booked`, `Cancelled`, `Attended`, `No-show`) | Referenced by `bookings` as `booking_status_id` | Status-transition enforcement, reporting consistency |
 | `resource_closure` | Bookings | Records closure dates globally (`resource_id` NULL) or per resource, with optional reason | Optional link to `resources`; checked by booking and slot triggers and used by `bookings_needing_attention` | Closure enforcement, operational alerts, holiday/maintenance planning |
 | `audit_log` | Governance | Immutable record of booking-related actions and who performed them | Linked to `users` (`actor_user_id`) and optionally `bookings` (`booking_id`) | Traceability, incident review, compliance evidence |
-| `special_resource_access` | Access control | Lists Students permitted to use resources belonging to special departments | Each row references one `department` and one `users` record; `(department_id, user_id)` is unique | Student create/update permission for special resources; cancellation follows existing permissions |
 
 `user_type` from `users` is constrained to `Student`, `Staff`, or `Manager`; `Manager` is
 the stored value for the Learning Resources Manager role.
@@ -174,9 +228,34 @@ accepts a role from the user; it copies the role from this directory record.
 Local passwords are newly chosen at registration and stored only as scrypt
 hashes. Seeded demo users remain separate accounts without password hashes.
 
+### Special-resource seed access
+
+A resource is special only when its owning department has one or more
+`special_resource_access` rows. The access table stores individual internal
+`users.user_id` values, not institutional IDs. The mock seed assigns Computer
+Lab resources to Engineering and creates 2 Biology Lab resources in the
+Biology labs department, classified using the existing Specialist Equipment resource
+type. Its access matrix is:
+
+| Resource department | Seeded Student departments with individual access rows |
+|---|---|
+| Engineering | Mathematics, Physics, Engineering, Health and Life Sciences |
+| Biology labs | Health and Life Sciences |
+
+Biology-related students are represented by the existing Health and Life
+Sciences department; there is no separate Biology department. Business and
+Management Students and Students from other unlisted departments receive no
+rows for these special resources. Staff and Managers remain unrestricted. This
+seed mapping does not change read permissions or cancellation rules.
 
 
-## SQLite schema and indexes
+
+## Historical SQLite schema excerpt (v4)
+
+The canonical current schema is maintained in
+[`src/repositories/schema.sql`](../src/repositories/schema.sql). The excerpt
+below documents the earlier version 4 schema and is retained for historical
+context; it does not describe the current database.
 
 SQLite stores dates/times as text in this project. `DATE`, `DATETIME`, and
 `TIMESTAMP` values below are represented as ISO-8601 text (`YYYY-MM-DD` and

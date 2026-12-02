@@ -27,12 +27,13 @@ audit.
 | | FR-22 | Show active booking demand by department and course for the selected period, labelling groups with fewer than five bookings “suppressed” rather than showing zero. | Must |
 | | FR-24 | Show the no-show rate of past student bookings by resource type, department and course for the selected period, against the overall rate, so the Learning Resources Manager can see where booked resources go unused without identifying individuals. | Should |
 | | FR-25 | Show, as two charts, how many students can book each special department's resources, and each special-access resource's active student bookings per listed student for the selected period, showing the real figures for every department however few students are listed. | Should |
+| **Special resource access** | FR-23 | Restrict bookings of special resources to students listed for that department. | Must |
+| | FR-26 | Let Students request access to unavailable special-resource departments and let Staff and Learning Resources Managers review and approve or deny those requests. | Must |
 | **Visualisation** | FR-16 | Present analytics as readable charts and summaries in a Streamlit web app. | Must |
 | **Reports and export** | FR-17 | Let Learning Resources Managers view and export booking summaries and analytics for a selected period. | Should |
 | | FR-18 | Exclude individual student and staff IDs from analytics and exports, and show department or course groups with fewer than five bookings as “suppressed”, not as zero. | Must |
 | **Access control** | FR-19 | Provide a simulated login using seeded users and enforce Student, Staff, and Learning Resources Manager permissions on every booking and analytics operation. | Must |
 | | FR-20 | Give Students create/read/update/cancel access only to their own bookings; give Staff create/read/update/cancel access to any booking and delete access to Cancelled bookings only; give Learning Resources Managers read-only access to bookings, analytics, and reports. | Must |
-| | FR-23 | Restrict bookings of special resources to students listed for that department. | Must |
 
 ## Non-functional requirements
 
@@ -74,8 +75,10 @@ privacy and usability = the agreed privacy/usability constraints.
 | FR-20 | 3 |
 | FR-21 | 2 |
 | FR-22 | 2, privacy and usability |
+| FR-23 | 3 |
 | FR-24 | 2, privacy and usability |
 | FR-25 | 2, privacy and usability |
+| FR-26 | 3 |
 | NFR-01 | privacy and usability |
 | NFR-02 | 1, 3 |
 | NFR-03 | privacy and usability |

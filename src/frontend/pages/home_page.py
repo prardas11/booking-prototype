@@ -212,8 +212,8 @@ class HomePage:
                 HomePage._quick_link("search", "Look up a booking", ":material/search:")
 
     @staticmethod
-    def _render_catalogue(api) -> None:
-        resources = BookingViewModel(api).resources(active_only=True)
+    def _render_catalogue(api, user: User) -> None:
+        resources = BookingViewModel(api).bookable_resources(user, active_only=True)
         counts = Counter(r.resource_type for r in resources)
         seats = Counter()
         for r in resources:
@@ -240,4 +240,4 @@ class HomePage:
             HomePage._render_manager_home(api, user)
         else:
             HomePage._render_member_home(api, user)
-        HomePage._render_catalogue(api)
+        HomePage._render_catalogue(api, user)

@@ -39,6 +39,9 @@ _TRIGGER_MESSAGES = {
     "slot_duplicate_attendee": "That person already has a place in this session.",
     "booked_for_requires_staff": "Only Staff can make a booking for someone else.",
     "course_booking_requires_staff": "Only Staff can make course bookings.",
+    "special_resource_access_required": (
+        "Students must be listed for this department to book its resources."
+    ),
 }
 
 
@@ -107,6 +110,22 @@ class BookingService:
             day_kind = "weekends" if weekend else "weekdays"
             return [f"{resource.name} is not open on {day_kind}. Choose another date."]
         return []
+
+    def _require_special_resource_access(self, user: User, resource_id: int) -> None:
+        is_special = self.resources.is_special_resource(resource_id)
+        student_has_access = (
+            self.resources.student_has_access(user.user_id, resource_id)
+            if user.role == "Student"
+            else False
+        )
+        PermissionPolicy.require(
+            PermissionPolicy.can_access_special_resource(
+                user,
+                is_special=is_special,
+                student_has_access=student_has_access,
+            ),
+            "Students must be listed for this department to book its resources.",
+        )
 
     def _get_for_change(self, user: User, booking_id: int) -> Booking:
         booking = self.bookings.fetch_booking(booking_id)

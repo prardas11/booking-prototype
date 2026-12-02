@@ -10,12 +10,19 @@ from models.booking_requests import BookingFilters, BookingInput
 from models.user import User
 from frontend.viewmodels.auth_view_model import AuthViewModel
 from frontend.viewmodels.booking_view_model import BookingViewModel
+from frontend.viewmodels.resource_access_view_model import ResourceAccessViewModel
 
 
 class BookingCreatePage:
     @staticmethod
-    def _resource_label(resource) -> str:
-        return f"{resource.name} · {resource.resource_type} · seats {resource.capacity}"
+    def _resource_label(resource, *, unavailable: bool = False) -> str:
+        access_status = (
+            " · Unavailable — special access required" if unavailable else " · Available"
+        )
+        return (
+            f"{resource.name} · {resource.resource_type} · seats {resource.capacity}"
+            f"{access_status}"
+        )
 
     @staticmethod
     def _unowned_intervals(
@@ -159,6 +166,51 @@ class BookingCreatePage:
                 st.caption("No other bookings that day.")
 
     @staticmethod
+    def _render_restricted_resource_request(api, user: User, resource, department_option) -> None:
+        requests = ResourceAccessViewModel(api).my_requests(user)
+        pending = next(
+            (
+                request
+                for request in requests
+                if request.department_id == department_option.department_id
+                and request.status == "Pending"
+            ),
+            None,
+        )
+        with st.container(border=True):
+            st.markdown("#### Unavailable — special access required")
+            st.caption(
+                f"**{resource.name}** is unavailable to your account because it belongs to "
+                f"{department_option.department_name}. You cannot book it without access."
+            )
+            st.caption(
+                "Submit an access request for review by Staff or a Learning Resources Manager."
+            )
+            if pending:
+                st.info(
+                    f"Your request for {department_option.department_name} is pending review.",
+                    icon=":material/hourglass_top:",
+                )
+            elif st.button(
+                "Request access",
+                key=f"create_access_request_{department_option.department_id}",
+                icon=":material/lock_open:",
+                type="primary",
+            ):
+                try:
+                    ResourceAccessViewModel(api).request_access(
+                        user, department_option.department_id
+                    )
+                except Exception as error:  # noqa: BLE001 - shown to the user
+                    Ui.show_error(error)
+                else:
+                    Ui.flash(
+                        f"Access request submitted for {department_option.department_name}.",
+                        "success",
+                    )
+                    st.rerun()
+
+    @staticmethod
     def render(api, user: User) -> None:
         Ui.page_header(
             "New booking",
@@ -209,7 +261,36 @@ class BookingCreatePage:
                 st.rerun()
             return
 
-        resources = BookingViewModel(api).resources(active_only=True)
+        view_model = BookingViewModel(api)
+        resources = view_model.resources(active_only=True)
+        bookable_resource_ids = {
+            resource.resource_id
+            for resource in view_model.bookable_resources(user, active_only=True)
+        }
+        restricted_options = {
+            option.department_name: option
+            for option in view_model.restricted_resource_access_options(user)
+        }
+        unavailable_resource_ids = {
+            resource.resource_id
+            for resource in resources
+            if resource.department in restricted_options
+            and resource.resource_id not in bookable_resource_ids
+        }
+        resource = st.selectbox(
+            "Resource *",
+            resources,
+            format_func=lambda item: BookingCreatePage._resource_label(
+                item, unavailable=item.resource_id in unavailable_resource_ids
+            ),
+            key="create_resource",
+        )
+        if resource.resource_id in unavailable_resource_ids:
+            BookingCreatePage._render_restricted_resource_request(
+                api, user, resource, restricted_options[resource.department]
+            )
+            return
+
         now = datetime.now()
         today = now.date()
         form_col, summary_col = st.columns([1.6, 1], gap="large")
@@ -221,12 +302,6 @@ class BookingCreatePage:
                 "from today up to six months ahead. Only free times are offered."
             )
             col1, col2 = st.columns(2)
-            resource = col1.selectbox(
-                "Resource *",
-                resources,
-                format_func=BookingCreatePage._resource_label,
-                key="create_resource",
-            )
             booking_date = col2.date_input(
                 "Date *",
                 value=today,

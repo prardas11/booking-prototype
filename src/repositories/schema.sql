@@ -219,6 +219,26 @@ CREATE TABLE special_resource_access (
     PRIMARY KEY (department_id, user_id)
 );
 
+CREATE TABLE special_resource_access_requests (
+    request_id INTEGER PRIMARY KEY,
+    department_id INTEGER NOT NULL REFERENCES department (department_id) ON DELETE RESTRICT,
+    user_id INTEGER NOT NULL REFERENCES users (user_id) ON DELETE RESTRICT,
+    status TEXT NOT NULL DEFAULT 'Pending'
+        CHECK (status IN ('Pending', 'Approved', 'Denied')),
+    requested_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    reviewed_by INTEGER REFERENCES users (user_id) ON DELETE RESTRICT,
+    reviewed_at TEXT,
+    CHECK (
+        (status = 'Pending' AND reviewed_by IS NULL AND reviewed_at IS NULL)
+        OR
+        (status IN ('Approved', 'Denied') AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL)
+    )
+);
+
+CREATE UNIQUE INDEX idx_special_access_requests_one_pending
+    ON special_resource_access_requests (department_id, user_id)
+    WHERE status = 'Pending';
+
 CREATE TABLE audit_log (
     id INTEGER PRIMARY KEY,
     actor_user_id INTEGER,
@@ -1174,4 +1194,4 @@ WHERE NOT EXISTS (
     SELECT 1 FROM booking_resource br WHERE br.booking_id = b.booking_id
 );
 
-PRAGMA user_version = 8;
+PRAGMA user_version = 9;
