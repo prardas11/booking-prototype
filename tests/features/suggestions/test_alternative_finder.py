@@ -142,3 +142,45 @@ def test_a_session_place_gets_other_sessions_with_free_places(app_db, users, fut
     assert [s.slot_id for s in suggestions] == [later]
     assert suggestions[0].match == "Another session"
     assert same_day not in [s.slot_id for s in suggestions]  # same day, but the room is closed
+
+
+# --------------------------------------- special resource access (BR-37)
+
+
+def _make_special(connection, resource_id, listed_user_ids=()):
+    """Move a resource into its own special department, listing the given users."""
+    department_id = connection.execute(
+        "INSERT INTO department (department_name) VALUES (?)", (f"Special {resource_id}",)
+    ).lastrowid
+    connection.execute(
+        "UPDATE resources SET department_id = ? WHERE resource_id = ?", (department_id, resource_id)
+    )
+    connection.executemany(
+        "INSERT INTO special_resource_access (department_id, user_id) VALUES (?, ?)",
+        [(department_id, user_id) for user_id in listed_user_ids],
+    )
+    connection.commit()
+
+
+def test_special_resources_are_not_suggested_to_students_who_are_not_listed(
+    app_db, users, future_weekday
+):
+    _rooms(app_db)
+    booking = _book(app_db, users["student"], future_weekday)
+    _make_special(app_db, 5, listed_user_ids=[users["other_student"].user_id])
+    close_resource(app_db, 1, future_weekday)
+
+    suggestions = _finder(app_db).alternatives_for(booking, limit=5)
+
+    assert "Group-work Space 1" not in {s.resource_name for s in suggestions}
+
+
+def test_special_resources_are_suggested_to_listed_students(app_db, users, future_weekday):
+    _rooms(app_db)
+    booking = _book(app_db, users["student"], future_weekday)
+    _make_special(app_db, 5, listed_user_ids=[users["student"].user_id])
+    close_resource(app_db, 1, future_weekday)
+
+    suggestions = _finder(app_db).alternatives_for(booking, limit=5)
+
+    assert ("Group-work Space 1", "10:00", "12:00", "Similar space, same time") in _names(suggestions)

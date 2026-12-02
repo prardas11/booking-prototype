@@ -95,3 +95,30 @@ def test_out_of_service_resources_are_listed(app_db):
     [item] = repository.fetch_unavailability(today=date.today())
 
     assert (item.resource_id, item.kind, item.closure_date) == (2, "out_of_service", None)
+
+
+# --------------------------------------- special resource access (BR-37)
+
+
+def _make_special(connection, resource_id, listed_user_ids=()):
+    """Move a resource into its own special department, listing the given users."""
+    department_id = connection.execute(
+        "INSERT INTO department (department_name) VALUES (?)", (f"Special {resource_id}",)
+    ).lastrowid
+    connection.execute(
+        "UPDATE resources SET department_id = ? WHERE resource_id = ?", (department_id, resource_id)
+    )
+    connection.executemany(
+        "INSERT INTO special_resource_access (department_id, user_id) VALUES (?, ?)",
+        [(department_id, user_id) for user_id in listed_user_ids],
+    )
+    connection.commit()
+
+
+def test_special_resources_are_blocked_only_for_students_who_are_not_listed(app_db, users):
+    _make_special(app_db, 2, listed_user_ids=[users["other_student"].user_id])
+    repository = _repository(app_db)
+
+    assert repository.fetch_blocked_special_resources(users["student"].user_id) == {2}
+    assert repository.fetch_blocked_special_resources(users["other_student"].user_id) == set()
+    assert repository.fetch_blocked_special_resources(users["staff"].user_id) == set()
