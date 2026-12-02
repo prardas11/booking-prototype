@@ -39,9 +39,15 @@ class AlternativeFinder:
         3. the same resource type at the nearest free time that day.
 
         A session place gets other upcoming sessions with free places instead.
+        Special resources (BR-37) are only offered to Students listed for them.
         """
         now = now or datetime.now()
-        resources = {r.resource_id: r for r in self.resources.fetch_resources()}
+        blocked = self.availability.fetch_blocked_special_resources(booking.attendee_user_id)
+        resources = {
+            r.resource_id: r
+            for r in self.resources.fetch_resources()
+            if r.resource_id not in blocked or r.resource_id == booking.resource_id
+        }
         if booking.slot_id is not None:
             return self._other_sessions(booking, resources, now, limit)
 
@@ -182,6 +188,7 @@ class AlternativeFinder:
             if slot.slot_id != booking.slot_id
             and not slot.is_full
             and (slot.session_date > today or slot.start_time >= current)
+            and slot.resource_id in resources
             and resources[slot.resource_id].is_active
             and not self.availability.is_closed(
                 slot.resource_id, date.fromisoformat(slot.session_date)

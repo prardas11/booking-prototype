@@ -112,6 +112,29 @@ class AvailabilityRepository:
             (1 if active else 0, resource_id),
         )
 
+    def fetch_blocked_special_resources(self, user_id: int) -> set[int]:
+        """Special resources (BR-37) this person may not book: a Student not listed
+        for the resource's department. Other roles are never blocked."""
+        return {
+            row["resource_id"]
+            for row in self.connection.execute(
+                """
+                SELECT r.resource_id
+                FROM resources r
+                JOIN users u ON u.user_id = ? AND u.user_type = 'Student'
+                WHERE EXISTS (
+                        SELECT 1 FROM special_resource_access a
+                        WHERE a.department_id = r.department_id
+                    )
+                  AND NOT EXISTS (
+                        SELECT 1 FROM special_resource_access a
+                        WHERE a.department_id = r.department_id AND a.user_id = u.user_id
+                    )
+                """,
+                (user_id,),
+            )
+        }
+
     def fetch_unavailability(self, *, today: date) -> list[UnavailableResource]:
         """Closures from today on (soonest first), then out-of-service resources."""
         closures = [
