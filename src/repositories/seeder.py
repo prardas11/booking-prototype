@@ -91,6 +91,14 @@ SESSION_SLOTS = (
     (time(13, 0), time(14, 0), 50),
 )
 
+# Mock advance bookings hit by a later closure, for the T2-05 dashboard demo.
+DEMO_CLOSURE_REASON = "Maintenance (demo data)"
+_DEMO_RESOURCE = "Study Room 1"
+_DEMO_ADVANCE_BOOKINGS = (
+    ("STU000001", "10:00", "12:00", "Group project meeting"),
+    ("STU000002", "13:00", "14:00", "Independent study"),
+)
+
 # Upcoming sessions keep the live app bookable on any date; the 2025 semester stays fixed.
 UPCOMING_SLOT_WEEKS = 4
 UPCOMING_SESSION_SLOTS = (
@@ -845,6 +853,104 @@ class Seeder:
                     added += cursor.rowcount
         connection.commit()
         return added
+
+    @staticmethod
+    def add_disruption_demo(
+        connection: sqlite3.Connection, *, today: date | None = None
+    ) -> int:
+        """Mock advance bookings that a later closure affects (T2-05).
+
+        Two demo students booked Study Room 1 three weeks ago for a weekday about ten
+        days ahead, and the room is now closed that day. Added once while that closure
+        is still ahead, so it is safe to run on every app start. Returns how many
+        bookings were added.
+        """
+        today = today or date.today()
+        resource = connection.execute(
+            "SELECT resource_id FROM resources WHERE name = ?", (_DEMO_RESOURCE,)
+        ).fetchone()
+        if resource is None:
+            return 0
+        resource_id = resource[0]
+        if connection.execute(
+            """
+            SELECT 1 FROM resource_closure
+            WHERE resource_id = ? AND reason = ? AND closure_date >= ?
+            """,
+            (resource_id, DEMO_CLOSURE_REASON, today.isoformat()),
+        ).fetchone():
+            return 0
+
+        def closed(day: date) -> bool:
+            return connection.execute(
+                """
+                SELECT 1 FROM resource_closure
+                WHERE closure_date = ? AND (resource_id IS NULL OR resource_id = ?)
+                """,
+                (day.isoformat(), resource_id),
+            ).fetchone() is not None
+
+        day = today + timedelta(days=10)
+        while day.weekday() >= 5 or closed(day):
+            day += timedelta(days=1)
+        booked_at = f"{(today - timedelta(days=21)).isoformat()} 09:15:00"
+        booked_status = connection.execute(
+            "SELECT booking_status_id FROM booking_statuses WHERE booking_status_text = 'Booked'"
+        ).fetchone()[0]
+        placeholders = ", ".join("?" for _ in _ACTIVE_STATUSES)
+
+        created = 0
+        for institutional_id, start_time, end_time, reason in _DEMO_ADVANCE_BOOKINGS:
+            user = connection.execute(
+                "SELECT user_id FROM users WHERE user_institutional_id = ?", (institutional_id,)
+            ).fetchone()
+            if user is None:
+                continue
+            clash = connection.execute(
+                f"""
+                SELECT 1
+                FROM bookings b
+                JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id
+                JOIN booking_resource br ON br.booking_id = b.booking_id
+                WHERE br.resource_id = ? AND b.booking_date = ?
+                  AND s.booking_status_text IN ({placeholders})
+                  AND ? < b.end_time AND ? > b.start_time
+                """,
+                (resource_id, day.isoformat(), *_ACTIVE_STATUSES, start_time, end_time),
+            ).fetchone()
+            if clash:
+                continue
+            booking_id = connection.execute(
+                """
+                INSERT INTO bookings (
+                    user_id, booking_date, start_time, end_time, booking_status_id,
+                    booking_reason, created_at, updated_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    user[0], day.isoformat(), start_time, end_time, booked_status,
+                    reason, booked_at, booked_at,
+                ),
+            ).lastrowid
+            connection.execute(
+                "INSERT INTO booking_resource (booking_id, resource_id, quantity) VALUES (?, ?, 1)",
+                (booking_id, resource_id),
+            )
+            connection.execute(
+                """
+                INSERT INTO audit_log (actor_user_id, action, booking_id, change_summary, changed_at)
+                VALUES (?, 'CREATE', ?, ?, ?)
+                """,
+                (user[0], booking_id, f"Created {day} {start_time}-{end_time}", booked_at),
+            )
+            created += 1
+        connection.execute(
+            "INSERT INTO resource_closure (closure_date, resource_id, reason) VALUES (?, ?, ?)",
+            (day.isoformat(), resource_id, DEMO_CLOSURE_REASON),
+        )
+        connection.commit()
+        return created
 
     @staticmethod
     def _choose_slot(rng: random.Random) -> tuple[date, str, str]:

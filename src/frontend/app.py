@@ -12,6 +12,7 @@ from frontend.pages.booking_manage_page import BookingManagePage
 from frontend.pages.booking_search_page import BookingSearchPage
 from frontend.pages.home_page import HomePage
 from frontend.pages.reports_page import ReportsPage
+from frontend.pages.resource_availability_page import ResourceAvailabilityPage
 from frontend.pages.registration_page import RegistrationPage
 from frontend.pages.sessions_page import SessionsPage
 from frontend.pages.sign_in_page import SignInPage
@@ -28,6 +29,7 @@ _SIDEBAR_NAVIGATION = (
     ("create", "New booking", ":material/add_circle:"),
     ("sessions", "Sessions", ":material/groups:"),
     ("manage", "Manage booking", ":material/edit_calendar:"),
+    ("availability", "Resource availability", ":material/event_busy:"),
     ("analytics", "Analytics", ":material/insights:"),
     ("reports", "Reports", ":material/description:"),
 )
@@ -148,6 +150,13 @@ class App:
             icon=":material/edit_calendar:",
             url_path="booking-details" if user.role == "Manager" else "manage-booking",
         )
+        if access.can_manage_availability:
+            pages["availability"] = st.Page(
+                lambda: ResourceAvailabilityPage.render(api, user),
+                title="Resource availability",
+                icon=":material/event_busy:",
+                url_path="resource-availability",
+            )
         if access.can_view_analytics:
             pages["analytics"] = st.Page(
                 lambda: AnalyticsPage.render(api, user),
