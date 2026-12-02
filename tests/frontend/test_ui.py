@@ -98,3 +98,25 @@ def test_display_date_and_time_formats():
     assert Ui._format_error_display("That time 13:05 on 2026-11-30 is unavailable.", "12-hour") == (
         "That time 1:05 PM on 30/Nov/2026 is unavailable."
     )
+
+
+def test_window_total_counts_inclusive_range():
+    from datetime import date as _date
+
+    counts = {_date(2025, 10, 1): 3, _date(2025, 10, 30): 2, _date(2025, 11, 1): 5}
+    assert Ui._window_total(counts, _date(2025, 10, 30), 30) == 5
+    assert Ui._window_total(counts, _date(2025, 11, 1), 30) == 7
+
+
+def test_busiest_window_picks_the_densest_30_days():
+    from datetime import date as _date
+
+    counts = {_date(2025, 9, 1): 1, _date(2025, 10, 10): 40, _date(2025, 10, 20): 40,
+              _date(2026, 12, 7): 2}
+    window = Ui._busiest_window(counts, 30)
+    assert window.end == _date(2025, 10, 20)
+    assert window.start == _date(2025, 9, 21)
+
+
+def test_busiest_window_without_bookings():
+    assert Ui._busiest_window({}, 30) is None

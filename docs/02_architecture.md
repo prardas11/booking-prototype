@@ -129,6 +129,13 @@ active booking, excluding the booking being updated.
   pandas to produce tables for resource frequency, busiest days and times,
   cancellation counts and rate, utilisation and underused resources, and
   booking trends.
+- Show the no-show rate (no-shows / past student bookings with attendance recorded) by
+  resource type, department and course, suppressing groups with fewer than
+  five recorded bookings (FR-24, BR-38).
+- Show how many students can book each special department's resources, and,
+  separately, demand for each special-access resource as active student
+  bookings per listed student, for every department with no suppression
+  (FR-25, BR-39).
 - Use Active booking = Booked, Attended or No-show when calculating conflicts
   and utilisation. Utilisation is active booked minutes divided by available
   opening minutes in the period; underused means below the configurable 20%
@@ -147,28 +154,32 @@ active booking, excluding the booking being updated.
 **Main signatures**
 
 ```python
-# analytics.py: pure pandas, takes a frame from bookings_frame(rows)
-def bookings_frame(rows: list[dict]) -> pd.DataFrame: ...
-def summary(frame) -> dict: ...
-def resource_frequency(frame) -> pd.DataFrame: ...
-def busiest_days(frame) -> pd.DataFrame: ...
-def busiest_hours(frame) -> pd.DataFrame: ...
-def cancellation_summary(frame) -> pd.DataFrame: ...
-def resource_utilisation(frame, resources, period, closures, threshold) -> pd.DataFrame: ...
-def booking_trends(frame, frequency: Literal["D", "W"]) -> pd.DataFrame: ...
-def pressure_weeks(frame, period, multiplier) -> pd.DataFrame: ...
-def privacy_safe_group_summary(
+# features/analytics/: pure pandas, each takes a frame from BookingFrame.bookings_frame(rows)
+BookingFrame.bookings_frame(rows: list[dict]) -> pd.DataFrame
+UsageMetrics.summary(frame) -> dict
+UsageMetrics.resource_frequency(frame) -> pd.DataFrame
+UsageMetrics.busiest_days(frame) -> pd.DataFrame
+UsageMetrics.busiest_hours(frame) -> pd.DataFrame
+UsageMetrics.cancellation_summary(frame) -> pd.DataFrame
+UsageMetrics.booking_trends(frame, frequency: Literal["D", "W"]) -> pd.DataFrame
+UtilisationMetrics.resource_utilisation(frame, resources, period, closures, threshold) -> pd.DataFrame
+UtilisationMetrics.pressure_weeks(frame, period, multiplier) -> pd.DataFrame
+PrivacyFilter.privacy_safe_group_summary(
     frame, group_by: Literal["department", "course"], groups: list[str] | None = None
-) -> pd.DataFrame: ...
+) -> pd.DataFrame
+NoShowMetrics.overall_rate(frame, today: date) -> float                      # FR-24
+NoShowMetrics.rates_by_group(frame, group_by, today: date, groups=None) -> pd.DataFrame
+SpecialAccessMetrics.students_by_department(eligible: dict[str, int]) -> pd.DataFrame  # FR-25
+SpecialAccessMetrics.demand(frame, resources, eligible: dict[str, int]) -> pd.DataFrame
 
-# services/analytics_service.py: permission-checked entry points
-def build_report(connection, user: User, period: DateRange) -> AnalyticsReport: ...
-def export_tables(report: AnalyticsReport, user: User) -> dict[str, pd.DataFrame]: ...
+# features/analytics/analytics_service.py: permission-checked entry points
+AnalyticsService(connection).build_report(user: User, period: DateRange, *, today=None) -> AnalyticsReport
+AnalyticsService.export_tables(report: AnalyticsReport, user: User) -> dict[str, pd.DataFrame]
 ```
 
 `build_report` and `export_tables` check that the user may view analytics or
-export before retrieving or returning data; the functions in `analytics.py`
-do no permission checks. The Data layer supplies ID-free booking rows, and
+export before retrieving or returning data; the metric classes in
+`features/analytics/` do no permission checks. The Data layer supplies ID-free booking rows, and
 pandas does the tabulation and privacy suppression. The database also defines
 masked analytics views (`seminar_analytics_masked`), which are tested in
 `test_db.py` but are not used by the app's reports.

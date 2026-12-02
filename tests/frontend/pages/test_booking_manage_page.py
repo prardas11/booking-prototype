@@ -99,3 +99,62 @@ BookingManagePage._delete_dialog(user, {booking.booking_id})
         )
     finally:
         connection.close()
+
+
+def test_manage_page_renders_for_each_role(app_db, users, future_weekday, tmp_path, monkeypatch):
+    from streamlit.testing.v1 import AppTest
+
+    _booking(app_db, users, future_weekday)
+    db_path = tmp_path / "manage.db"
+    with sqlite3.connect(db_path) as disk_connection:
+        app_db.backup(disk_connection)
+    monkeypatch.setattr(config, "DB_PATH", db_path)
+
+    for code in ("STU000001", "STF000001", "MGR000001"):
+        app_code = f"""
+from pathlib import Path
+from endpoints.endpoints import Endpoints
+from frontend.pages.booking_manage_page import BookingManagePage
+api = Endpoints(Path({str(db_path)!r}))
+user = api.current_user({code!r})
+BookingManagePage.render(api, user)
+api.close()
+"""
+        app = AppTest.from_string(app_code, default_timeout=20).run()
+        assert not app.exception, (code, [e.value for e in app.exception])
+
+
+def test_session_place_shows_the_session_panel(
+    app_db, users, future_weekday, tmp_path, monkeypatch
+):
+    """Opening a session place also shows that session's places and attendees (T2-03)."""
+    from streamlit.testing.v1 import AppTest
+
+    from conftest import booking_input, make_slot
+
+    slot_id = make_slot(app_db, future_weekday, max_attendees=2)
+    place = BookingService(app_db).create_booking(
+        users["student"],
+        booking_input(future_weekday, "09:00", "10:00", slot_id=slot_id, reason="Help"),
+    )
+    db_path = tmp_path / "manage-session.db"
+    with sqlite3.connect(db_path) as disk_connection:
+        app_db.backup(disk_connection)
+    monkeypatch.setattr(config, "DB_PATH", db_path)
+
+    app_code = f"""
+from pathlib import Path
+from endpoints.endpoints import Endpoints
+from frontend.pages.booking_manage_page import BookingManagePage
+api = Endpoints(Path({str(db_path)!r}))
+user = api.current_user("STU000001")
+BookingManagePage.render(api, user)
+api.close()
+"""
+    app = AppTest.from_string(app_code, default_timeout=20)
+    app.session_state["selected_booking_id"] = place.booking_id
+    app.run()
+
+    assert not app.exception
+    assert "Session places and attendees" in [expander.label for expander in app.expander]
+    assert {metric.label: metric.value for metric in app.metric}["Places left"] == "1"

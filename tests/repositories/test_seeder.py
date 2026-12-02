@@ -1,7 +1,10 @@
 import re
 import sqlite3
 
+from datetime import date, timedelta
+
 from config import CLOSING_TIME, OPENING_TIME, UNDERUSED_THRESHOLD
+from repositories import seeder as seeder_module
 from repositories.seeder import Seeder
 
 
@@ -37,11 +40,11 @@ def test_same_seed_generates_identical_counts_and_records(tmp_path):
             _counts(first)
             == _counts(second)
             == {
-                "department": 6,
+                "department": 10,
                 "course": 8,
                 "resource_type": 5,
-                "locations": 12,
-                "resources": 12,
+                "locations": 16,
+                "resources": 16,
                 "session_slot": 240,
                 "users": 200,
                 "bookings": 3000,
@@ -74,6 +77,99 @@ def test_same_seed_generates_identical_counts_and_records(tmp_path):
     finally:
         first.close()
         second.close()
+
+
+def test_br37_seed_includes_bio_labs_access_and_an_unlisted_student(tmp_path):
+    connection = _seed_database(tmp_path / "special-access.db")
+    try:
+        assert connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM special_resource_access access
+            JOIN department department ON department.department_id = access.department_id
+            WHERE department.department_name = 'Bio labs'
+            """
+        ).fetchone()[0] == 30
+        assert connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM resources resource
+            JOIN department department ON department.department_id = resource.department_id
+            WHERE department.department_name = 'Bio labs'
+            """
+        ).fetchone()[0] == 1
+        assert connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM users student
+            WHERE student.user_type = 'Student'
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM special_resource_access access
+                  WHERE access.user_id = student.user_id
+              )
+            """
+        ).fetchone()[0] > 0
+        assert connection.execute("SELECT COUNT(*) FROM bookings").fetchone()[0] == 3000
+        assert connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM bookings booking
+            JOIN booking_statuses status
+              ON status.booking_status_id = booking.booking_status_id
+            WHERE status.booking_status_text = 'Cancelled'
+            """
+        ).fetchone()[0] == 300
+    finally:
+        connection.close()
+
+
+def test_fr23_seeded_study_rooms_are_undepartmentalised_and_labs_are_departmental(tmp_path):
+    connection = _seed_database(tmp_path / "departmental-resources.db")
+    try:
+        study_rooms = connection.execute(
+            """
+            SELECT department_id
+            FROM resources
+            WHERE name LIKE 'Study Room%'
+            """
+        ).fetchall()
+        assert len(study_rooms) == 3
+        assert all(row["department_id"] is None for row in study_rooms)
+
+        lab_departments = connection.execute(
+            """
+            SELECT department.department_name
+            FROM resources resource
+            JOIN department department ON department.department_id = resource.department_id
+            WHERE resource.name LIKE 'Computer Lab%'
+            ORDER BY resource.name
+            """
+        ).fetchall()
+        assert len(lab_departments) == 3
+        assert all(row["department_name"] == "Computing labs" for row in lab_departments)
+
+        special_resource = connection.execute(
+            """
+            SELECT department.department_name
+            FROM resources resource
+            JOIN department department ON department.department_id = resource.department_id
+            WHERE resource.name = 'Bio Lab 1'
+            """
+        ).fetchone()
+        assert special_resource["department_name"] == "Bio labs"
+        assert connection.execute("SELECT COUNT(*) FROM bookings").fetchone()[0] == 3000
+        assert connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM bookings booking
+            JOIN booking_statuses status
+              ON status.booking_status_id = booking.booking_status_id
+            WHERE status.booking_status_text = 'Cancelled'
+            """
+        ).fetchone()[0] == 300
+    finally:
+        connection.close()
 
 
 def test_seeded_bookings_have_no_active_conflicts(tmp_path):
@@ -332,5 +428,150 @@ def test_course_slots_are_exclusive_and_proxy_bookings_are_staff_made(tmp_path):
             """
         ).fetchone()
         assert proxy[0] > 0 and proxy[1] == 0
+    finally:
+        connection.close()
+
+
+def test_seed_lists_different_students_for_each_special_department(tmp_path):
+    connection = _seed_database(tmp_path / "special-departments.db")
+    try:
+        listed = {
+            row["department_name"]: row["students"]
+            for row in connection.execute(
+                """
+                SELECT department.department_name, COUNT(*) AS students
+                FROM special_resource_access access
+                JOIN department department ON department.department_id = access.department_id
+                GROUP BY department.department_name
+                """
+            )
+        }
+        assert listed == {
+            "Computing labs": 40, "Bio labs": 30, "Chemistry labs": 25, "Physics labs": 12
+        }
+        assert connection.execute(
+            "SELECT COUNT(DISTINCT user_id) FROM special_resource_access"
+        ).fetchone()[0] == 107
+    finally:
+        connection.close()
+
+
+# ------------------------------------------- upcoming session slots (T2-02)
+
+
+def test_upcoming_session_slots_are_added_for_the_coming_weeks(tmp_path):
+    connection = _seed_database(tmp_path / "upcoming.db")
+    monday = date(2030, 6, 3)
+    try:
+        added = Seeder.add_upcoming_session_slots(connection, today=monday, weeks=2)
+
+        session_resources = connection.execute(
+            """
+            SELECT COUNT(*) FROM resources r
+            JOIN resource_type rt ON rt.resource_type_id = r.resource_type_id
+            WHERE rt.resource_type_name = 'Academic Support Session' AND r.is_active = 1
+            """
+        ).fetchone()[0]
+        per_day = len(seeder_module.UPCOMING_SESSION_SLOTS)
+        assert added == session_resources * 10 * per_day
+
+        upcoming = connection.execute(
+            "SELECT * FROM session_slot WHERE session_date >= ?", (monday.isoformat(),)
+        ).fetchall()
+        assert len(upcoming) == added
+        for slot in upcoming:
+            day = date.fromisoformat(slot["session_date"])
+            assert monday <= day < monday + timedelta(weeks=2)
+            assert day.weekday() < 5
+            assert OPENING_TIME <= slot["start_time"] < slot["end_time"] <= CLOSING_TIME
+        # A small-group session makes "full" easy to demonstrate.
+        assert min(slot["max_attendees"] for slot in upcoming) <= 3
+        assert connection.execute(
+            "SELECT COUNT(*) FROM bookings WHERE booking_date >= ?", (monday.isoformat(),)
+        ).fetchone()[0] == 0
+    finally:
+        connection.close()
+
+
+def test_adding_upcoming_session_slots_twice_adds_nothing_new(tmp_path):
+    connection = _seed_database(tmp_path / "upcoming-twice.db")
+    monday = date(2030, 6, 3)
+    try:
+        first = Seeder.add_upcoming_session_slots(connection, today=monday, weeks=1)
+        total = connection.execute("SELECT COUNT(*) FROM session_slot").fetchone()[0]
+
+        assert first > 0
+        assert Seeder.add_upcoming_session_slots(connection, today=monday, weeks=1) == 0
+        assert connection.execute("SELECT COUNT(*) FROM session_slot").fetchone()[0] == total
+    finally:
+        connection.close()
+
+
+# --------------------------------------------- session slot seed data (T2-04)
+
+
+def test_seeded_sessions_never_seat_one_person_twice(tmp_path):
+    connection = _seed_database(tmp_path / "no-double-seat.db")
+    try:
+        assert connection.execute(
+            """
+            SELECT COUNT(*) FROM (
+                SELECT b.slot_id, COALESCE(b.booked_for_user_id, b.user_id) AS attendee
+                FROM bookings b
+                JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id
+                WHERE b.slot_id IS NOT NULL
+                  AND s.booking_status_text IN ('Booked', 'Attended', 'No-show')
+                GROUP BY b.slot_id, attendee
+                HAVING COUNT(*) > 1
+            )
+            """
+        ).fetchone()[0] == 0
+    finally:
+        connection.close()
+
+
+def test_seeded_session_seat_counts_leave_out_cancelled_places(tmp_path):
+    from repositories.session_slot_repository import SessionSlotRepository
+
+    connection = _seed_database(tmp_path / "seat-counts.db")
+    try:
+        places = {
+            row["slot_id"]: (row["active"], row["total"])
+            for row in connection.execute(
+                """
+                SELECT b.slot_id,
+                       SUM(s.booking_status_text <> 'Cancelled') AS active,
+                       COUNT(*) AS total
+                FROM bookings b
+                JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id
+                WHERE b.slot_id IS NOT NULL
+                GROUP BY b.slot_id
+                """
+            )
+        }
+        slots = SessionSlotRepository(connection).fetch_session_slots()
+
+        assert len(slots) == 240
+        for slot in slots:
+            active, _ = places.get(slot.slot_id, (0, 0))
+            assert slot.seats_taken == active <= slot.max_attendees
+        # The seed includes cancelled places, so leaving them out is really tested.
+        assert any(active < total for active, total in places.values())
+    finally:
+        connection.close()
+
+
+def test_upcoming_slots_leave_the_semester_slots_unchanged(tmp_path):
+    connection = _seed_database(tmp_path / "semester-unchanged.db")
+    try:
+        before = [tuple(row) for row in connection.execute("SELECT * FROM session_slot ORDER BY slot_id")]
+        Seeder.add_upcoming_session_slots(connection, today=date(2030, 6, 3), weeks=1)
+        after = [
+            tuple(row)
+            for row in connection.execute(
+                "SELECT * FROM session_slot WHERE slot_id <= ? ORDER BY slot_id", (len(before),)
+            )
+        ]
+        assert after == before
     finally:
         connection.close()

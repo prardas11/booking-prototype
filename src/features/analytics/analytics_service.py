@@ -4,16 +4,21 @@ Every CSV export is limited to an explicit column allow-list (T4-03, BR-29).
 Small department and course groups are suppressed in PrivacyFilter (BR-30).
 """
 
+from datetime import date
+
 import pandas as pd
 
 import config
 from features.analytics.booking_frame import NO_COURSE_LABEL, BookingFrame
+from features.analytics.no_show_metrics import NoShowMetrics
 from features.analytics.privacy_filter import PrivacyFilter
+from features.analytics.special_access_metrics import SpecialAccessMetrics
 from features.analytics.usage_metrics import UsageMetrics
 from features.analytics.utilisation_metrics import UtilisationMetrics
 from features.auth.permission_policy import PermissionPolicy
 from models.analytics_report import AnalyticsReport
 from models.date_range import DateRange
+from models.resource import RESOURCE_TYPES
 from models.user import User
 from repositories.analytics_repository import AnalyticsRepository
 from repositories.database import Connection
@@ -38,7 +43,18 @@ EXPORT_COLUMNS = {
     "busiest_times": ["time", "active_bookings"],
     "department_demand": ["department", "total_bookings", "active_bookings", "cancelled_bookings"],
     "course_demand": ["course", "total_bookings", "active_bookings", "cancelled_bookings"],
+    "no_show_rates": ["grouping", "group", "recorded", "no_shows", "not_recorded", "no_show_rate"],
+    "special_access_demand": [
+        "department",
+        "resource_name",
+        "eligible_students",
+        "student_bookings",
+        "bookings_per_student",
+    ],
 }
+
+# No-show tables in the report, and how each grouping is named in the export (FR-24).
+NO_SHOW_GROUPINGS = {"resource_type": "Resource type", "department": "Department", "course": "Course"}
 
 
 class AnalyticsService:
@@ -47,7 +63,9 @@ class AnalyticsService:
         self.departments = DepartmentRepository(connection)
         self.resources = ResourceRepository(connection)
 
-    def build_report(self, user: User, period: DateRange) -> AnalyticsReport:
+    def build_report(
+        self, user: User, period: DateRange, *, today: date | None = None
+    ) -> AnalyticsReport:
         PermissionPolicy.require(
             PermissionPolicy.can_view_analytics(user),
             "Analytics and reports are available to the Learning Resources Manager only.",
@@ -55,6 +73,19 @@ class AnalyticsService:
         frame = BookingFrame.bookings_frame(self.analytics.fetch_analytics_rows(period))
         resources = self.resources.fetch_resources()
         closures = self.resources.fetch_closures(period)
+        today = today or date.today()
+        departments = self.departments.fetch_departments()
+        departmental_bookings = frame[frame["department"].notna()]
+        eligible = {
+            row["department"]: int(row["eligible_students"] or 0)
+            for row in self.analytics.fetch_special_access_counts()
+        }
+        courses = [*self.departments.fetch_courses(), NO_COURSE_LABEL]
+        no_show_groups = {
+            "resource_type": list(RESOURCE_TYPES),
+            "department": departments,
+            "course": courses,
+        }
         return AnalyticsReport(
             period=period,
             summary=UsageMetrics.summary(frame),
@@ -69,11 +100,16 @@ class AnalyticsService:
             trends=UsageMetrics.booking_trends(frame, "W"),
             pressure_weeks=UtilisationMetrics.pressure_weeks(frame, period),
             departments=PrivacyFilter.privacy_safe_group_summary(
-                frame, "department", self.departments.fetch_departments()
+                departmental_bookings, "department", departments
             ),
-            courses=PrivacyFilter.privacy_safe_group_summary(
-                frame, "course", [*self.departments.fetch_courses(), NO_COURSE_LABEL]
-            ),
+            courses=PrivacyFilter.privacy_safe_group_summary(frame, "course", courses),
+            no_show_rates={
+                name: NoShowMetrics.rates_by_group(frame, name, today, groups)
+                for name, groups in no_show_groups.items()
+            },
+            no_show_overall=NoShowMetrics.overall_rate(frame, today),
+            special_access=SpecialAccessMetrics.demand(frame, resources, eligible),
+            special_access_students=SpecialAccessMetrics.students_by_department(eligible),
         )
 
     @staticmethod
@@ -100,6 +136,8 @@ class AnalyticsService:
             "busiest_times": report.busiest_hours,
             "department_demand": report.departments,
             "course_demand": report.courses,
+            "no_show_rates": AnalyticsService._no_show_export(report),
+            "special_access_demand": AnalyticsService._special_access_export(report),
         }
         return {name: AnalyticsService._allow_listed(name, table) for name, table in tables.items()}
 
@@ -110,3 +148,26 @@ class AnalyticsService:
         if table.empty:
             return pd.DataFrame(columns=columns)
         return table.loc[:, columns]
+
+    @staticmethod
+    def _special_access_export(report: AnalyticsReport) -> pd.DataFrame:
+        """Special-access demand, with the per-student figure rounded like other exports."""
+        table = report.special_access.copy()
+        if not table.empty:
+            table["bookings_per_student"] = table["bookings_per_student"].round(4)
+        return table
+
+    @staticmethod
+    def _no_show_export(report: AnalyticsReport) -> pd.DataFrame:
+        """All three no-show groupings in one table, rates rounded like the other exports."""
+        parts = [
+            table.rename(columns={name: "group"}).assign(grouping=NO_SHOW_GROUPINGS[name])
+            for name, table in report.no_show_rates.items()
+        ]
+        if not parts:
+            return pd.DataFrame()
+        combined = pd.concat(parts, ignore_index=True)
+        combined["no_show_rate"] = combined["no_show_rate"].map(
+            lambda rate: round(rate, 4) if isinstance(rate, float) else rate
+        )
+        return combined

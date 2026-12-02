@@ -7,12 +7,141 @@ import streamlit as st
 from frontend.ui import Ui
 from models.booking import ACTIVE_STATUSES
 from models.booking_requests import BookingFilters, BookingInput
+from models.session_slot import SessionSlot
 from models.user import User
 from frontend.viewmodels.auth_view_model import AuthViewModel
 from frontend.viewmodels.booking_view_model import BookingViewModel
 
+_INDIVIDUAL = "Individual booking (choose your own time)"
+_SESSION = "Place in a timetabled session"
+_SESSION_TYPE = "Academic Support Session"
+_FORM_KEYS = (
+    "create_kind",
+    "create_resource",
+    "create_date",
+    "create_start",
+    "create_end",
+    "create_for",
+    "create_reason",
+    "session_resource",
+    "session_slot",
+    "session_for",
+    "session_reason",
+)
+
 
 class BookingCreatePage:
+    @staticmethod
+    def slot_label(slot: SessionSlot) -> str:
+        day = date.fromisoformat(slot.session_date)
+        places = "Full" if slot.is_full else f"{slot.seats_left} of {slot.max_attendees} places left"
+        return (
+            f"{day:%a} {Ui.format_date(day)} · "
+            f"{Ui.format_time(slot.start_time)}–{Ui.format_time(slot.end_time)} · {places}"
+        )
+
+    @staticmethod
+    def _booked_for_picker(api, user: User, key: str):
+        """Staff can book on behalf of a student (BR-36); everyone else books for themselves."""
+        if not AuthViewModel.access_for(user).can_book_for_others:
+            return None
+        students = BookingViewModel(api).students()
+        return st.selectbox(
+            "Book for",
+            [None, *students],
+            format_func=lambda student: (
+                "Myself"
+                if student is None
+                else f"{student.display_name} ({student.institutional_id})"
+            ),
+            help="Staff can make a booking on behalf of a student.",
+            key=key,
+        )
+
+    @staticmethod
+    def _render_session_create(api, user: User) -> None:
+        """Book a place in a timetabled session. The slot fixes resource, date and times."""
+        view_model = BookingViewModel(api)
+        slots = view_model.upcoming_session_slots()
+        if not slots:
+            st.info("There are no upcoming timetabled sessions to book.", icon=":material/info:")
+            return
+        by_id = {slot.slot_id: slot for slot in slots}
+        with st.container(border=True):
+            st.markdown("**Book a place in a session**")
+            st.caption(
+                "Each place is one seat. A session's resource, date and times come from "
+                "the timetable, so they can't be changed here."
+            )
+            col1, col2 = st.columns(2)
+            session_names = list(dict.fromkeys(slot.resource_name for slot in slots))
+            session_name = col1.selectbox("Session *", session_names, key="session_resource")
+            slot_id = col2.selectbox(
+                "Date and time *",
+                [slot.slot_id for slot in slots if slot.resource_name == session_name],
+                format_func=lambda sid: BookingCreatePage.slot_label(by_id[sid]),
+                key="session_slot",
+            )
+            slot = by_id[slot_id]
+
+            st.markdown("**Session details** (read-only)")
+            day = date.fromisoformat(slot.session_date)
+            col3, col4, col5, col6 = st.columns(4)
+            col3.text_input("Resource", slot.resource_name, disabled=True)
+            col4.text_input("Date", f"{day:%a} {Ui.format_date(day)}", disabled=True)
+            col5.text_input(
+                "Time",
+                f"{Ui.format_time(slot.start_time)}–{Ui.format_time(slot.end_time)}",
+                disabled=True,
+            )
+            col6.text_input(
+                "Places", f"{slot.seats_left} left of {slot.max_attendees}", disabled=True
+            )
+            if slot.is_full:
+                st.warning(
+                    "This session is full. Choose another date or time; a place may free "
+                    "up if someone cancels.",
+                    icon=":material/event_busy:",
+                )
+
+            booked_for = BookingCreatePage._booked_for_picker(api, user, "session_for")
+            reason = st.text_area(
+                "Reason for booking *",
+                value="Attending the timetabled session",
+                max_chars=200,
+                key="session_reason",
+            )
+            submitted = st.button(
+                "Book a place",
+                type="primary",
+                key="session_submit",
+                width="stretch",
+                icon=":material/event_available:",
+            )
+        if not submitted:
+            return
+        try:
+            booking = view_model.create_booking(
+                user,
+                BookingInput.for_slot(slot, reason, booked_for.user_id if booked_for else None),
+            )
+        except Exception as error:  # noqa: BLE001 - shown to the user
+            Ui.show_error(error)
+        else:
+            BookingCreatePage._remember_success(booking)
+            st.rerun()
+
+    @staticmethod
+    def _remember_success(booking) -> None:
+        st.session_state["create_success"] = {
+            "booking_id": booking.booking_id,
+            "booking_code": booking.booking_code,
+            "resource_name": booking.resource_name,
+            "date": Ui.format_date(booking.booking_date),
+            "start": Ui.format_time(booking.start_time),
+            "end": Ui.format_time(booking.end_time),
+        }
+
     @staticmethod
     def _resource_label(resource) -> str:
         return f"{resource.name} · {resource.resource_type} · seats {resource.capacity}"
@@ -61,13 +190,13 @@ class BookingCreatePage:
         if not busy:
             st.success(
                 f"{resource_name} is free all day on {Ui.format_date(day)}.",
-                icon="✅",
+                icon=":material/check_circle:",
             )
             return
 
         st.warning(
             f"**{resource_name} has booked times on {Ui.format_date(day)}.**",
-            icon="⛔",
+            icon=":material/event_busy:",
         )
         visible_bookings = [
             booking
@@ -104,7 +233,7 @@ class BookingCreatePage:
                 st.markdown(f"**{owner_label}** · {start}–{end}")
                 if AuthViewModel.owns_booking(user, booking):
                     if st.button(
-                        f"🧾 Manage booking #{booking.booking_id}",
+                        f"Manage booking #{booking.booking_id}",
                         key=f"busy_booking_{booking.booking_id}",
                         help="Open this booking in Manage bookings.",
                     ):
@@ -119,20 +248,60 @@ class BookingCreatePage:
                 st.info(f"Booked by another user · {Ui.format_time(start)}–{Ui.format_time(end)}")
 
     @staticmethod
+    def _render_summary(resource, booking_date: date, busy, start=None, end=None) -> None:
+        if resource.weekday_open and resource.weekend_open:
+            days = "every day"
+        elif resource.weekend_open:
+            days = "weekends"
+        else:
+            days = "weekdays"
+        people = "person" if resource.capacity == 1 else "people"
+        with st.container(border=True):
+            st.caption("BOOKING SUMMARY")
+            st.markdown(
+                f"**{resource.name}**  \n"
+                f":material/category: {resource.resource_type}  \n"
+                f":material/groups: Up to {resource.capacity} {people}  \n"
+                f":material/schedule: Open {Ui.format_time(resource.open_time)}–"
+                f"{Ui.format_time(resource.close_time)}, {days}  \n"
+                f":material/apartment: {resource.department}"
+            )
+            st.divider()
+            st.markdown(
+                f":material/calendar_today: **{booking_date:%A} {Ui.format_date(booking_date)}**"
+            )
+            if start and end:
+                minutes = BookingViewModel.minutes_from_time(end) - BookingViewModel.minutes_from_time(start)
+                hours, rest = divmod(minutes, 60)
+                length = " ".join(
+                    part for part in (f"{hours} h" if hours else "", f"{rest} min" if rest else "") if part
+                )
+                st.markdown(
+                    f":material/timer: **{Ui.format_time(start)}–{Ui.format_time(end)}** ({length})"
+                )
+            if busy:
+                st.caption(
+                    "Already taken that day: "
+                    + ", ".join(f"{Ui.format_time(s)}–{Ui.format_time(e)}" for s, e in busy)
+                )
+            else:
+                st.caption("No other bookings that day.")
+
+    @staticmethod
     def render(api, user: User) -> None:
         Ui.page_header(
             "New booking",
             "Choose an available resource and time. Required fields are marked *.",
-            icon="➕",
+            icon=":material/add_circle:",
         )
         Ui.show_flash()
         if not AuthViewModel.access_for(user).can_create_booking:
-            st.error("Your role cannot create bookings.", icon="🚫")
+            st.error("Your role cannot create bookings.", icon=":material/block:")
             return
 
         success = st.session_state.get("create_success")
         if success:
-            st.success(f"Booking #{success['booking_id']} created successfully.", icon="✅")
+            st.success(f"Booking #{success['booking_id']} created successfully.", icon=":material/check_circle:")
             st.markdown(f"Your booking code: **`{success['booking_code']}`**")
             st.markdown(
                 f"**{success['resource_name']}** · {success['date']} · "
@@ -140,7 +309,8 @@ class BookingCreatePage:
             )
             open_booking, create_another = st.columns(2)
             if open_booking.button(
-                "🧾 View booking",
+                "View booking",
+                icon=":material/visibility:",
                 key="created_booking_view",
                 width="stretch",
             ):
@@ -150,41 +320,49 @@ class BookingCreatePage:
                     tab="Active bookings",
                 )
             if create_another.button(
-                "➕ Create another booking",
+                "Create another booking",
+                icon=":material/add_circle:",
                 key="create_another",
                 type="primary",
                 width="stretch",
             ):
                 st.session_state.pop("create_success", None)
-                for key in (
-                    "create_resource",
-                    "create_date",
-                    "create_start",
-                    "create_end",
-                    "create_for",
-                    "create_reason",
-                ):
+                for key in _FORM_KEYS:
                     st.session_state.pop(key, None)
                 st.rerun()
+            return
+
+        kind = st.radio(
+            "What do you want to book? *",
+            [_INDIVIDUAL, _SESSION],
+            horizontal=True,
+            key="create_kind",
+            help="Timetabled sessions have fixed times and a limited number of places.",
+        )
+        if kind == _SESSION:
+            BookingCreatePage._render_session_create(api, user)
             return
 
         resources = BookingViewModel(api).resources(active_only=True)
         now = datetime.now()
         today = now.date()
-        with st.container(border=True):
+        form_col, summary_col = st.columns([1.6, 1], gap="large")
+        start = end = None
+        with form_col, st.container(border=True):
+            st.markdown("**Book a resource**")
             st.caption(
                 "Bookings run 08:00–20:00 in 30-minute steps, for 30 minutes to 4 hours, "
                 "from today up to six months ahead. Only free times are offered."
             )
             col1, col2 = st.columns(2)
             resource = col1.selectbox(
-                "🏫 Resource *",
+                "Resource *",
                 resources,
                 format_func=BookingCreatePage._resource_label,
                 key="create_resource",
             )
             booking_date = col2.date_input(
-                "📅 Date *",
+                "Date *",
                 value=today,
                 min_value=today,
                 max_value=BookingViewModel.latest_bookable_date(today),
@@ -192,6 +370,8 @@ class BookingCreatePage:
                 key="create_date",
             )
             col2.caption(f"Selected date: {Ui.format_date(booking_date)}")
+            if resource.resource_type == _SESSION_TYPE:
+                st.caption(f"Joining a timetabled session? Choose **{_SESSION}** above.")
 
             busy = BookingViewModel(api).busy_intervals(resource.resource_id, booking_date)
             BookingCreatePage._render_availability(
@@ -205,41 +385,36 @@ class BookingCreatePage:
             if not starts:
                 st.error(
                     "No free times left on this day. Choose another date or resource.",
-                    icon="⛔",
+                    icon=":material/event_busy:",
                 )
+                with summary_col:
+                    BookingCreatePage._render_summary(resource, booking_date, busy)
                 return
 
             col3, col4 = st.columns(2)
             start = col3.selectbox(
-                "🕒 Start time *",
+                "Start time *",
                 starts,
                 key="create_start",
                 format_func=Ui.format_time,
             )
             end = col4.selectbox(
-                "🕒 End time *",
+                "End time *",
                 BookingViewModel.available_end_times(start, busy),
                 key="create_end",
                 format_func=Ui.format_time,
             )
-            booked_for = None
-            if AuthViewModel.access_for(user).can_book_for_others:
-                students = BookingViewModel(api).students()
-                booked_for = st.selectbox(
-                    "👤 Book for",
-                    [None, *students],
-                    format_func=lambda student: (
-                        "Myself"
-                        if student is None
-                        else f"{student.display_name} ({student.institutional_id})"
-                    ),
-                    help="Staff can make a booking on behalf of a student.",
-                    key="create_for",
-                )
-            reason = st.text_area("📝 Reason for booking *", max_chars=200, key="create_reason")
+            booked_for = BookingCreatePage._booked_for_picker(api, user, "create_for")
+            reason = st.text_area("Reason for booking *", max_chars=200, key="create_reason")
             submitted = st.button(
-                "➕ Create booking", type="primary", key="create_submit", width="stretch"
+                "Confirm booking",
+                type="primary",
+                key="create_submit",
+                width="stretch",
+                icon=":material/event_available:",
             )
+        with summary_col:
+            BookingCreatePage._render_summary(resource, booking_date, busy, start, end)
 
         if not submitted:
             return
@@ -259,12 +434,5 @@ class BookingCreatePage:
         except Exception as error:  # noqa: BLE001 - shown to the user
             Ui.show_error(error)
         else:
-            st.session_state["create_success"] = {
-                "booking_id": booking.booking_id,
-                "booking_code": booking.booking_code,
-                "resource_name": booking.resource_name,
-                "date": Ui.format_date(booking.booking_date),
-                "start": Ui.format_time(booking.start_time),
-                "end": Ui.format_time(booking.end_time),
-            }
+            BookingCreatePage._remember_success(booking)
             st.rerun()

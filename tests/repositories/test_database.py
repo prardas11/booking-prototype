@@ -516,6 +516,155 @@ def test_v5_to_v6_migration_preserves_demo_and_registered_accounts():
     connection.close()
 
 
+def test_br37_v6_to_v7_migration_preserves_rows_and_is_safe_to_rerun(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    _insert_booking(connection, user_id, resource_id, status_id, "09:00", "10:00")
+    connection.commit()
+
+    connection.execute("DROP TRIGGER IF EXISTS special_resource_access_requires_student")
+    connection.execute("DROP TRIGGER IF EXISTS special_resource_access_requires_student_update")
+    connection.execute("DROP TABLE IF EXISTS special_resource_access")
+    connection.execute("PRAGMA user_version = 6")
+    connection.commit()
+
+    database = Database(Path(":memory:"))
+    assert database.migrate(connection) is True
+
+    migration_path = (
+        Path(__file__).parents[2] / "src" / "repositories" / "migrations" / "v6_to_v7.sql"
+    )
+    connection.executescript(migration_path.read_text(encoding="utf-8"))
+
+    assert connection.execute("PRAGMA user_version").fetchone()[0] == 7
+    assert connection.execute("SELECT COUNT(*) FROM bookings").fetchone()[0] == 1
+    assert connection.execute("SELECT COUNT(*) FROM booking_resource").fetchone()[0] == 1
+    assert connection.execute(
+        """
+        SELECT COUNT(*)
+        FROM sqlite_master
+        WHERE type = 'trigger'
+          AND name IN (
+              'special_resource_access_requires_student',
+              'special_resource_access_requires_student_update'
+          )
+        """
+    ).fetchone()[0] == 2
+    assert connection.execute(
+        """
+        SELECT COUNT(*)
+        FROM sqlite_master
+        WHERE type = 'view'
+          AND name IN (
+              'booking_report', 'seminar_analytics_report', 'seminar_analytics_masked',
+              'booking_export', 'bookings_needing_attention', 'bookings_without_resource'
+          )
+        """
+    ).fetchone()[0] == 6
+    assert connection.execute(
+        """
+        SELECT COUNT(*)
+        FROM pragma_foreign_key_list('special_resource_access')
+        """
+    ).fetchone()[0] == 2
+    Database.check_foreign_keys(connection)
+
+
+def test_br37_v7_to_v8_allows_undepartmentalised_resources_and_is_safe_to_rerun(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    _insert_booking(connection, user_id, resource_id, status_id, "09:00", "10:00")
+    connection.commit()
+    before = connection.execute(
+        """
+        SELECT resource_id, location_id, resource_type_id, department_id, name,
+               is_active, capacity, weekday_open, weekend_open, open_time, close_time
+        FROM resources ORDER BY resource_id
+        """
+    ).fetchall()
+    connection.execute("PRAGMA user_version = 7")
+    connection.commit()
+
+    database = Database(Path(":memory:"))
+    assert database.migrate(connection) is True
+    migration_path = (
+        Path(__file__).parents[2] / "src" / "repositories" / "migrations" / "v7_to_v8.sql"
+    )
+    migration_sql = migration_path.read_text(encoding="utf-8")
+    connection.executescript(migration_sql)
+
+    after = connection.execute(
+        """
+        SELECT resource_id, location_id, resource_type_id, department_id, name,
+               is_active, capacity, weekday_open, weekend_open, open_time, close_time
+        FROM resources ORDER BY resource_id
+        """
+    ).fetchall()
+    assert [tuple(row) for row in after] == [tuple(row) for row in before]
+    assert connection.execute("PRAGMA user_version").fetchone()[0] == 8
+    assert connection.execute("SELECT COUNT(*) FROM bookings").fetchone()[0] == 1
+    assert connection.execute("SELECT COUNT(*) FROM booking_resource").fetchone()[0] == 1
+
+    connection.execute(
+        """
+        INSERT INTO locations (location_name, location_type, floor, room_num, step_free_access)
+        VALUES ('Main Library', 'Room', 1, 'L102', 1)
+        """
+    )
+    location_id = connection.execute(
+        "SELECT location_id FROM locations WHERE room_num = 'L102'"
+    ).fetchone()[0]
+    resource_type_id = connection.execute(
+        "SELECT resource_type_id FROM resource_type WHERE resource_type_name = 'Study Room'"
+    ).fetchone()[0]
+    connection.execute(
+        """
+        INSERT INTO resources (
+            location_id, resource_type_id, department_id, name, capacity, open_time, close_time
+        )
+        VALUES (?, ?, NULL, 'Unassigned Study Room', 4, '09:00', '18:00')
+        """,
+        (location_id, resource_type_id),
+    )
+    assert connection.execute(
+        "SELECT department_id FROM resources WHERE name = 'Unassigned Study Room'"
+    ).fetchone()[0] is None
+
+    connection.executescript(migration_sql)
+    assert connection.execute("PRAGMA user_version").fetchone()[0] == 8
+    assert connection.execute("SELECT COUNT(*) FROM resources").fetchone()[0] == 2
+    assert connection.execute("SELECT COUNT(*) FROM bookings").fetchone()[0] == 1
+    assert connection.execute(
+        """
+        SELECT COUNT(*)
+        FROM sqlite_master
+        WHERE type = 'index'
+          AND name IN (
+              'idx_resources_location', 'idx_resources_type', 'idx_resources_department'
+          )
+        """
+    ).fetchone()[0] == 3
+    assert connection.execute(
+        """
+        SELECT COUNT(*)
+        FROM sqlite_master
+        WHERE type = 'trigger'
+          AND name IN (
+              'resources_capacity_within_type_insert',
+              'resources_capacity_within_type_update'
+          )
+        """
+    ).fetchone()[0] == 2
+    assert connection.execute(
+        "SELECT COUNT(*) FROM pragma_foreign_key_list('resources')"
+    ).fetchone()[0] == 3
+    assert connection.execute(
+        "SELECT COUNT(*) FROM pragma_foreign_key_list('booking_resource')"
+    ).fetchone()[0] == 2
+    assert connection.execute(
+        "SELECT COUNT(*) FROM pragma_foreign_key_list('session_slot')"
+    ).fetchone()[0] >= 1
+    Database.check_foreign_keys(connection)
+
+
 def test_overlap_trigger_rejects_overlap_and_allows_adjacent_booking(connection):
     user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
     _insert_booking(connection, user_id, resource_id, status_id, "09:00", "10:00")
@@ -2034,7 +2183,7 @@ def test_audit_and_booking_timestamps_use_local_time(connection):
     assert cancelled_at.startswith(expected)
 
 
-def test_v6_to_v7_migration_backfills_unique_booking_codes(connection):
+def test_v8_to_v9_migration_backfills_unique_booking_codes(connection):
     user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
     _insert_booking(connection, user_id, resource_id, status_id, "09:00", "10:00")
     _insert_booking(connection, user_id, resource_id, status_id, "10:00", "11:00")
@@ -2042,14 +2191,14 @@ def test_v6_to_v7_migration_backfills_unique_booking_codes(connection):
         """
         DROP INDEX idx_bookings_booking_code;
         ALTER TABLE bookings DROP COLUMN booking_code;
-        PRAGMA user_version = 6;
+        PRAGMA user_version = 8;
         """
     )
 
     assert Database(Path(":memory:")).migrate(connection) is True
 
     codes = [row[0] for row in connection.execute("SELECT booking_code FROM bookings")]
-    assert connection.execute("PRAGMA user_version").fetchone()[0] == 7
+    assert connection.execute("PRAGMA user_version").fetchone()[0] == 9
     assert len(codes) == 2 and len(set(codes)) == 2
     assert all(code is not None and len(code) == 6 and code.isdigit() for code in codes)
     assert Database(Path(":memory:")).migrate(connection) is False
