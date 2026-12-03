@@ -5,7 +5,7 @@ Business rules live in ``features``; nothing here talks to the database directly
 """
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import config
@@ -26,6 +26,7 @@ from models.booking_requests import BookingFilters, BookingInput, BookingUpdate
 from models.date_range import DateRange
 from models.resource import Resource
 from models.resource_access import SpecialResourceAccessOption, SpecialResourceAccessRequest
+from models.session_slot import SessionSlot
 from models.user import User
 
 
@@ -188,6 +189,27 @@ class Endpoints:
 
     def courses(self) -> list[str]:
         return self._reference.list_courses()
+
+    def session_slots(
+        self,
+        *,
+        start_date: date | None = None,
+        end_date: date | None = None,
+        resource_id: int | None = None,
+    ) -> list[SessionSlot]:
+        """Timetabled sessions with seat counts (no attendee details)."""
+        return self._reference.list_session_slots(
+            start_date=start_date, end_date=end_date, resource_id=resource_id
+        )
+
+    def upcoming_session_slots(
+        self, *, now: datetime | None = None, resource_id: int | None = None
+    ) -> list[SessionSlot]:
+        """Sessions that have not started yet, soonest first."""
+        return self._reference.list_upcoming_session_slots(now=now, resource_id=resource_id)
+
+    def session_slot(self, slot_id: int) -> SessionSlot | None:
+        return self._reference.get_session_slot(slot_id)
 
     def booking_date_bounds(self) -> tuple[date, date] | None:
         return self._reference.booking_date_bounds()

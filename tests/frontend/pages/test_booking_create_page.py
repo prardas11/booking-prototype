@@ -65,3 +65,86 @@ api.close()
     assert not app.exception, [e.value for e in app.exception]
     assert any("has booked times" in w.value for w in app.warning)
     assert "10:00" not in app.selectbox(key="create_start").options
+
+
+# ------------------------------------------- session slots (T2-02)
+
+
+def _session_app(app_db, tmp_path, monkeypatch, code):
+    import sqlite3
+
+    from streamlit.testing.v1 import AppTest
+
+    import config
+
+    db_path = tmp_path / "sessions.db"
+    with sqlite3.connect(db_path) as disk_connection:
+        app_db.backup(disk_connection)
+    monkeypatch.setattr(config, "DB_PATH", db_path)
+    app_code = f"""
+from pathlib import Path
+from endpoints.endpoints import Endpoints
+from frontend.pages.booking_create_page import BookingCreatePage
+api = Endpoints(Path({str(db_path)!r}))
+user = api.current_user({code!r})
+BookingCreatePage.render(api, user)
+api.close()
+"""
+    app = AppTest.from_string(app_code, default_timeout=20).run()
+    assert not app.exception
+    app.radio(key="create_kind").set_value("Place in a timetabled session").run()
+    assert not app.exception
+    return app, db_path
+
+
+def _shown_slot(app) -> str:
+    """The label the user sees for the chosen session (the value itself is a slot ID)."""
+    box = app.selectbox(key="session_slot")
+    return box.options[box.index]
+
+
+def test_session_mode_shows_slot_details_read_only_and_books_a_place(
+    app_db, users, future_weekday, tmp_path, monkeypatch
+):
+    import sqlite3
+
+    from conftest import make_slot
+
+    slot_id = make_slot(app_db, future_weekday, max_attendees=3)
+    app, db_path = _session_app(app_db, tmp_path, monkeypatch, "STU000001")
+
+    assert "3 of 3 places left" in _shown_slot(app)
+    details = {box.label: box for box in app.text_input}
+    assert {"Resource", "Date", "Time", "Places"} <= set(details)
+    assert all(details[label].disabled for label in ("Resource", "Date", "Time", "Places"))
+    assert details["Resource"].value == "Study Room 1"
+
+    app.button(key="session_submit").click().run()
+
+    assert not app.exception
+    assert any("created successfully" in s.value for s in app.success)
+    with sqlite3.connect(db_path) as connection:
+        assert connection.execute(
+            "SELECT slot_id FROM bookings WHERE user_id = 1"
+        ).fetchall() == [(slot_id,)]
+
+
+def test_full_session_is_flagged_and_rejected_with_a_clear_message(
+    app_db, users, future_weekday, tmp_path, monkeypatch
+):
+    from conftest import make_slot
+
+    slot_id = make_slot(app_db, future_weekday, max_attendees=1)
+    BookingService(app_db).create_booking(
+        users["other_student"],
+        BookingInput(resource_id=1, booking_date=future_weekday, start_time="09:00",
+                     end_time="10:00", reason="Help", slot_id=slot_id),
+    )
+    app, _ = _session_app(app_db, tmp_path, monkeypatch, "STU000001")
+
+    assert _shown_slot(app).endswith("Full")
+    assert any("This session is full" in w.value for w in app.warning)
+
+    app.button(key="session_submit").click().run()
+
+    assert any("That session is full" in e.value for e in app.error)

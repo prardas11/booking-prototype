@@ -40,6 +40,7 @@ def exports(app_db, users):
             start_time="10:00",
             end_time="11:00",
             reason="Study",
+            booking_code=f"10000{day}",
         )
     BookingRepository(app_db).insert_booking(
         user_id=2,
@@ -48,6 +49,7 @@ def exports(app_db, users):
         start_time="12:00",
         end_time="13:00",
         reason="Study",
+        booking_code="100009",
     )
     app_db.commit()
     report = AnalyticsService(app_db).build_report(users["manager"], WEEK)
@@ -140,6 +142,7 @@ def test_fr23_null_department_resources_are_not_grouped_but_count_for_utilisatio
             start_time="10:00",
             end_time="11:00",
             reason="Study",
+            booking_code=f"40001{day}",
         )
     app_db.commit()
 
@@ -178,6 +181,7 @@ def no_show_report(app_db, users):
         booking_id = bookings.insert_booking(
             user_id=1, resource_id=1, booking_date=f"2025-09-{day:02d}",
             start_time="10:00", end_time="11:00", reason="Study",
+            booking_code=f"4002{day:02d}",
         )
         bookings.update_booking_fields(booking_id, status=status)
     app_db.commit()

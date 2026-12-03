@@ -181,6 +181,7 @@ def test_report_requires_manager_and_exports_no_identifiers(app_db, users):
         start_time="10:00",
         end_time="11:00",
         reason="Study",
+        booking_code="100004",
     )
     app_db.commit()
     report = AnalyticsService(app_db).build_report(users["manager"], WEEK)

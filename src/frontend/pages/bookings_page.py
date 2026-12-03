@@ -41,6 +41,9 @@ class BookingsPage:
                 )
             )
         actions.append(
+            ("sessions", "Sessions", "See places and attendees for timetabled sessions.", ":material/groups:")
+        )
+        actions.append(
             (
                 "manage",
                 "Booking details" if user.role == "Manager" else "Manage a booking",

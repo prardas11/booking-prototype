@@ -533,6 +533,9 @@ def test_v6_to_v9_migrations_preserve_rows_and_allow_null_resource_department(co
         "DROP TRIGGER IF EXISTS special_resource_access_requires_student_update"
     )
     connection.execute("DROP TABLE IF EXISTS special_resource_access")
+    connection.execute("DROP TABLE IF EXISTS special_resource_access_requests")
+    connection.execute("DROP INDEX idx_bookings_booking_code")
+    connection.execute("ALTER TABLE bookings DROP COLUMN booking_code")
     connection.execute("PRAGMA user_version = 6")
     connection.commit()
 
@@ -1539,9 +1542,14 @@ def test_v8_to_v9_migration_creates_access_requests_idempotently(connection):
     user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
     _insert_booking(connection, user_id, resource_id, status_id, "09:00", "10:00")
     connection.commit()
-    connection.execute("DROP TABLE IF EXISTS special_resource_access_requests")
-    connection.execute("PRAGMA user_version = 8")
-    connection.commit()
+    connection.executescript(
+        """
+        DROP TABLE IF EXISTS special_resource_access_requests;
+        DROP INDEX idx_bookings_booking_code;
+        ALTER TABLE bookings DROP COLUMN booking_code;
+        PRAGMA user_version = 8;
+        """
+    )
 
     database = Database(Path(":memory:"))
     assert database.migrate(connection) is True
@@ -1553,6 +1561,11 @@ def test_v8_to_v9_migration_creates_access_requests_idempotently(connection):
     assert connection.execute(
         "SELECT COUNT(*) FROM pragma_foreign_key_list('special_resource_access_requests')"
     ).fetchone()[0] == 3
+    codes = [
+        row[0]
+        for row in connection.execute("SELECT booking_code FROM bookings")
+    ]
+    assert len(codes) == 1 and len(codes[0]) == 6 and codes[0].isdigit()
     connection.execute(
         """
         INSERT INTO special_resource_access_requests (department_id, user_id)
@@ -1564,21 +1577,11 @@ def test_v8_to_v9_migration_creates_access_requests_idempotently(connection):
         (user_id, user_id),
     )
 
-    migration_path = (
-        Path(__file__).parents[2]
-        / "src"
-        / "repositories"
-        / "migrations"
-        / "v8_to_v9.sql"
-    )
-    migration_sql = migration_path.read_text(encoding="utf-8")
-    connection.executescript(migration_sql)
-    connection.executescript(migration_sql)
-
     assert connection.execute("PRAGMA user_version").fetchone()[0] == 9
     assert connection.execute("SELECT COUNT(*) FROM special_resource_access_requests").fetchone()[0] == 1
     assert connection.execute("SELECT COUNT(*) FROM bookings").fetchone()[0] == 1
     assert connection.execute("SELECT COUNT(*) FROM booking_resource").fetchone()[0] == 1
+    assert database.migrate(connection) is False
     Database.check_foreign_keys(connection)
 
 
@@ -2229,3 +2232,24 @@ def test_audit_and_booking_timestamps_use_local_time(connection):
 
     assert created_at.startswith(expected)
     assert cancelled_at.startswith(expected)
+
+
+def test_v8_to_v9_migration_backfills_unique_booking_codes(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    _insert_booking(connection, user_id, resource_id, status_id, "09:00", "10:00")
+    _insert_booking(connection, user_id, resource_id, status_id, "10:00", "11:00")
+    connection.executescript(
+        """
+        DROP INDEX idx_bookings_booking_code;
+        ALTER TABLE bookings DROP COLUMN booking_code;
+        PRAGMA user_version = 8;
+        """
+    )
+
+    assert Database(Path(":memory:")).migrate(connection) is True
+
+    codes = [row[0] for row in connection.execute("SELECT booking_code FROM bookings")]
+    assert connection.execute("PRAGMA user_version").fetchone()[0] == 9
+    assert len(codes) == 2 and len(set(codes)) == 2
+    assert all(code is not None and len(code) == 6 and code.isdigit() for code in codes)
+    assert Database(Path(":memory:")).migrate(connection) is False

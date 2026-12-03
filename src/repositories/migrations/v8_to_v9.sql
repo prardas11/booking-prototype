@@ -1,3 +1,5 @@
+-- v8 -> v9 combines special-resource access requests and booking codes.
+-- Database.migrate() backfills unique codes and commits this transaction.
 BEGIN IMMEDIATE;
 
 CREATE TABLE IF NOT EXISTS special_resource_access_requests (
@@ -20,5 +22,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_special_access_requests_one_pending
     ON special_resource_access_requests (department_id, user_id)
     WHERE status = 'Pending';
 
-PRAGMA user_version = 9;
-COMMIT;
+ALTER TABLE bookings ADD COLUMN booking_code TEXT CHECK (
+    booking_code GLOB '[0-9][0-9][0-9][0-9][0-9][0-9]'
+);
+CREATE UNIQUE INDEX idx_bookings_booking_code ON bookings (booking_code);

@@ -1,5 +1,6 @@
 """Booking create/update/cancel/delete with permission, validation and audit rules."""
 
+import secrets
 from contextlib import contextmanager
 from datetime import date, datetime
 from typing import Iterator
@@ -11,13 +12,16 @@ from models.booking_requests import BookingInput, BookingUpdate
 from models.errors import (
     BookingError,
     BookingMoveConflict,
+    PermissionDenied,
     RepositoryIntegrityError,
     ValidationError,
 )
+from models.session_slot import SessionSlot
 from models.user import User
 from repositories.booking_repository import BookingRepository
 from repositories.database import Connection, Database
 from repositories.resource_repository import ResourceRepository
+from repositories.session_slot_repository import SessionSlotRepository
 from repositories.user_repository import UserRepository
 
 # Messages for the database trigger names raised by schema.sql.
@@ -34,7 +38,9 @@ _TRIGGER_MESSAGES = {
         "are final, and attendance can only be recorded on or after the booking date."
     ),
     "delete_requires_cancelled": "Only Cancelled bookings can be deleted. Cancel it first.",
-    "slot_full": "That session is full.",
+    "slot_full": (
+        "That session is full. Choose another session; a place may free up if someone cancels."
+    ),
     "slot_mismatch": "Session bookings must keep the session's resource, date and times.",
     "slot_duplicate_attendee": "That person already has a place in this session.",
     "booked_for_requires_staff": "Only Staff can make a booking for someone else.",
@@ -51,6 +57,7 @@ class BookingService:
         self.bookings = BookingRepository(connection)
         self.resources = ResourceRepository(connection)
         self.users = UserRepository(connection)
+        self.slots = SessionSlotRepository(connection)
 
     @staticmethod
     def _friendly(error: RepositoryIntegrityError) -> BookingError:
@@ -110,22 +117,45 @@ class BookingService:
             day_kind = "weekends" if weekend else "weekdays"
             return [f"{resource.name} is not open on {day_kind}. Choose another date."]
         return []
+    def _slot_for_booking(self, data: BookingInput) -> SessionSlot:
+        """The requested slot. Its resource, date and times cannot be overridden (BR-32)."""
+        slot = self.slots.fetch_session_slot(data.slot_id)
+        if slot is None:
+            raise ValidationError(["Choose a session from the list."])
+        requested = (data.resource_id, data.booking_date.isoformat(), data.start_time, data.end_time)
+        timetabled = (slot.resource_id, slot.session_date, slot.start_time, slot.end_time)
+        if requested != timetabled:
+            raise BookingError(_TRIGGER_MESSAGES["slot_mismatch"])
+        return slot
 
-    def _require_special_resource_access(self, user: User, resource_id: int) -> None:
-        is_special = self.resources.is_special_resource(resource_id)
-        student_has_access = (
-            self.resources.student_has_access(user.user_id, resource_id)
-            if user.role == "Student"
-            else False
-        )
-        PermissionPolicy.require(
-            PermissionPolicy.can_access_special_resource(
-                user,
-                is_special=is_special,
-                student_has_access=student_has_access,
-            ),
-            "Students must be listed for this department to book its resources.",
-        )
+    @staticmethod
+    def _slot_time_errors(slot: SessionSlot, today: date, now: datetime) -> list[str]:
+        """A place can only be taken in a session that has not started yet."""
+        session_day = date.fromisoformat(slot.session_date)
+        if session_day < today or BookingValidator.past_time_errors(
+            session_day, slot.start_time, now
+        ):
+            return ["This session has already started. Choose an upcoming session."]
+        return BookingValidator.date_errors(session_day, today)
+
+    def _check_seat(self, user: User, slot: SessionSlot, attendee_user_id: int) -> None:
+        """Capacity and duplicate-attendee rules, with messages for the user (BR-31, BR-33, BR-35).
+
+        The database triggers enforce the same rules if another booking lands first.
+        """
+        # Checked first: "you already have a place" is more useful than "full".
+        if self.slots.has_active_slot_place(slot.slot_id, attendee_user_id):
+            if attendee_user_id == user.user_id:
+                raise BookingError("You already have a place in this session.")
+            attendee = self.users.fetch_user(attendee_user_id)
+            raise BookingError(f"{attendee.display_name} already has a place in this session.")
+        if slot.course_booked:
+            raise BookingError(
+                "That session has been booked for a whole course, so it has no free places. "
+                "Choose another session."
+            )
+        if slot.is_full:
+            raise BookingError(_TRIGGER_MESSAGES["slot_full"])
 
     def _get_for_change(self, user: User, booking_id: int) -> Booking:
         booking = self.bookings.fetch_booking(booking_id)
@@ -159,26 +189,51 @@ class BookingService:
             if self.users.fetch_user(booked_for) is None:
                 raise ValidationError(["Choose the person the booking is for from the list."])
 
+        slot = self._slot_for_booking(data) if data.slot_id is not None else None
+
+        if slot is None:
+            timing_errors = (
+                BookingValidator.date_errors(data.booking_date, today)
+                + BookingValidator.time_errors(data.start_time, data.end_time)
+                + BookingValidator.past_time_errors(data.booking_date, data.start_time, now)
+            )
+        else:
+            # The timetable sets a session's times, so only its date needs checking.
+            timing_errors = self._slot_time_errors(slot, today, now)
         errors = (
-            BookingValidator.date_errors(data.booking_date, today)
-            + BookingValidator.time_errors(data.start_time, data.end_time)
-            + BookingValidator.past_time_errors(data.booking_date, data.start_time, now)
+            timing_errors
             + BookingValidator.reason_errors(data.reason)
             + self._resource_errors(data.resource_id, data.booking_date)
         )
         if errors:
             raise ValidationError(errors)
 
+        if slot is not None:
+            self._check_seat(user, slot, booked_for or user.user_id)
+
+        # Places in the same slot never conflict with each other, but a session place
+        # still conflicts with an individual booking of the same resource (BR-34).
         conflicts = self.bookings.find_conflicts(
             data.resource_id,
             data.booking_date.isoformat(),
             data.start_time,
             data.end_time,
+            slot_id=data.slot_id,
         )
         if conflicts:
             raise BookingError(self._conflict_message(conflicts))
 
+        when = f"{data.booking_date} {data.start_time}-{data.end_time}"
+        summary = f"Created {when}"
+        if slot is not None:
+            summary = f"Created session place {when} (slot {slot.slot_id})"
+
+        # One transaction: the booking, its resource row and its audit row are saved
+        # together, or none of them is (BR-25).
         with self._write():
+            # Inside the write transaction (BEGIN IMMEDIATE), so no other writer
+            # can claim the same code between the check and the insert.
+            booking_code = self._new_booking_code()
             booking_id = self.bookings.insert_booking(
                 user_id=user.user_id,
                 resource_id=data.resource_id,
@@ -187,14 +242,18 @@ class BookingService:
                 end_time=data.end_time,
                 reason=BookingValidator.clean_reason(data.reason),
                 booked_for_user_id=booked_for,
+                slot_id=data.slot_id,
+                booking_code=booking_code,
             )
-            self.bookings.insert_audit(
-                user.user_id,
-                "CREATE",
-                booking_id,
-                f"Created {data.booking_date} {data.start_time}-{data.end_time}",
-            )
+            self.bookings.insert_audit(user.user_id, "CREATE", booking_id, summary)
         return self.bookings.fetch_booking(booking_id)
+
+    def _new_booking_code(self) -> str:
+        """A random six-digit code, e.g. '048213', not used by any other booking."""
+        while True:
+            code = f"{secrets.randbelow(1_000_000):06d}"
+            if not self.bookings.booking_code_exists(code):
+                return code
 
     def update_booking(
         self,

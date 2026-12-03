@@ -14,6 +14,7 @@ from frontend.pages.home_page import HomePage
 from frontend.pages.reports_page import ReportsPage
 from frontend.pages.registration_page import RegistrationPage
 from frontend.pages.resource_access_page import ResourceAccessPage
+from frontend.pages.sessions_page import SessionsPage
 from frontend.pages.sign_in_page import SignInPage
 from endpoints.endpoints import Endpoints
 import config
@@ -26,6 +27,7 @@ _SIDEBAR_NAVIGATION = (
     ("bookings", "Bookings", ":material/event:"),
     ("search", "Find bookings", ":material/search:"),
     ("create", "New booking", ":material/add_circle:"),
+    ("sessions", "Sessions", ":material/groups:"),
     ("manage", "Manage booking", ":material/edit_calendar:"),
     ("access_requests", "Request access", ":material/lock_open:"),
     ("analytics", "Analytics", ":material/insights:"),
@@ -154,6 +156,12 @@ class App:
                 icon=":material/lock_open:",
                 url_path="access-requests",
             )
+        pages["sessions"] = st.Page(
+            lambda: SessionsPage.render(api, user),
+            title="Sessions",
+            icon=":material/groups:",
+            url_path="sessions",
+        )
         pages["manage"] = st.Page(
             lambda: BookingManagePage.render(api, user),
             title="Booking details" if user.role == "Manager" else "Manage booking",
