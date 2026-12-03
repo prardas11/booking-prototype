@@ -44,7 +44,7 @@ class AuthAccess:
     can_view_analytics: bool
     can_export: bool
     can_record_attendance: bool
-    can_view_retention: bool = False
+    can_view_retention: bool
     can_request_special_resource_access: bool
     can_review_special_resource_access: bool
 
