@@ -35,7 +35,7 @@ _V4_TABLES = {
 _V5_TABLES = _V4_TABLES | {"warwick_students", "auth_login_attempts"}
 _V6_TABLES = _V5_TABLES | {"warwick_people"}
 _V7_TABLES = _V6_TABLES | {"special_resource_access"}
-_V9_TABLES = _V7_TABLES | {"special_resource_access_requests"}
+_V9_TABLES = _V7_TABLES | {"retention_notice", "retention_override", "special_resource_access_requests"}
 _CURRENT_TABLES = _V9_TABLES
 _LEGACY_TABLES = {
     "departments",

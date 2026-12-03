@@ -63,6 +63,37 @@ def test_daily_booking_counts(api, users, future_weekday):
     assert api.daily_booking_counts()[future_weekday] == 2
 
 
+def test_retention_flow_through_endpoints(api, app_db, users):
+    from datetime import date, timedelta
+
+    from repositories.booking_repository import BookingRepository
+
+    BookingRepository(app_db).insert_booking(
+        user_id=users["student"].user_id,
+        resource_id=1,
+        booking_date="2025-09-10",
+        start_time="10:00",
+        end_time="11:00",
+        reason="Study",
+    )
+    app_db.commit()
+    today = date(2026, 12, 1)
+
+    assert api.retention_notice_for(users["student"]) is None
+    assert api.run_retention(today).notices_issued == 1
+    notice = api.retention_notice_for(users["student"])
+    assert notice.booking_count == 1
+
+    api.reply_to_retention_notice(users["student"], notice.notice_id, "Agree")
+    summary = api.run_retention(today + timedelta(days=1))
+    assert summary.bookings_deleted == 1
+    assert api.retention_notice_for(users["student"]) is None
+
+
+def test_retention_status_through_endpoints_is_manager_only(api, users):
+    assert api.retention_status(users["manager"]).open_notices == 0
+    with pytest.raises(PermissionDenied):
+        api.retention_status(users["student"])
 def test_session_slots_through_endpoints(api, app_db, users, future_weekday):
     from datetime import timedelta
 

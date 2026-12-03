@@ -6,6 +6,7 @@ with [the architecture](./02_architecture.md). It uses reference tables for
 records in `users`, `resources`, `session_slot`, `bookings`, and
 `booking_resource`; per-student `special_resource_access` and
 `special_resource_access_requests` tables; and a separate `audit_log` for change history.
+`retention_notice` for the 12-month retention review.
 
 ## Entity relationship diagram
 
@@ -53,9 +54,9 @@ erDiagram
         TEXT user_phone "nullable"
         TEXT user_type "Student, Staff or Manager"
         INTEGER course_id FK "nullable"
-        TEXT password_hash "scrypt; NULL for demo accounts"
-        TEXT warwick_person_id FK "nullable, unique"
-        TEXT student_id UK "nullable, registered students"
+        VARCHAR(255) warwick_person_id FK "nullable"
+        TEXT password_hash "nullable for demo accounts"
+        INTEGER is_masked "1 for retention placeholders"
     }
 
     WARWICK_PEOPLE {
@@ -182,11 +183,27 @@ erDiagram
         INTEGER id PK
         INTEGER actor_user_id FK "nullable"
         TEXT action "CREATE, UPDATE, CANCEL, DELETE, APPROVE, REGISTER, LOGIN_FAILED"
-        INTEGER booking_id FK "nullable"
+        INTEGER booking_id FK "nullable after booking deletion"
         TEXT change_summary
         TEXT subject_student_id "nullable"
         TEXT subject_institutional_id "nullable"
-        TEXT changed_at
+        DATETIME changed_at
+    }
+
+    RETENTION_NOTICE {
+        INTEGER notice_id PK
+        INTEGER user_id FK "NULL once settled"
+        DATE cutoff_date
+        DATE notified_on
+        TEXT response "Agree or Opt out, nullable"
+        DATE responded_on
+        TEXT outcome "Deleted or Masked, nullable"
+        DATE processed_on
+        INTEGER bookings_affected
+    }
+
+    RETENTION_OVERRIDE {
+        INTEGER flag PK "1 while a retention run deletes"
     }
 
     SPECIAL_RESOURCE_ACCESS {
@@ -210,6 +227,9 @@ erDiagram
 | `booking_statuses` | Bookings | Lookup of allowed booking lifecycle states (`Booked`, `Cancelled`, `Attended`, `No-show`) | Referenced by `bookings` as `booking_status_id` | Status-transition enforcement, reporting consistency |
 | `resource_closure` | Bookings | Records closure dates globally (`resource_id` NULL) or per resource, with optional reason | Optional link to `resources`; checked by booking and slot triggers and used by `bookings_needing_attention` | Closure enforcement, operational alerts, holiday/maintenance planning |
 | `audit_log` | Governance | Immutable record of booking-related actions and who performed them | Linked to `users` (`actor_user_id`) and optionally `bookings` (`booking_id`) | Traceability, incident review, compliance evidence |
+| `retention_notice` | Governance | One retention notice per person with bookings older than 12 months: cut-off date, their reply, and the outcome. `user_id` is cleared once settled | Optional link to `users` | Retention review, no identifying data after settlement |
+| `retention_override` | Governance | Flag row that lets a retention run delete non-Cancelled bookings inside one transaction | None | Keeps the Cancelled-only delete rule for everyone else |
+| `special_resource_access` | Access control | Lists Students permitted to use resources belonging to special departments | Each row references one `department` and one `users` record; `(department_id, user_id)` is unique | Student create/update permission for special resources; cancellation follows existing permissions |
 
 `user_type` from `users` is constrained to `Student`, `Staff`, or `Manager`; `Manager` is
 the stored value for the Learning Resources Manager role.
@@ -289,6 +309,7 @@ CREATE TABLE users (
     password_hash TEXT,                         -- scrypt hash for registered Warwick accounts
     warwick_person_id TEXT UNIQUE,              -- NULL for seeded demo accounts
     student_id TEXT UNIQUE,                     -- NULL for demo and non-student accounts
+    is_masked INTEGER NOT NULL DEFAULT 0 CHECK (is_masked IN (0, 1)),  -- 1 for retention placeholders
     FOREIGN KEY (department_id)
         REFERENCES department (department_id) ON DELETE RESTRICT,
     FOREIGN KEY (course_id)
@@ -430,15 +451,43 @@ CREATE TABLE special_resource_access (
 
 CREATE TABLE audit_log (
     id INTEGER PRIMARY KEY,
-    actor_user_id INTEGER NOT NULL,
-    action TEXT NOT NULL CHECK (action IN ('CREATE', 'UPDATE', 'CANCEL', 'DELETE', 'APPROVE')),
+    actor_user_id INTEGER,
+    action TEXT NOT NULL CHECK (action IN (
+        'CREATE', 'UPDATE', 'CANCEL', 'DELETE', 'APPROVE', 'REGISTER', 'LOGIN_FAILED'
+    )),
     booking_id INTEGER,
     change_summary TEXT,
+    subject_student_id TEXT,
+    subject_institutional_id TEXT,
     changed_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     FOREIGN KEY (actor_user_id)
         REFERENCES users (user_id) ON DELETE RESTRICT,
     FOREIGN KEY (booking_id)
         REFERENCES bookings (booking_id) ON DELETE SET NULL
+);
+
+CREATE TABLE retention_notice (
+    notice_id INTEGER PRIMARY KEY,
+    user_id INTEGER,
+    cutoff_date TEXT NOT NULL,
+    notified_on TEXT NOT NULL,
+    response TEXT CHECK (response IN ('Agree', 'Opt out')),
+    responded_on TEXT,
+    outcome TEXT CHECK (outcome IN ('Deleted', 'Masked')),
+    processed_on TEXT,
+    bookings_affected INTEGER,
+    CHECK (
+        (outcome IS NULL AND user_id IS NOT NULL AND processed_on IS NULL)
+        OR (outcome IS NOT NULL AND user_id IS NULL AND processed_on IS NOT NULL)
+    ),
+    FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE RESTRICT
+);
+
+CREATE UNIQUE INDEX idx_retention_notice_open_user
+    ON retention_notice (user_id) WHERE outcome IS NULL;
+
+CREATE TABLE retention_override (
+    flag INTEGER PRIMARY KEY CHECK (flag = 1)
 );
 
 CREATE INDEX idx_users_department ON users (department_id);
@@ -483,7 +532,8 @@ Further triggers enforce rules that must hold even for direct SQL access:
 - moving a booking to another resource re-runs the overlap check
   (`booking_resource_no_active_overlap_update`),
 - status changes follow BR-17 to BR-19 (`invalid_status_transition`),
-- only Cancelled bookings can be deleted (`delete_requires_cancelled`),
+- only Cancelled bookings can be deleted (`delete_requires_cancelled`), except
+  during a retention run (see Retention below),
 - and active bookings must fall inside the resource's `open_time`/`close_time`,
   respect `weekday_open`/`weekend_open`, and target an `is_active` resource
   (`resource_closed`). Cancelled bookings are exempt, and changing only a
@@ -571,7 +621,8 @@ Personal or potentially identifying data is held in
 `users.user_phone`, `users.department_id`, and `users.course_id`; bookings link
 these attributes through `bookings.user_id` and may contain personal details in
 `bookings.booking_reason`. `audit_log.actor_user_id` identifies the user or
-staff member who performed an action.
+staff member who performed an action. Identifiable booking and audit data is
+kept for 12 months, then handled by the retention review described below.
 
 Analytics must aggregate without returning institutional IDs, display names,
 email addresses, phone numbers, `user_id`, or `actor_user_id`. Department and
@@ -590,6 +641,23 @@ Schema v5 adds the `warwick_students` roster table, unique nullable
 requires a roster entry marked `current`; the roster's department and course
 codes resolve to the existing `department` and `course` records. The repository's
 default roster is synthetic and must not be used to verify real identities.
+
+## Retention (schema v9)
+
+Schema v9 (`v8_to_v9.sql`) adds `users.is_masked`, `retention_notice` and
+`retention_override`, and changes the `bookings_delete_requires_cancelled`
+trigger so it allows a delete while `retention_override` holds a row. Only the
+retention service sets that row, inside the transaction that deletes, and
+clears it before committing. Rules are BR-40 to BR-44 in
+`05_business_rules.md`.
+
+- A partial unique index allows one open notice per person. A check constraint
+  makes a settled notice carry no `user_id`, so it cannot identify anyone.
+- Masking points the booking's booker, attendee and audit actors at new
+  `is_masked = 1` users that copy only role, department and course. Their IDs
+  are in a reserved `STU9xxxxx` / `STF9xxxxx` / `MGR9xxxxx` range, they have no
+  password, and `UserRepository` hides them from user lists and ID lookups.
+- Audit rows with no booking are deleted once 12 months old.
 
 ## Assumptions
 

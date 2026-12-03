@@ -17,6 +17,7 @@ from features.bookings.booking_service import BookingService
 from features.bookings.reference_service import ReferenceService
 from features.resource_access.access_request_service import AccessRequestService
 from features.bookings.slot_calendar import SlotCalendar
+from features.retention.retention_service import RetentionService
 from features.setup.setup_service import SetupService
 from features.suggestions.availability_finder import AvailabilityFinder
 from features.suggestions.suggestion_service import SuggestionService
@@ -25,6 +26,12 @@ from models.booking import Booking
 from models.booking_requests import BookingFilters, BookingInput, BookingUpdate
 from models.date_range import DateRange
 from models.resource import Resource
+from models.retention import (
+    RetentionChoice,
+    RetentionNotice,
+    RetentionRunSummary,
+    RetentionStatus,
+)
 from models.resource_access import SpecialResourceAccessOption, SpecialResourceAccessRequest
 from models.session_slot import SessionSlot
 from models.user import User
@@ -37,6 +44,7 @@ class AuthAccess:
     can_view_analytics: bool
     can_export: bool
     can_record_attendance: bool
+    can_view_retention: bool = False
     can_request_special_resource_access: bool
     can_review_special_resource_access: bool
 
@@ -63,6 +71,7 @@ class Endpoints:
         self._suggestions = SuggestionService(self._connection)
         self._availability = AvailabilityFinder(self._connection)
         self._analytics = AnalyticsService(self._connection)
+        self._retention = RetentionService(self._connection)
 
     def __enter__(self) -> "Endpoints":
         return self
@@ -110,6 +119,7 @@ class Endpoints:
             can_view_analytics=PermissionPolicy.can_view_analytics(user),
             can_export=PermissionPolicy.can_export(user),
             can_record_attendance=PermissionPolicy.can_record_attendance(user),
+            can_view_retention=PermissionPolicy.can_view_retention(user),
             can_request_special_resource_access=(
                 PermissionPolicy.can_request_special_resource_access(user)
             ),
@@ -279,3 +289,22 @@ class Endpoints:
         from features.analytics.analytics_service import EXPORT_COLUMNS
 
         return EXPORT_COLUMNS
+
+    # --------------------------------------------------------- retention
+
+    def retention_notice_for(self, user: User) -> RetentionNotice | None:
+        """The user's open retention notice, if their bookings are due for review."""
+        return self._retention.pending_notice(user)
+
+    def reply_to_retention_notice(
+        self, user: User, notice_id: int, choice: RetentionChoice
+    ) -> RetentionNotice:
+        return self._retention.respond(user, notice_id, choice)
+
+    def retention_status(self, user: User, today: date | None = None) -> RetentionStatus:
+        """Counts of open and settled retention notices (Manager only)."""
+        return self._retention.status(user, today)
+
+    def run_retention(self, today: date | None = None) -> RetentionRunSummary:
+        """Scheduled system action: apply due notices, then issue new ones. Not a user action."""
+        return self._retention.run(today)

@@ -14,6 +14,7 @@ These rules define the expected behavior that the pytest suite should verify.
 | BR-05 | Delete | Not allowed | Cancelled bookings only | Not allowed |
 | BR-06 | Run analytics | Not allowed | Not allowed | Allowed |
 | BR-07 | Export | Not allowed | Not allowed | Allowed |
+| BR-45 | View retention status | Not allowed | Not allowed | Allowed (counts only) |
 
 ## Validation
 
@@ -73,6 +74,23 @@ Biology-related students in this prototype are represented under the existing He
 ## Audit
 
 - **BR-25:** Every successful create, update, cancel, or delete action must write an audit_log row identifying the actor, action, and affected booking.
+
+## Retention
+
+- **BR-40:** A booking becomes due for retention review 12 months after its booking date. The user it belongs to (and, for a booking made for someone else, the person it is for) is sent a retention notice that their data will be deleted. The notice is simulated: it is recorded with its date, not emailed.
+- **BR-41:** If the user agrees, their due booking records are deleted.
+- **BR-42:** If the user opts out, their due booking records are kept and irreversibly masked: no institutional ID, display name, email, phone or `user_id` link to a person remains. Department, course, resource, date, time and status are kept so analytics still work.
+- **BR-43:** If the user does not reply within 30 days of the notice, the default applies and the records are deleted, as if they had agreed.
+- **BR-44:** `audit_log` rows linked to a booking follow that booking's outcome (deleted with it, or masked so `actor_user_id` no longer identifies a person). Audit rows linked to no booking (for example the record of a Staff delete, registrations and failed logins) are deleted once they are 12 months old, whatever the user replied. Retention deletion and masking are system actions that are exempt from BR-05, and they are recorded without personal identifiers.
+- **BR-45:** The Learning Resources Manager can see the retention status: counts of people due, open notices by reply, notices ready to process, and settled bookings deleted or masked. It shows no names, IDs or booking details, and is read-only. Students and Staff cannot see it, and no role can start a run from the app.
+
+Implementation notes for BR-40 to BR-44:
+
+- "Their records" means the bookings made for the person (the attendee, BR-36). Their account is not deleted.
+- Masking replaces the booker, the attendee and every audit actor on the booking with fresh placeholder accounts (`users.is_masked = 1`, role, department and course kept, ID in a reserved `…9xxxxx` range). Each booking gets its own placeholders, so masked bookings cannot be linked to each other or back to a person. The reason becomes "Masked".
+- Deleting removes the booking, its resource row and its audit rows. This needs an override of the Cancelled-only delete trigger (BR-05), held in `retention_override` for the length of one transaction.
+- A settled notice keeps its dates, reply, outcome and booking count but no `user_id`.
+- Seeded data from 2025 is already past 12 months, so a run would notify every seeded user and delete all bookings 30 days later.
 
 ## Analytics and privacy
 

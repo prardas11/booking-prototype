@@ -119,6 +119,16 @@ uses 3,000 bookings and reports both times, but deliberately set no time limit,
 because timings vary between machines. Re-run the benchmark when analytics
 functions change.
 
+## Retention
+
+Bookings older than 12 months are reviewed (BR-40 to BR-44). Run one pass with:
+
+```text
+cd src && python -m features.retention.retention_service --db ../data/bookings.db
+```
+
+It deletes or masks every notice that has been answered or has gone 30 days without a reply, also deletes audit rows with no booking that are over 12 months old, then notifies anyone newly due. Users answer on the Home page, and the Learning Resources Manager can watch progress (counts only) on the **Data retention** page. It never runs automatically, and on the seeded 2025 data it would eventually delete every booking, so point it at a copy.
+
 ## Run the tests
 
 ```text

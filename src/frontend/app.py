@@ -13,6 +13,7 @@ from frontend.pages.booking_search_page import BookingSearchPage
 from frontend.pages.home_page import HomePage
 from frontend.pages.reports_page import ReportsPage
 from frontend.pages.registration_page import RegistrationPage
+from frontend.pages.retention_page import RetentionPage
 from frontend.pages.resource_access_page import ResourceAccessPage
 from frontend.pages.sessions_page import SessionsPage
 from frontend.pages.sign_in_page import SignInPage
@@ -32,6 +33,7 @@ _SIDEBAR_NAVIGATION = (
     ("access_requests", "Request access", ":material/lock_open:"),
     ("analytics", "Analytics", ":material/insights:"),
     ("reports", "Reports", ":material/description:"),
+    ("retention", "Data retention", ":material/inventory_2:"),
 )
 
 
@@ -181,6 +183,13 @@ class App:
                 title="Reports",
                 icon=":material/description:",
                 url_path="reports",
+            )
+        if access.can_view_retention:
+            pages["retention"] = st.Page(
+                lambda: RetentionPage.render(api, user),
+                title="Data retention",
+                icon=":material/inventory_2:",
+                url_path="data-retention",
             )
         return pages
 
