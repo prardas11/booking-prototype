@@ -114,9 +114,9 @@ def test_manage_page_renders_for_each_role(app_db, users, future_weekday, tmp_pa
         app_code = f"""
 from pathlib import Path
 from endpoints.endpoints import Endpoints
+from features.auth.auth_service import AuthService
 from frontend.pages.booking_manage_page import BookingManagePage
 api = Endpoints(Path({str(db_path)!r}))
-from features.auth.auth_service import AuthService
 user = AuthService(api._connection).find_user({code!r})
 BookingManagePage.render(api, user)
 api.close()
@@ -146,9 +146,10 @@ def test_session_place_shows_the_session_panel(
     app_code = f"""
 from pathlib import Path
 from endpoints.endpoints import Endpoints
+from features.auth.auth_service import AuthService
 from frontend.pages.booking_manage_page import BookingManagePage
 api = Endpoints(Path({str(db_path)!r}))
-user = api.current_user("STU000001")
+user = AuthService(api._connection).find_user("STU000001")
 BookingManagePage.render(api, user)
 api.close()
 """

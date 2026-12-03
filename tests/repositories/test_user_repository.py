@@ -14,6 +14,7 @@ def _mask_the_students_booking(app_db, users):
         start_time="10:00",
         end_time="11:00",
         reason="Study",
+        booking_code="100001",
     )
     app_db.commit()
     service = RetentionService(app_db)
@@ -37,9 +38,11 @@ def test_demo_sign_in_never_resolves_a_masked_placeholder(app_db, users):
     masked_id = _mask_the_students_booking(app_db, users)
     auth = AuthService(app_db)
 
-    assert auth.authenticate_demo(masked_id) is None
-    assert auth.authenticate_demo(masked_id.lower()) is None
-    assert auth.authenticate_demo("STU000001") == users["student"]
+    assert auth.find_user(masked_id) is None
+    assert auth.find_user(masked_id.lower()) is None
+    assert auth.find_user("STU000001") == users["student"]
+    assert UserRepository(app_db).fetch_demo_user(masked_id) is None
+    assert UserRepository(app_db).fetch_demo_user("STU000001") == users["student"]
 
 
 def test_real_users_are_still_found_after_masking(app_db, users):

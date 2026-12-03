@@ -23,9 +23,10 @@ def test_booking_selector_switches_restricted_lab_to_access_request_ui(
     app_code = f"""
 from pathlib import Path
 from endpoints.endpoints import Endpoints
+from features.auth.auth_service import AuthService
 from frontend.pages.booking_create_page import BookingCreatePage
 api = Endpoints(Path({str(db_path)!r}))
-user = api.current_user("STU000001")
+user = AuthService(api._connection).find_user("STU000001")
 BookingCreatePage.render(api, user)
 api.close()
 """
@@ -80,9 +81,10 @@ def test_staff_access_request_page_approves_and_grants_access(app_db, users, tmp
     app_code = f"""
 from pathlib import Path
 from endpoints.endpoints import Endpoints
+from features.auth.auth_service import AuthService
 from frontend.pages.resource_access_page import ResourceAccessPage
 api = Endpoints(Path({str(db_path)!r}))
-user = api.current_user("STF000001")
+user = AuthService(api._connection).find_user("STF000001")
 ResourceAccessPage.render(api, user)
 api.close()
 """
