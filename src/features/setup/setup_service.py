@@ -17,7 +17,11 @@ class SetupService:
         return Database(self.db_path).connect()
 
     def ensure_database(self, student_dataset_path: Path) -> None:
-        """Prepare the current schema and load the configured Warwick directory once."""
+        """Prepare the current schema and load the configured Warwick directory once.
+
+        Every call also tops up the upcoming session slots, so there are always
+        sessions to book whatever today's date is.
+        """
         if not self.db_path.exists():
             Seeder.seed_database(self.db_path)
         dataset_path = Path(student_dataset_path)
@@ -38,5 +42,6 @@ class SetupService:
             users = UserRepository(connection)
             if users.count_warwick_people() == 0 or users.count_warwick_nonstudents() == 0:
                 Seeder.load_warwick_people(connection, dataset_path)
+            Seeder.add_upcoming_session_slots(connection)
         finally:
             connection.close()

@@ -26,6 +26,7 @@ class BookingSearchPage:
                 "Time": f"{Ui.format_time(booking.start_time)}–{Ui.format_time(booking.end_time)}",
                 "Resource": booking.resource_name,
                 "Type": booking.resource_type,
+                "Kind": "Session place" if booking.slot_id else "Individual",
                 "Status": booking.status,
             }
             if show_people:

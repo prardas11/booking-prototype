@@ -1,6 +1,7 @@
 """Resource and closure queries."""
 
 from models.date_range import DateRange
+from models.resource_access import SpecialResourceAccessOption
 from models.resource import Resource
 from repositories.database import Connection
 
@@ -52,7 +53,7 @@ class ResourceRepository:
         ]
 
     def insert_special_resource_access(self, department_id: int, user_id: int) -> None:
-        """Grant a user access to resources in a special department."""
+        """Grant a user's access to special resources in a department."""
         self.connection.execute(
             """
             INSERT INTO special_resource_access (department_id, user_id)
@@ -62,7 +63,7 @@ class ResourceRepository:
         )
 
     def delete_special_resource_access(self, department_id: int, user_id: int) -> None:
-        """Revoke a user's access to resources in a special department."""
+        """Revoke a user's access to special resources in a department."""
         self.connection.execute(
             """
             DELETE FROM special_resource_access
@@ -89,7 +90,7 @@ class ResourceRepository:
         )
 
     def student_has_access(self, user_id: int, resource_id: int) -> bool:
-        """Return whether a user is listed for this resource's department."""
+        """Return whether this user's internal ID is listed for the resource department."""
         return bool(
             self.connection.execute(
                 """
@@ -104,4 +105,91 @@ class ResourceRepository:
                 """,
                 (resource_id, user_id),
             ).fetchone()[0]
+        )
+
+    def special_resource_department_names(self) -> set[str]:
+        return {
+            row["department_name"]
+            for row in self.connection.execute(
+                """
+                SELECT DISTINCT department.department_name
+                FROM special_resource_access access
+                JOIN department ON department.department_id = access.department_id
+                """
+            )
+        }
+
+    def student_special_access_department_names(self, user_id: int) -> set[str]:
+        return {
+            row["department_name"]
+            for row in self.connection.execute(
+                """
+                SELECT department.department_name
+                FROM special_resource_access access
+                JOIN department ON department.department_id = access.department_id
+                WHERE access.user_id = ?
+                """,
+                (user_id,),
+            )
+        }
+
+    def special_resource_access_options(
+        self, *, active_only: bool = True
+    ) -> list[SpecialResourceAccessOption]:
+        active_filter = "AND resource.is_active = 1" if active_only else ""
+        rows = self.connection.execute(
+            f"""
+            SELECT DISTINCT department.department_id, department.department_name, resource.name,
+                   resource.resource_id
+            FROM special_resource_access access
+            JOIN department ON department.department_id = access.department_id
+            JOIN resources resource ON resource.department_id = department.department_id
+            WHERE 1 = 1 {active_filter}
+            ORDER BY department.department_name, resource.resource_id
+            """
+        ).fetchall()
+        options: dict[int, tuple[str, list[str]]] = {}
+        for row in rows:
+            department_id = row["department_id"]
+            if department_id not in options:
+                options[department_id] = (row["department_name"], [])
+            options[department_id][1].append(row["name"])
+        return [
+            SpecialResourceAccessOption(department_id, name, tuple(resource_names))
+            for department_id, (name, resource_names) in options.items()
+        ]
+
+    def department_has_special_resources(self, department_id: int) -> bool:
+        return bool(
+            self.connection.execute(
+                """
+                SELECT EXISTS (
+                    SELECT 1 FROM special_resource_access WHERE department_id = ?
+                )
+                """,
+                (department_id,),
+            ).fetchone()[0]
+        )
+
+    def student_has_department_access(self, user_id: int, department_id: int) -> bool:
+        return bool(
+            self.connection.execute(
+                """
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM special_resource_access
+                    WHERE department_id = ? AND user_id = ?
+                )
+                """,
+                (department_id, user_id),
+            ).fetchone()[0]
+        )
+
+    def grant_special_resource_access(self, department_id: int, user_id: int) -> None:
+        self.connection.execute(
+            """
+            INSERT OR IGNORE INTO special_resource_access (department_id, user_id)
+            VALUES (?, ?)
+            """,
+            (department_id, user_id),
         )
