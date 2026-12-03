@@ -42,7 +42,7 @@ streamlit run src/frontend/app.py
 
 The app uses a Warwick-inspired purple theme configured in `.streamlit/config.toml`.
 
-On first launch the application seeds synthetic departments, courses, resources and demo users, migrates the database to schema version 6, and loads the Warwick directory. Active Students, Staff and Managers can create accounts only when their seven-digit university ID and `@warwick.ac.uk` email match a directory record. The role is assigned from that trusted record, never selected by the registrant. Users set a new password of at least 12 characters; passwords are stored as salted `hashlib.scrypt` hashes. Five failed sign-ins for an ID trigger a five-minute lockout.
+On first launch the application seeds synthetic departments, courses, resources and demo users, migrates the database to schema version 9, and loads the Warwick directory. Active Students, Staff and Managers can create accounts only when their seven-digit university ID and `@warwick.ac.uk` email match a directory record. The role is assigned from that trusted record, never selected by the registrant. Users set a new password of at least 12 characters; passwords are stored as salted `hashlib.scrypt` hashes. Five failed sign-ins for an ID trigger a five-minute lockout.
 
 The **Demo accounts** expander keeps the synthetic Student, Staff and Manager accounts available for demonstrations. These are explicitly demo accounts: seeded role-prefixed IDs are not Warwick IDs and do not authenticate with passwords.
 
