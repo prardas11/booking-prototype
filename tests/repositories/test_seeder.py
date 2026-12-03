@@ -41,10 +41,10 @@ def test_same_seed_generates_identical_counts_and_records(tmp_path):
             == _counts(second)
             == {
                 "department": 10,
-                "course": 8,
+                "course": 11,
                 "resource_type": 5,
-                "locations": 16,
-                "resources": 16,
+                "locations": 14,
+                "resources": 14,
                 "session_slot": 240,
                 "users": 200,
                 "bookings": 3000,
@@ -79,7 +79,7 @@ def test_same_seed_generates_identical_counts_and_records(tmp_path):
         second.close()
 
 
-def test_br37_seed_includes_bio_labs_access_and_an_unlisted_student(tmp_path):
+def test_br37_seed_includes_bio_lab_access_and_an_unlisted_student(tmp_path):
     connection = _seed_database(tmp_path / "special-access.db")
     try:
         assert connection.execute(
@@ -87,17 +87,25 @@ def test_br37_seed_includes_bio_labs_access_and_an_unlisted_student(tmp_path):
             SELECT COUNT(*)
             FROM special_resource_access access
             JOIN department department ON department.department_id = access.department_id
-            WHERE department.department_name = 'Bio labs'
+            WHERE department.department_name = 'Biology labs'
             """
-        ).fetchone()[0] == 30
+        ).fetchone()[0] == connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM users student
+            JOIN department department ON department.department_id = student.department_id
+            WHERE student.user_type = 'Student'
+              AND department.department_name = 'Health and Life Sciences'
+            """
+        ).fetchone()[0]
         assert connection.execute(
             """
             SELECT COUNT(*)
             FROM resources resource
             JOIN department department ON department.department_id = resource.department_id
-            WHERE department.department_name = 'Bio labs'
+            WHERE department.department_name = 'Biology labs'
             """
-        ).fetchone()[0] == 1
+        ).fetchone()[0] == 2
         assert connection.execute(
             """
             SELECT COUNT(*)
@@ -110,6 +118,19 @@ def test_br37_seed_includes_bio_labs_access_and_an_unlisted_student(tmp_path):
               )
             """
         ).fetchone()[0] > 0
+        student_five = connection.execute(
+            """
+            SELECT student.user_id, department.department_name
+            FROM users student
+            JOIN department ON department.department_id = student.department_id
+            WHERE student.user_institutional_id = 'STU000005'
+            """
+        ).fetchone()
+        assert student_five["department_name"] == "Business and Management"
+        assert connection.execute(
+            "SELECT COUNT(*) FROM special_resource_access WHERE user_id = ?",
+            (student_five["user_id"],),
+        ).fetchone()[0] == 0
         assert connection.execute("SELECT COUNT(*) FROM bookings").fetchone()[0] == 3000
         assert connection.execute(
             """
@@ -147,17 +168,17 @@ def test_fr23_seeded_study_rooms_are_undepartmentalised_and_labs_are_departmenta
             """
         ).fetchall()
         assert len(lab_departments) == 3
-        assert all(row["department_name"] == "Computing labs" for row in lab_departments)
+        assert all(row["department_name"] == "Engineering" for row in lab_departments)
 
         special_resource = connection.execute(
             """
             SELECT department.department_name
             FROM resources resource
             JOIN department department ON department.department_id = resource.department_id
-            WHERE resource.name = 'Bio Lab 1'
+            WHERE resource.name = 'Biology Lab 1'
             """
         ).fetchone()
-        assert special_resource["department_name"] == "Bio labs"
+        assert special_resource["department_name"] == "Biology labs"
         assert connection.execute("SELECT COUNT(*) FROM bookings").fetchone()[0] == 3000
         assert connection.execute(
             """
@@ -277,6 +298,132 @@ def test_seeded_ids_follow_the_agreed_role_formats(tmp_path):
         assert all(re.fullmatch(r"STU\d{6}", value) for value in ids_by_role["Student"])
         assert all(re.fullmatch(r"STF\d{6}", value) for value in ids_by_role["Staff"])
         assert all(re.fullmatch(r"MGR\d{6}", value) for value in ids_by_role["Manager"])
+    finally:
+        connection.close()
+
+
+def test_br37_seed_has_department_scoped_access_and_two_bio_lab_resources(tmp_path):
+    connection = _seed_database(tmp_path / "special-resources.db")
+    try:
+        access_rows = {
+            (row["resource_department"], row["student_department"])
+            for row in connection.execute(
+                """
+                SELECT DISTINCT resource_department.department_name AS resource_department,
+                       student_department.department_name AS student_department
+                FROM special_resource_access access
+                JOIN department resource_department
+                  ON resource_department.department_id = access.department_id
+                JOIN users student ON student.user_id = access.user_id
+                JOIN department student_department
+                  ON student_department.department_id = student.department_id
+                """
+            )
+        }
+        assert access_rows == {
+            ("Engineering", "Mathematics"),
+            ("Engineering", "Physics"),
+            ("Engineering", "Engineering"),
+            ("Engineering", "Health and Life Sciences"),
+            ("Biology labs", "Health and Life Sciences"),
+        }
+        for resource_department, student_department in access_rows:
+            assert connection.execute(
+                """
+                SELECT COUNT(*)
+                FROM special_resource_access access
+                JOIN department resource_department
+                  ON resource_department.department_id = access.department_id
+                JOIN users student ON student.user_id = access.user_id
+                JOIN department student_department
+                  ON student_department.department_id = student.department_id
+                WHERE resource_department.department_name = ?
+                  AND student_department.department_name = ?
+                  AND student.user_type = 'Student'
+                """,
+                (resource_department, student_department),
+            ).fetchone()[0] > 0
+        assert connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM special_resource_access access
+            JOIN users student ON student.user_id = access.user_id
+            JOIN department department ON department.department_id = student.department_id
+            WHERE department.department_name IN (
+                'Business and Management', 'Computer Science', 'Arts and Humanities',
+                'Social Sciences'
+            )
+            """
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM resources
+            WHERE name LIKE 'Study Room%' AND department_id IS NULL
+            """
+        ).fetchone()[0] == 3
+        assert connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM resources resource
+            JOIN department department ON department.department_id = resource.department_id
+            JOIN resource_type type ON type.resource_type_id = resource.resource_type_id
+            WHERE department.department_name = 'Engineering'
+              AND type.resource_type_name = 'Computer Lab'
+            """
+        ).fetchone()[0] == 3
+        assert connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM resources resource
+            JOIN department department ON department.department_id = resource.department_id
+            JOIN resource_type type ON type.resource_type_id = resource.resource_type_id
+            WHERE department.department_name = 'Biology labs'
+              AND type.resource_type_name = 'Specialist Equipment'
+              AND resource.name LIKE 'Biology Lab %'
+            """
+        ).fetchone()[0] == 2
+        assert connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM resources resource
+            JOIN department department ON department.department_id = resource.department_id
+            JOIN resource_type type ON type.resource_type_id = resource.resource_type_id
+            WHERE department.department_name = 'Biology labs'
+              AND type.resource_type_name = 'Computer Lab'
+            """
+        ).fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM bookings").fetchone()[0] == 3000
+        assert connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM bookings booking
+            JOIN booking_statuses status
+              ON status.booking_status_id = booking.booking_status_id
+            WHERE status.booking_status_text = 'Cancelled'
+            """
+        ).fetchone()[0] == 300
+        assert connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM bookings booking
+            JOIN users booker ON booker.user_id = booking.user_id
+            JOIN booking_resource booked_resource ON booked_resource.booking_id = booking.booking_id
+            JOIN resources resource ON resource.resource_id = booked_resource.resource_id
+            WHERE booker.user_type = 'Student'
+              AND EXISTS (
+                  SELECT 1
+                  FROM special_resource_access any_access
+                  WHERE any_access.department_id = resource.department_id
+              )
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM special_resource_access access
+                  WHERE access.department_id = resource.department_id
+                    AND access.user_id = booker.user_id
+              )
+            """
+        ).fetchone()[0] == 0
     finally:
         connection.close()
 
@@ -432,26 +579,43 @@ def test_course_slots_are_exclusive_and_proxy_bookings_are_staff_made(tmp_path):
         connection.close()
 
 
-def test_seed_lists_different_students_for_each_special_department(tmp_path):
+def test_seed_lists_students_according_to_the_access_matrix(tmp_path):
     connection = _seed_database(tmp_path / "special-departments.db")
     try:
-        listed = {
-            row["department_name"]: row["students"]
+        access_pairs = {
+            (row["resource_department"], row["student_department"])
             for row in connection.execute(
                 """
-                SELECT department.department_name, COUNT(*) AS students
+                SELECT DISTINCT resource_department.department_name AS resource_department,
+                       student_department.department_name AS student_department
                 FROM special_resource_access access
-                JOIN department department ON department.department_id = access.department_id
-                GROUP BY department.department_name
+                JOIN department resource_department
+                  ON resource_department.department_id = access.department_id
+                JOIN users student ON student.user_id = access.user_id
+                JOIN department student_department
+                  ON student_department.department_id = student.department_id
                 """
             )
         }
-        assert listed == {
-            "Computing labs": 40, "Bio labs": 30, "Chemistry labs": 25, "Physics labs": 12
+        assert access_pairs == {
+            ("Engineering", "Mathematics"),
+            ("Engineering", "Physics"),
+            ("Engineering", "Engineering"),
+            ("Engineering", "Health and Life Sciences"),
+            ("Biology labs", "Health and Life Sciences"),
         }
         assert connection.execute(
-            "SELECT COUNT(DISTINCT user_id) FROM special_resource_access"
-        ).fetchone()[0] == 107
+            """
+            SELECT COUNT(*)
+            FROM special_resource_access access
+            JOIN users student ON student.user_id = access.user_id
+            JOIN department department ON department.department_id = student.department_id
+            WHERE department.department_name IN (
+                'Business and Management', 'Applied Sciences', 'Arts and Humanities',
+                'Computer Science', 'Social Sciences'
+            )
+            """
+        ).fetchone()[0] == 0
     finally:
         connection.close()
 

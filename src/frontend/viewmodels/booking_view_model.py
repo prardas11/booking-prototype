@@ -8,6 +8,7 @@ from endpoints.endpoints import Endpoints
 from models.booking import Booking
 from models.booking_requests import BookingFilters, BookingInput, BookingUpdate
 from models.resource import Resource
+from models.resource_access import SpecialResourceAccessOption, SpecialResourceAccessRequest
 from models.session_slot import SessionSlot
 from models.user import User
 
@@ -60,6 +61,21 @@ class BookingViewModel:
 
     def resources(self, *, active_only: bool = False) -> list[Resource]:
         return self.api.resources(active_only=active_only)
+
+    def bookable_resources(
+        self, user: User, *, active_only: bool = False
+    ) -> list[Resource]:
+        return self.api.bookable_resources(user, active_only=active_only)
+
+    def restricted_resource_access_options(
+        self, user: User
+    ) -> list[SpecialResourceAccessOption]:
+        return self.api.restricted_resource_access_options(user)
+
+    def request_special_resource_access(
+        self, user: User, department_id: int
+    ) -> SpecialResourceAccessRequest:
+        return self.api.request_special_resource_access(user, department_id)
 
     def students(self) -> list[User]:
         return self.api.students()

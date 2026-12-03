@@ -12,6 +12,7 @@ from models.booking_requests import BookingInput, BookingUpdate
 from models.errors import (
     BookingError,
     BookingMoveConflict,
+    PermissionDenied,
     RepositoryIntegrityError,
     ValidationError,
 )
@@ -44,6 +45,9 @@ _TRIGGER_MESSAGES = {
     "slot_duplicate_attendee": "That person already has a place in this session.",
     "booked_for_requires_staff": "Only Staff can make a booking for someone else.",
     "course_booking_requires_staff": "Only Staff can make course bookings.",
+    "special_resource_access_required": (
+        "Students must be listed for this department to book its resources."
+    ),
 }
 
 
@@ -113,7 +117,6 @@ class BookingService:
             day_kind = "weekends" if weekend else "weekdays"
             return [f"{resource.name} is not open on {day_kind}. Choose another date."]
         return []
-
     def _slot_for_booking(self, data: BookingInput) -> SessionSlot:
         """The requested slot. Its resource, date and times cannot be overridden (BR-32)."""
         slot = self.slots.fetch_session_slot(data.slot_id)

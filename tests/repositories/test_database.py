@@ -516,25 +516,31 @@ def test_v5_to_v6_migration_preserves_demo_and_registered_accounts():
     connection.close()
 
 
-def test_br37_v6_to_v7_migration_preserves_rows_and_is_safe_to_rerun(connection):
+def test_v6_to_v9_migrations_preserve_rows_and_allow_null_resource_department(connection):
     user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
     _insert_booking(connection, user_id, resource_id, status_id, "09:00", "10:00")
     connection.commit()
 
+    before = connection.execute(
+        """
+        SELECT resource_id, location_id, resource_type_id, department_id, name,
+               is_active, capacity, weekday_open, weekend_open, open_time, close_time
+        FROM resources ORDER BY resource_id
+        """
+    ).fetchall()
     connection.execute("DROP TRIGGER IF EXISTS special_resource_access_requires_student")
-    connection.execute("DROP TRIGGER IF EXISTS special_resource_access_requires_student_update")
+    connection.execute(
+        "DROP TRIGGER IF EXISTS special_resource_access_requires_student_update"
+    )
     connection.execute("DROP TABLE IF EXISTS special_resource_access")
+    connection.execute("DROP TABLE IF EXISTS special_resource_access_requests")
+    connection.execute("DROP INDEX idx_bookings_booking_code")
+    connection.execute("ALTER TABLE bookings DROP COLUMN booking_code")
     connection.execute("PRAGMA user_version = 6")
     connection.commit()
 
     database = Database(Path(":memory:"))
     assert database.migrate(connection) is True
-
-    migration_path = (
-        Path(__file__).parents[2] / "src" / "repositories" / "migrations" / "v6_to_v7.sql"
-    )
-    connection.executescript(migration_path.read_text(encoding="utf-8"))
-
     assert connection.execute("PRAGMA user_version").fetchone()[0] == 7
     assert connection.execute("SELECT COUNT(*) FROM bookings").fetchone()[0] == 1
     assert connection.execute("SELECT COUNT(*) FROM booking_resource").fetchone()[0] == 1
@@ -552,6 +558,17 @@ def test_br37_v6_to_v7_migration_preserves_rows_and_is_safe_to_rerun(connection)
     assert connection.execute(
         """
         SELECT COUNT(*)
+        FROM pragma_foreign_key_list('special_resource_access')
+        """
+    ).fetchone()[0] == 2
+    migration_v6_path = (
+        Path(__file__).parents[2] / "src" / "repositories" / "migrations" / "v6_to_v7.sql"
+    )
+    connection.executescript(migration_v6_path.read_text(encoding="utf-8"))
+    assert connection.execute("PRAGMA user_version").fetchone()[0] == 7
+    assert connection.execute(
+        """
+        SELECT COUNT(*)
         FROM sqlite_master
         WHERE type = 'view'
           AND name IN (
@@ -560,37 +577,21 @@ def test_br37_v6_to_v7_migration_preserves_rows_and_is_safe_to_rerun(connection)
           )
         """
     ).fetchone()[0] == 6
-    assert connection.execute(
-        """
-        SELECT COUNT(*)
-        FROM pragma_foreign_key_list('special_resource_access')
-        """
-    ).fetchone()[0] == 2
     Database.check_foreign_keys(connection)
 
-
-def test_br37_v7_to_v8_allows_undepartmentalised_resources_and_is_safe_to_rerun(connection):
-    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
-    _insert_booking(connection, user_id, resource_id, status_id, "09:00", "10:00")
-    connection.commit()
-    before = connection.execute(
-        """
-        SELECT resource_id, location_id, resource_type_id, department_id, name,
-               is_active, capacity, weekday_open, weekend_open, open_time, close_time
-        FROM resources ORDER BY resource_id
-        """
-    ).fetchall()
-    connection.execute("PRAGMA user_version = 7")
-    connection.commit()
-
-    database = Database(Path(":memory:"))
     assert database.migrate(connection) is True
+    assert connection.execute("PRAGMA user_version").fetchone()[0] == 8
+    assert database.migrate(connection) is True
+    assert connection.execute("PRAGMA user_version").fetchone()[0] == 9
+    assert database.migrate(connection) is False
+
     migration_path = (
         Path(__file__).parents[2] / "src" / "repositories" / "migrations" / "v7_to_v8.sql"
     )
     migration_sql = migration_path.read_text(encoding="utf-8")
+    # Reapplying the migration must preserve its rows and the rebuilt schema.
     connection.executescript(migration_sql)
-
+    connection.executescript(migration_sql)
     after = connection.execute(
         """
         SELECT resource_id, location_id, resource_type_id, department_id, name,
@@ -602,6 +603,12 @@ def test_br37_v7_to_v8_allows_undepartmentalised_resources_and_is_safe_to_rerun(
     assert connection.execute("PRAGMA user_version").fetchone()[0] == 8
     assert connection.execute("SELECT COUNT(*) FROM bookings").fetchone()[0] == 1
     assert connection.execute("SELECT COUNT(*) FROM booking_resource").fetchone()[0] == 1
+    department_column = next(
+        row
+        for row in connection.execute("PRAGMA table_info(resources)")
+        if row[1] == "department_id"
+    )
+    assert department_column[3] == 0
 
     connection.execute(
         """
@@ -609,20 +616,17 @@ def test_br37_v7_to_v8_allows_undepartmentalised_resources_and_is_safe_to_rerun(
         VALUES ('Main Library', 'Room', 1, 'L102', 1)
         """
     )
-    location_id = connection.execute(
-        "SELECT location_id FROM locations WHERE room_num = 'L102'"
-    ).fetchone()[0]
-    resource_type_id = connection.execute(
-        "SELECT resource_type_id FROM resource_type WHERE resource_type_name = 'Study Room'"
-    ).fetchone()[0]
     connection.execute(
         """
         INSERT INTO resources (
             location_id, resource_type_id, department_id, name, capacity, open_time, close_time
         )
-        VALUES (?, ?, NULL, 'Unassigned Study Room', 4, '09:00', '18:00')
-        """,
-        (location_id, resource_type_id),
+        VALUES (
+            (SELECT location_id FROM locations WHERE room_num = 'L102'),
+            (SELECT resource_type_id FROM resource_type WHERE resource_type_name = 'Study Room'),
+            NULL, 'Unassigned Study Room', 4, '09:00', '18:00'
+        )
+        """
     )
     assert connection.execute(
         "SELECT department_id FROM resources WHERE name = 'Unassigned Study Room'"
@@ -1532,6 +1536,53 @@ def test_deleting_a_cancelled_booking_still_cascades_its_resources(connection):
     connection.execute("DELETE FROM bookings WHERE booking_id = ?", (booking_id,))
 
     assert connection.execute("SELECT COUNT(*) FROM booking_resource").fetchone()[0] == 0
+
+
+def test_v8_to_v9_migration_creates_access_requests_idempotently(connection):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    _insert_booking(connection, user_id, resource_id, status_id, "09:00", "10:00")
+    connection.commit()
+    connection.executescript(
+        """
+        DROP TABLE IF EXISTS special_resource_access_requests;
+        DROP INDEX idx_bookings_booking_code;
+        ALTER TABLE bookings DROP COLUMN booking_code;
+        PRAGMA user_version = 8;
+        """
+    )
+
+    database = Database(Path(":memory:"))
+    assert database.migrate(connection) is True
+    assert connection.execute("PRAGMA user_version").fetchone()[0] == 9
+    assert connection.execute(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' "
+        "AND name = 'special_resource_access_requests'"
+    ).fetchone()[0] == 1
+    assert connection.execute(
+        "SELECT COUNT(*) FROM pragma_foreign_key_list('special_resource_access_requests')"
+    ).fetchone()[0] == 3
+    codes = [
+        row[0]
+        for row in connection.execute("SELECT booking_code FROM bookings")
+    ]
+    assert len(codes) == 1 and len(codes[0]) == 6 and codes[0].isdigit()
+    connection.execute(
+        """
+        INSERT INTO special_resource_access_requests (department_id, user_id)
+        VALUES (
+            (SELECT department_id FROM users WHERE user_id = ?),
+            ?
+        )
+        """,
+        (user_id, user_id),
+    )
+
+    assert connection.execute("PRAGMA user_version").fetchone()[0] == 9
+    assert connection.execute("SELECT COUNT(*) FROM special_resource_access_requests").fetchone()[0] == 1
+    assert connection.execute("SELECT COUNT(*) FROM bookings").fetchone()[0] == 1
+    assert connection.execute("SELECT COUNT(*) FROM booking_resource").fetchone()[0] == 1
+    assert database.migrate(connection) is False
+    Database.check_foreign_keys(connection)
 
 
 def test_bookings_without_resource_view_lists_orphans(connection):

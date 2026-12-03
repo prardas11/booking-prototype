@@ -24,19 +24,14 @@ DEPARTMENTS = (
     "Applied Sciences",
     "Arts and Humanities",
     "Business and Management",
+    "Computer Science",
     "Engineering",
     "Health and Life Sciences",
+    "Mathematics",
+    "Physics",
     "Social Sciences",
 )
-SPECIAL_DEPARTMENTS = ("Computing labs", "Bio labs", "Chemistry labs", "Physics labs")
-# Students listed for each special department (BR-37); sizes differ so the
-# special-access analytics have something to compare.
-SPECIAL_ACCESS_STUDENTS = {
-    "Computing labs": 40,
-    "Bio labs": 30,
-    "Chemistry labs": 25,
-    "Physics labs": 12,
-}
+SPECIAL_DEPARTMENTS = ("Biology labs",)
 
 COURSES = (
     ("Applied Science", "Applied Sciences"),
@@ -44,10 +39,31 @@ COURSES = (
     ("Creative Practice", "Arts and Humanities"),
     ("History and Culture", "Arts and Humanities"),
     ("Business Studies", "Business and Management"),
+    ("Computer Science", "Computer Science"),
     ("Engineering Design", "Engineering"),
     ("Health Sciences", "Health and Life Sciences"),
+    ("Mathematics", "Mathematics"),
+    ("Physics", "Physics"),
     ("Social Policy", "Social Sciences"),
 )
+
+SPECIAL_RESOURCE_STUDENT_DEPARTMENTS = {
+    "Engineering": (
+        "Mathematics",
+        "Physics",
+        "Engineering",
+        "Health and Life Sciences",
+    ),
+    "Biology labs": ("Health and Life Sciences",),
+}
+SPECIAL_STUDENT_DEPARTMENTS = tuple(
+    dict.fromkeys(
+        department
+        for allowed_departments in SPECIAL_RESOURCE_STUDENT_DEPARTMENTS.values()
+        for department in allowed_departments
+    )
+)
+BIO_LAB_RESOURCE_COUNT = 2
 
 RESOURCE_TYPES = (
     ("Study Room", 12),
@@ -71,11 +87,9 @@ RESOURCES = (
     ("Group-work Space 1", "Group-work Space", 8),
     ("Group-work Space 2", "Group-work Space", 10),
 )
-SPECIAL_RESOURCES = (
-    ("Bio Lab 1", "Computer Lab", 20, "Bio labs"),
-    ("Fume Hood Bay 1", "Specialist Equipment", 4, "Chemistry labs"),
-    ("Spectrometer Suite", "Specialist Equipment", 2, "Chemistry labs"),
-    ("Optics Bench 1", "Specialist Equipment", 3, "Physics labs"),
+SPECIAL_RESOURCES = tuple(
+    (f"Biology Lab {number}", "Specialist Equipment", 1, "Biology labs")
+    for number in range(1, BIO_LAB_RESOURCE_COUNT + 1)
 )
 
 BOOKING_REASONS = (
@@ -445,7 +459,13 @@ class Seeder:
                 "booking_resource",
                 "audit_log",
             }
-            current_tables = v4_tables | {"warwick_students", "auth_login_attempts"}
+            current_tables = v4_tables | {
+                "warwick_students",
+                "auth_login_attempts",
+                "warwick_people",
+                "special_resource_access",
+                "special_resource_access_requests",
+            }
             legacy_tables = {
                 "departments",
                 "courses",
@@ -460,7 +480,8 @@ class Seeder:
             if current_tables <= tables:
                 pass
             elif v4_tables <= tables:
-                Database(db_path).migrate(connection)
+                while Database(db_path).migrate(connection):
+                    pass
                 tables = {
                     row["name"]
                     for row in connection.execute(
@@ -473,21 +494,14 @@ class Seeder:
                         f"{db_path} migration to current schema failed; use --reset to recreate it"
                     )
             elif legacy_tables <= tables:
-                Database(db_path).migrate(connection)
+                while Database(db_path).migrate(connection):
+                    pass
                 tables = {
                     row["name"]
                     for row in connection.execute(
                         "SELECT name FROM sqlite_master WHERE type = 'table'"
                     )
                 }
-                if v4_tables <= tables and not current_tables <= tables:
-                    Database(db_path).migrate(connection)
-                    tables = {
-                        row["name"]
-                        for row in connection.execute(
-                            "SELECT name FROM sqlite_master WHERE type = 'table'"
-                        )
-                    }
                 if not current_tables <= tables:
                     connection.close()
                     raise sqlite3.DatabaseError(
@@ -568,7 +582,7 @@ class Seeder:
                     resource_type_ids[resource_type],
                     None
                     if name.startswith("Study Room")
-                    else department_ids["Computing labs"]
+                    else department_ids["Engineering"]
                     if resource_type == "Computer Lab"
                     else departments[index % len(departments)],
                     name,
@@ -632,7 +646,15 @@ class Seeder:
         seeded_user_ids = []
 
         for number in range(1, 191):
-            department = rng.choice(DEPARTMENTS)
+            if number == 5:
+                department = "Business and Management"
+            elif number <= len(SPECIAL_STUDENT_DEPARTMENTS) * 5 + 1:
+                special_index = number - 1 if number < 5 else number - 2
+                department = SPECIAL_STUDENT_DEPARTMENTS[
+                    special_index % len(SPECIAL_STUDENT_DEPARTMENTS)
+                ]
+            else:
+                department = rng.choice(DEPARTMENTS)
             users.append(
                 (
                     department_ids[department],
@@ -712,26 +734,26 @@ class Seeder:
 
     @staticmethod
     def _insert_special_resource_access(connection: sqlite3.Connection) -> None:
-        """List a different block of students for each special department."""
+        """Create per-student rows from the configured department access matrix."""
         repository = ResourceRepository(connection)
-        offset = 0
-        for department, count in SPECIAL_ACCESS_STUDENTS.items():
+        for department, student_departments in SPECIAL_RESOURCE_STUDENT_DEPARTMENTS.items():
             department_id = connection.execute(
                 "SELECT department_id FROM department WHERE department_name = ?",
                 (department,),
             ).fetchone()["department_id"]
+            placeholders = ", ".join("?" for _ in student_departments)
             for row in connection.execute(
-                """
-                SELECT user_id
+                f"""
+                SELECT users.user_id
                 FROM users
-                WHERE user_type = 'Student'
-                ORDER BY user_id
-                LIMIT ? OFFSET ?
+                JOIN department ON department.department_id = users.department_id
+                WHERE users.user_type = 'Student'
+                  AND department.department_name IN ({placeholders})
+                ORDER BY users.user_id
                 """,
-                (count, offset),
+                student_departments,
             ).fetchall():
                 repository.insert_special_resource_access(department_id, row["user_id"])
-            offset += count
 
     @staticmethod
     def _insert_session_slots(
@@ -1159,7 +1181,7 @@ class Seeder:
             return {
                 "departments": len(DEPARTMENTS) + len(SPECIAL_DEPARTMENTS),
                 "courses": len(COURSES),
-                "resources": len(RESOURCES),
+                "resources": len(RESOURCES) + len(SPECIAL_RESOURCES),
                 "users": len(bookable_user_ids) + 1,
                 "bookings": BOOKING_COUNT,
                 "cancelled_bookings": CANCELLED_COUNT,

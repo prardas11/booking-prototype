@@ -30,6 +30,10 @@ def test_booking_lifecycle_through_endpoints(api, users, future_weekday):
 def test_access_flags_follow_roles(api, users):
     assert api.access_for(users["student"]).can_create_booking
     assert not api.access_for(users["student"]).can_view_analytics
+    assert api.access_for(users["student"]).can_request_special_resource_access
+    assert not api.access_for(users["student"]).can_review_special_resource_access
+    assert api.access_for(users["staff"]).can_review_special_resource_access
+    assert api.access_for(users["manager"]).can_review_special_resource_access
     assert api.access_for(users["manager"]).can_export
 
 

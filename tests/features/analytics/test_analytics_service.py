@@ -6,6 +6,7 @@ from datetime import date
 import pytest
 import config
 from features.analytics.analytics_service import AnalyticsService, EXPORT_COLUMNS
+from features.resource_access.access_request_service import AccessRequestService
 from models.date_range import DateRange
 from models.errors import PermissionDenied
 from repositories.analytics_repository import AnalyticsRepository
@@ -80,7 +81,7 @@ def test_csv_contains_no_ids_names_or_emails(exports, name):
     assert "@" not in text  # e-mail addresses
 
 
-def test_department_summary_uses_resource_department_and_small_groups_are_suppressed(exports):
+def test_resource_department_summary_and_small_groups_are_suppressed(exports):
     departments = exports["department_demand"].set_index("department")
     courses = exports["course_demand"].set_index("course")
 
@@ -98,11 +99,11 @@ def test_empty_period_still_exports_allow_listed_headers(app_db, users):
         assert list(table.columns) == EXPORT_COLUMNS[name]
 
 
-def test_br29_special_access_rows_do_not_add_user_ids_to_analytics_exports(app_db, users):
-    app_db.execute(
-        "INSERT INTO department (department_id, department_name) VALUES (3, 'Bio labs')"
+def test_br29_special_access_data_does_not_add_user_ids_to_analytics_exports(app_db, users):
+    ResourceRepository(app_db).insert_special_resource_access(
+        1, users["other_student"].user_id
     )
-    ResourceRepository(app_db).insert_special_resource_access(3, users["student"].user_id)
+    AccessRequestService(app_db).request_access(users["student"], 1)
     report = AnalyticsService(app_db).build_report(users["manager"], WEEK)
     tables = AnalyticsService.export_tables(report, users["manager"])
 
@@ -154,6 +155,9 @@ def test_fr23_null_department_resources_are_not_grouped_but_count_for_utilisatio
     assert unassigned["booked_minutes"] == 300
     department_groups = report.departments.set_index("department")
     assert department_groups.loc["Engineering", "total_bookings"] == config.SUPPRESSED_LABEL
+    assert "Unassigned Study Room" not in report.departments.to_string()
+    assert report.departments["department"].notna().all()
+    assert not report.departments["department"].str.lower().eq("nan").any()
 
 
 @pytest.mark.parametrize("role", ["student", "staff"])

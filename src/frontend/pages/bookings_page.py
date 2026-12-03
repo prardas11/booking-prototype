@@ -21,6 +21,25 @@ class BookingsPage:
         ]
         if AuthViewModel.access_for(user).can_create_booking:
             actions.append(("create", "New booking", "Reserve an available resource.", ":material/add_circle:"))
+        access = AuthViewModel.access_for(user)
+        if access.can_request_special_resource_access:
+            actions.append(
+                (
+                    "access_requests",
+                    "Request lab access",
+                    "Check restricted labs and track access requests.",
+                    ":material/lock_open:",
+                )
+            )
+        elif access.can_review_special_resource_access:
+            actions.append(
+                (
+                    "access_requests",
+                    "Review access requests",
+                    "Approve or deny student requests for restricted labs.",
+                    ":material/approval:",
+                )
+            )
         actions.append(
             ("sessions", "Sessions", "See places and attendees for timetabled sessions.", ":material/groups:")
         )

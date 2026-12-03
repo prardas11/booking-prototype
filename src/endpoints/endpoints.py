@@ -15,6 +15,7 @@ from features.auth.permission_policy import PermissionPolicy
 from features.auth.registration_service import RegistrationService
 from features.bookings.booking_service import BookingService
 from features.bookings.reference_service import ReferenceService
+from features.resource_access.access_request_service import AccessRequestService
 from features.bookings.slot_calendar import SlotCalendar
 from features.setup.setup_service import SetupService
 from features.suggestions.availability_finder import AvailabilityFinder
@@ -24,6 +25,7 @@ from models.booking import Booking
 from models.booking_requests import BookingFilters, BookingInput, BookingUpdate
 from models.date_range import DateRange
 from models.resource import Resource
+from models.resource_access import SpecialResourceAccessOption, SpecialResourceAccessRequest
 from models.session_slot import SessionSlot
 from models.user import User
 
@@ -35,6 +37,8 @@ class AuthAccess:
     can_view_analytics: bool
     can_export: bool
     can_record_attendance: bool
+    can_request_special_resource_access: bool
+    can_review_special_resource_access: bool
 
 
 @dataclass(frozen=True)
@@ -55,6 +59,7 @@ class Endpoints:
         self._registration = RegistrationService(self._connection)
         self._bookings = BookingService(self._connection)
         self._reference = ReferenceService(self._connection)
+        self._access_requests = AccessRequestService(self._connection)
         self._suggestions = SuggestionService(self._connection)
         self._availability = AvailabilityFinder(self._connection)
         self._analytics = AnalyticsService(self._connection)
@@ -105,6 +110,12 @@ class Endpoints:
             can_view_analytics=PermissionPolicy.can_view_analytics(user),
             can_export=PermissionPolicy.can_export(user),
             can_record_attendance=PermissionPolicy.can_record_attendance(user),
+            can_request_special_resource_access=(
+                PermissionPolicy.can_request_special_resource_access(user)
+            ),
+            can_review_special_resource_access=(
+                PermissionPolicy.can_review_special_resource_access(user)
+            ),
         )
 
     @staticmethod
@@ -139,6 +150,36 @@ class Endpoints:
 
     def resources(self, *, active_only: bool = False) -> list[Resource]:
         return self._reference.list_resources(active_only=active_only)
+
+    def bookable_resources(
+        self, user: User, *, active_only: bool = False
+    ) -> list[Resource]:
+        return self._reference.list_bookable_resources(user, active_only=active_only)
+
+    def restricted_resource_access_options(
+        self, user: User
+    ) -> list[SpecialResourceAccessOption]:
+        return self._reference.list_restricted_resource_access_options(user)
+
+    def request_special_resource_access(
+        self, user: User, department_id: int
+    ) -> SpecialResourceAccessRequest:
+        return self._access_requests.request_access(user, department_id)
+
+    def my_special_resource_access_requests(
+        self, user: User
+    ) -> list[SpecialResourceAccessRequest]:
+        return self._access_requests.list_my_requests(user)
+
+    def pending_special_resource_access_requests(
+        self, user: User
+    ) -> list[SpecialResourceAccessRequest]:
+        return self._access_requests.list_pending_requests(user)
+
+    def review_special_resource_access_request(
+        self, user: User, request_id: int, *, approve: bool
+    ) -> SpecialResourceAccessRequest:
+        return self._access_requests.review_request(user, request_id, approve=approve)
 
     def students(self) -> list[User]:
         return self._reference.list_students()
