@@ -13,4 +13,7 @@ def test_auth_viewmodel_exposes_role_capabilities(users):
     assert staff_access.can_record_attendance
     assert manager_access.can_view_analytics
     assert manager_access.can_export
+    assert manager_access.can_view_retention
+    assert not student_access.can_view_retention
+    assert not staff_access.can_view_retention
     assert not manager_access.can_create_booking

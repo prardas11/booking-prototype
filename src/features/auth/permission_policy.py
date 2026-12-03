@@ -24,6 +24,14 @@ class PermissionPolicy:
         return not is_special or user.role != "Student" or student_has_access
 
     @staticmethod
+    def can_request_special_resource_access(user: User) -> bool:
+        return user.role == "Student"
+
+    @staticmethod
+    def can_review_special_resource_access(user: User) -> bool:
+        return user.role in ("Staff", "Manager")
+
+    @staticmethod
     def can_book_for_others(user: User) -> bool:
         """Return whether the user's role can book on another person's behalf."""
         return user.role == "Staff"
@@ -68,6 +76,11 @@ class PermissionPolicy:
     @staticmethod
     def can_export(user: User) -> bool:
         """Return whether the user may export reports."""
+        return user.role == "Manager"
+
+    @staticmethod
+    def can_view_retention(user: User) -> bool:
+        """Return whether the user may see the retention status (counts only)."""
         return user.role == "Manager"
 
     @staticmethod

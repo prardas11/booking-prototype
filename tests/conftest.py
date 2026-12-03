@@ -191,3 +191,23 @@ def widget_input(app, label: str):
 
 def widget_button(app, label: str):
     return next(widget for widget in app.button if widget.label == label)
+
+
+def make_slot(
+    connection,
+    day: date,
+    start: str = "09:00",
+    end: str = "10:00",
+    max_attendees: int = 10,
+    resource_id: int = 1,
+) -> int:
+    """Insert a timetabled session slot and return its slot_id."""
+    slot_id = connection.execute(
+        """
+        INSERT INTO session_slot (resource_id, session_date, start_time, end_time, max_attendees)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (resource_id, day.isoformat(), start, end, max_attendees),
+    ).lastrowid
+    connection.commit()
+    return slot_id

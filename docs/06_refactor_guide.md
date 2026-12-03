@@ -20,7 +20,8 @@ src/
 │   ├── auth/              login, registration, role permission matrix
 │   ├── bookings/          create / edit / move / cancel, conflict + capacity rules
 │   ├── suggestions/       finding and ranking suggested resources and slots
-│   └── analytics/         usage analytics and reports (not in the original sketch)
+│   ├── analytics/         usage analytics and reports (not in the original sketch)
+│   └── retention/         12-month retention review: notices, replies, delete or mask
 ├── endpoints/
 │   └── endpoints.py       ONE file: every public function the frontend may call,
 │                          plus the request/response data models
@@ -45,7 +46,7 @@ may import only the layer directly below it. No skipping.
   types it receives from `endpoints`; it never reaches past `endpoints` for logic.
 - **Features among themselves:** a feature may import another feature's public class
   only in this order, so there are no cycles: `auth` <- `bookings` <-
-  `suggestions`, `analytics`. `setup` imports no other feature.
+  `suggestions`, `analytics`. `setup` and `retention` import no other feature.
 - Only `repositories` imports `sqlite3`. Only `frontend` imports `streamlit`.
 - Construction follows the same chain: `Endpoints(db_path)` builds the feature
   services, and each service builds its own repositories from the `Database` class.
@@ -117,6 +118,8 @@ Use `git mv` so history follows the files.
 - Generic top-level package names (`repositories`, `features`, `endpoints`,
   `frontend`, `models`) are kept on purpose.
 - `analytics` is a fourth feature alongside `auth`, `bookings` and `suggestions`.
+- `retention` is a further feature. It imports no other feature, and is not run at app start-up
+  because it deletes data (see `07_retention_testing_guide.md`).
 - `setup` is a fifth, small feature that exists only to keep the layering strict.
 
 ## 7. Class conventions

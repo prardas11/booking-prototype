@@ -42,7 +42,7 @@ streamlit run src/frontend/app.py
 
 The app uses a Warwick-purple design system: theme in `.streamlit/config.toml`, styles and shared components in `src/frontend/ui.py` (`Ui.inject_styles`).
 
-On first launch the app seeds synthetic departments, courses, resources and demo users, migrates the database to schema version 7, and loads the directory. Design and mapping notes: [docs/09_auth_oidc_email_otp_plan.md](docs/09_auth_oidc_email_otp_plan.md).
+On first launch the application seeds synthetic departments, courses, resources and demo users, migrates the database to schema version 9, and loads the Warwick directory. Active Students, Staff and Managers can create accounts only when their seven-digit university ID and `@warwick.ac.uk` email match a directory record. The role is assigned from that trusted record, never selected by the registrant. Users set a new password of at least 12 characters; passwords are stored as salted `hashlib.scrypt` hashes. Five failed sign-ins for an ID trigger a five-minute lockout. Design and mapping notes: [docs/09_auth_oidc_email_otp_plan.md](docs/09_auth_oidc_email_otp_plan.md).
 
 ### Signing in
 
@@ -88,6 +88,7 @@ Manage and Find bookings group records into Active, Cancelled, and Past tabs. Ac
 - **Staff** do the same for any booking, can book on behalf of a student, record attendance, and delete Cancelled bookings.
 - **Learning Resources Managers** have read-only access to bookings, and are the only role that can open the Analytics and Reports pages and export CSV files. Exports contain no IDs or names, and groups under five bookings show “suppressed”. Analytics also shows the no-show rate of student bookings by resource type, department and course, to show where booked resources go unused without naming anyone, and, for special-access resources, how many students can book each one and how much they use it.
 - Some resources have timetabled session slots with a capacity. Slot-backed bookings take one seat each, and course bookings take a whole slot (see `docs/05_business_rules.md`, BR-31 to BR-36).
+- **New booking** offers *Place in a timetabled session*: pick a session, see its places left, and book a seat. The session's resource, date and times are read-only. Every app start adds upcoming weekday sessions for the next four weeks (09:00 and 13:00 with 50 places, and a 16:00 small-group session with 3 places) on each Academic Support Session resource, so there is always something to book; the 2025 semester data is unchanged.
 
 ## Rules set in config
 
@@ -139,6 +140,16 @@ NFR-05 requires under 2 seconds. The automated tests check that the benchmark
 uses 3,000 bookings and reports both times, but deliberately set no time limit,
 because timings vary between machines. Re-run the benchmark when analytics
 functions change.
+
+## Retention
+
+Bookings older than 12 months are reviewed (BR-40 to BR-44). Run one pass with:
+
+```text
+cd src && python -m features.retention.retention_service --db ../data/bookings.db
+```
+
+It deletes or masks every notice that has been answered or has gone 30 days without a reply, also deletes audit rows with no booking that are over 12 months old, then notifies anyone newly due. Users answer on the Home page, and the Learning Resources Manager can watch progress (counts only) on the **Data retention** page. It never runs automatically, and on the seeded 2025 data it would eventually delete every booking, so point it at a copy.
 
 ## Run the tests
 

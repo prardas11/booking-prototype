@@ -36,6 +36,7 @@ CREATE TABLE users (
     user_type TEXT NOT NULL CHECK (user_type IN ('Student', 'Staff', 'Manager')),
     course_id INTEGER,
     password_hash TEXT,
+    is_masked INTEGER NOT NULL DEFAULT 0 CHECK (is_masked IN (0, 1)),
     warwick_person_id TEXT UNIQUE,
     student_id TEXT UNIQUE CHECK (
         student_id IS NULL OR (
@@ -189,6 +190,9 @@ CREATE TABLE bookings (
     course_id INTEGER,
     slot_id INTEGER,
     booked_for_user_id INTEGER,
+    booking_code TEXT CHECK (
+        booking_code GLOB '[0-9][0-9][0-9][0-9][0-9][0-9]'
+    ),
     FOREIGN KEY (user_id)
         REFERENCES users (user_id) ON DELETE RESTRICT,
     FOREIGN KEY (booking_status_id)
@@ -220,6 +224,26 @@ CREATE TABLE special_resource_access (
     PRIMARY KEY (department_id, user_id)
 );
 
+CREATE TABLE special_resource_access_requests (
+    request_id INTEGER PRIMARY KEY,
+    department_id INTEGER NOT NULL REFERENCES department (department_id) ON DELETE RESTRICT,
+    user_id INTEGER NOT NULL REFERENCES users (user_id) ON DELETE RESTRICT,
+    status TEXT NOT NULL DEFAULT 'Pending'
+        CHECK (status IN ('Pending', 'Approved', 'Denied')),
+    requested_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    reviewed_by INTEGER REFERENCES users (user_id) ON DELETE RESTRICT,
+    reviewed_at TEXT,
+    CHECK (
+        (status = 'Pending' AND reviewed_by IS NULL AND reviewed_at IS NULL)
+        OR
+        (status IN ('Approved', 'Denied') AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL)
+    )
+);
+
+CREATE UNIQUE INDEX idx_special_access_requests_one_pending
+    ON special_resource_access_requests (department_id, user_id)
+    WHERE status = 'Pending';
+
 CREATE TABLE audit_log (
     id INTEGER PRIMARY KEY,
     actor_user_id INTEGER,
@@ -235,6 +259,31 @@ CREATE TABLE audit_log (
         REFERENCES users (user_id) ON DELETE RESTRICT,
     FOREIGN KEY (booking_id)
         REFERENCES bookings (booking_id) ON DELETE SET NULL
+);
+
+CREATE TABLE retention_notice (
+    notice_id INTEGER PRIMARY KEY,
+    user_id INTEGER,
+    cutoff_date TEXT NOT NULL CHECK (cutoff_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    notified_on TEXT NOT NULL CHECK (notified_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    response TEXT CHECK (response IN ('Agree', 'Opt out')),
+    responded_on TEXT,
+    outcome TEXT CHECK (outcome IN ('Deleted', 'Masked')),
+    processed_on TEXT,
+    bookings_affected INTEGER,
+    CHECK (
+        (outcome IS NULL AND user_id IS NOT NULL AND processed_on IS NULL)
+        OR (outcome IS NOT NULL AND user_id IS NULL AND processed_on IS NOT NULL)
+    ),
+    FOREIGN KEY (user_id)
+        REFERENCES users (user_id) ON DELETE RESTRICT
+);
+
+CREATE UNIQUE INDEX idx_retention_notice_open_user
+    ON retention_notice (user_id) WHERE outcome IS NULL;
+
+CREATE TABLE retention_override (
+    flag INTEGER PRIMARY KEY CHECK (flag = 1)
 );
 
 CREATE TABLE warwick_students (
@@ -335,6 +384,7 @@ CREATE INDEX idx_bookings_user_date ON bookings (user_id, booking_date);
 CREATE INDEX idx_bookings_status ON bookings (booking_status_id);
 CREATE INDEX idx_bookings_slot ON bookings (slot_id);
 CREATE INDEX idx_bookings_booked_for ON bookings (booked_for_user_id);
+CREATE UNIQUE INDEX idx_bookings_booking_code ON bookings (booking_code);
 CREATE INDEX idx_bookings_date_time_status
     ON bookings (booking_date, start_time, end_time, booking_status_id);
 CREATE INDEX idx_booking_resource_resource ON booking_resource (resource_id);
@@ -758,6 +808,7 @@ WHEN (
     FROM booking_statuses
     WHERE booking_status_id = OLD.booking_status_id
 ) <> 'Cancelled'
+ AND NOT EXISTS (SELECT 1 FROM retention_override)
 BEGIN
     SELECT RAISE(ABORT, 'delete_requires_cancelled');
 END;
@@ -1217,5 +1268,4 @@ WHERE NOT EXISTS (
 );
 
 
-PRAGMA user_version = 8;
-
+PRAGMA user_version = 9;

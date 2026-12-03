@@ -87,3 +87,36 @@ def test_reference_data(app_db):
     assert ReferenceService(app_db).list_departments() == ["Arts and Humanities", "Engineering"]
     assert len(ReferenceService(app_db).list_students()) == 2
     assert ReferenceService(app_db).booking_date_bounds() is None
+
+
+# ------------------------------------ session attendees and capacity (T2-03)
+
+
+def test_students_see_only_their_own_session_bookings(app_db, users, future_weekday):
+    from conftest import booking_input, make_slot
+    from features.bookings.booking_service import BookingService
+    from models.booking_requests import BookingFilters
+
+    slot_id = make_slot(app_db, future_weekday)
+    service = BookingService(app_db)
+
+    def place(user, **extra):
+        return service.create_booking(
+            user,
+            booking_input(future_weekday, "09:00", "10:00", slot_id=slot_id, reason="Help", **extra),
+        )
+
+    mine = place(users["student"])
+    made_for_them = place(users["staff"], booked_for_user_id=users["other_student"].user_id)
+    place(users["staff"])
+    service.create_booking(users["student"], booking_input(future_weekday, "11:00", "12:00"))
+
+    def seen_by(name):
+        found = SuggestionService(app_db).search_bookings(
+            users[name], BookingFilters(slot_id=slot_id)
+        )
+        return [booking.booking_id for booking in found]
+
+    assert seen_by("student") == [mine.booking_id]
+    assert seen_by("other_student") == [made_for_them.booking_id]
+    assert len(seen_by("staff")) == len(seen_by("manager")) == 3

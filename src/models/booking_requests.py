@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 from datetime import date
 
+from models.session_slot import SessionSlot
+
 
 @dataclass(frozen=True)
 class BookingInput:
@@ -12,6 +14,25 @@ class BookingInput:
     end_time: str
     reason: str
     booked_for_user_id: int | None = None
+    slot_id: int | None = None
+
+    @classmethod
+    def for_slot(
+        cls,
+        slot: SessionSlot,
+        reason: str,
+        booked_for_user_id: int | None = None,
+    ) -> "BookingInput":
+        """A place in the session, with its resource, date and times taken from the slot."""
+        return cls(
+            resource_id=slot.resource_id,
+            booking_date=date.fromisoformat(slot.session_date),
+            start_time=slot.start_time,
+            end_time=slot.end_time,
+            reason=reason,
+            booked_for_user_id=booked_for_user_id,
+            slot_id=slot.slot_id,
+        )
 
 
 @dataclass(frozen=True)
@@ -35,4 +56,5 @@ class BookingFilters:
     department: str | None = None
     course: str | None = None
     booking_id: int | None = None
+    slot_id: int | None = None
     limit: int | None = None

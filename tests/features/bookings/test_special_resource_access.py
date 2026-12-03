@@ -12,7 +12,7 @@ from repositories.resource_repository import ResourceRepository
 
 def _insert_special_resource(connection):
     connection.execute(
-        "INSERT INTO department (department_id, department_name) VALUES (3, 'Bio labs')"
+        "INSERT INTO department (department_id, department_name) VALUES (3, 'Biology labs')"
     )
     connection.execute(
         """
@@ -31,7 +31,7 @@ def _insert_special_resource(connection):
         VALUES (
             3, 3,
             (SELECT resource_type_id FROM resource_type WHERE resource_type_name = 'Study Room'),
-            3, 'Bio Lab 1', 4, 1, '08:00', '20:00'
+            3, 'Biology Lab 1', 4, 1, '08:00', '20:00'
         )
         """
     )
@@ -166,6 +166,7 @@ def test_br37_database_trigger_rejects_direct_student_insert(app_db, users, futu
         start_time="10:00",
         end_time="11:00",
         reason="Study",
+        booking_code="400001",
     )
     assert booking_repository.fetch_booking(booking_id) is not None
 

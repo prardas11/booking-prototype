@@ -36,6 +36,14 @@ def test_role_permission_matrix(users, role, create, read_all, attendance, analy
     assert PermissionPolicy.can_book_for_others(user) is (role == "staff")
 
 
+@pytest.mark.parametrize(
+    "role, allowed",
+    [("student", False), ("staff", False), ("manager", True)],
+)
+def test_only_the_manager_can_view_the_retention_status(users, role, allowed):
+    assert PermissionPolicy.can_view_retention(users[role]) is allowed
+
+
 def test_add_months_clamps_to_month_end():
     assert SlotCalendar.add_months(date(2026, 8, 31), 6) == date(2027, 2, 28)
     assert SlotCalendar.add_months(date(2026, 11, 27), 6) == date(2027, 5, 27)

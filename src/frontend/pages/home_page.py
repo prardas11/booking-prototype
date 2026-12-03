@@ -5,10 +5,12 @@ from datetime import date, datetime
 
 import streamlit as st
 
+import config
 from frontend.ui import ROLE_LABELS, Ui
 from frontend.viewmodels.analytics_view_model import AnalyticsViewModel
 from frontend.viewmodels.auth_view_model import AuthViewModel
 from frontend.viewmodels.booking_view_model import BookingViewModel
+from models.errors import PermissionDenied, ValidationError
 from models.user import User
 
 _ROLE_PERMISSIONS = {
@@ -212,8 +214,8 @@ class HomePage:
                 HomePage._quick_link("search", "Look up a booking", ":material/search:")
 
     @staticmethod
-    def _render_catalogue(api) -> None:
-        resources = BookingViewModel(api).resources(active_only=True)
+    def _render_catalogue(api, user: User) -> None:
+        resources = BookingViewModel(api).bookable_resources(user, active_only=True)
         counts = Counter(r.resource_type for r in resources)
         seats = Counter()
         for r in resources:
@@ -222,6 +224,43 @@ class HomePage:
         Ui.kpi_cards(
             [(kind, str(n), f"{seats[kind]} places in total") for kind, n in sorted(counts.items())]
         )
+
+    @staticmethod
+    def _reply_to_retention(api, user: User, notice_id: int, choice: str) -> None:
+        try:
+            api.reply_to_retention_notice(user, notice_id, choice)
+        except (PermissionDenied, ValidationError) as error:
+            Ui.show_error(error)
+            return
+        Ui.flash("Your reply has been recorded.")
+        st.rerun()
+
+    @staticmethod
+    def _render_retention_notice(api, user: User) -> None:
+        notice = api.retention_notice_for(user)
+        if notice is None:
+            return
+        with st.container(border=True):
+            Ui.section("Old booking data is due for deletion")
+            st.markdown(
+                f"**{notice.booking_count}** of your bookings dated on or before "
+                f"{Ui.format_date(notice.cutoff_date)} are more than "
+                f"{config.RETENTION_MONTHS} months old. Unless you opt out by "
+                f"**{Ui.format_date(notice.reply_by)}**, they will be deleted. If you opt out, "
+                "they are kept for planning with your name, ID and reason removed."
+            )
+            if notice.response:
+                st.caption(
+                    f"Your reply: {notice.response}. You can change it until the notice "
+                    "is processed."
+                )
+            agree, opt_out = st.columns(2)
+            if agree.button("Agree to deletion", key="retention_agree", width="stretch"):
+                HomePage._reply_to_retention(api, user, notice.notice_id, "Agree")
+            if opt_out.button(
+                "Opt out: keep my bookings, masked", key="retention_opt_out", width="stretch"
+            ):
+                HomePage._reply_to_retention(api, user, notice.notice_id, "Opt out")
 
     @staticmethod
     def render(api, user: User) -> None:
@@ -236,8 +275,9 @@ class HomePage:
             ),
             chip=date.today().strftime("%A %d %B %Y"),
         )
+        HomePage._render_retention_notice(api, user)
         if user.role == "Manager":
             HomePage._render_manager_home(api, user)
         else:
             HomePage._render_member_home(api, user)
-        HomePage._render_catalogue(api)
+        HomePage._render_catalogue(api, user)

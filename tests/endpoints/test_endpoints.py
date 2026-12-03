@@ -1,6 +1,6 @@
 import pytest
 
-from conftest import STRONG_PASSWORD, booking_input, emailed_code
+from conftest import STRONG_PASSWORD, booking_input, emailed_code, make_slot
 from endpoints.endpoints import Endpoints
 from models.booking_requests import BookingFilters, BookingUpdate
 from models.date_range import DateRange
@@ -30,6 +30,10 @@ def test_booking_lifecycle_through_endpoints(api, users, future_weekday):
 def test_access_flags_follow_roles(api, users):
     assert api.access_for(users["student"]).can_create_booking
     assert not api.access_for(users["student"]).can_view_analytics
+    assert api.access_for(users["student"]).can_request_special_resource_access
+    assert not api.access_for(users["student"]).can_review_special_resource_access
+    assert api.access_for(users["staff"]).can_review_special_resource_access
+    assert api.access_for(users["manager"]).can_review_special_resource_access
     assert api.access_for(users["manager"]).can_export
 
 
@@ -86,3 +90,51 @@ def test_daily_booking_counts(api, users, future_weekday):
     for start, end in (("10:00", "11:00"), ("12:00", "13:00")):
         api.create_booking(users["student"], booking_input(future_weekday, start, end))
     assert api.daily_booking_counts()[future_weekday] == 2
+
+
+def test_retention_flow_through_endpoints(api, app_db, users):
+    from datetime import date, timedelta
+
+    from repositories.booking_repository import BookingRepository
+
+    BookingRepository(app_db).insert_booking(
+        user_id=users["student"].user_id,
+        resource_id=1,
+        booking_date="2025-09-10",
+        start_time="10:00",
+        end_time="11:00",
+        reason="Study",
+    )
+    app_db.commit()
+    today = date(2026, 12, 1)
+
+    assert api.retention_notice_for(users["student"]) is None
+    assert api.run_retention(today).notices_issued == 1
+    notice = api.retention_notice_for(users["student"])
+    assert notice.booking_count == 1
+
+    api.reply_to_retention_notice(users["student"], notice.notice_id, "Agree")
+    summary = api.run_retention(today + timedelta(days=1))
+    assert summary.bookings_deleted == 1
+    assert api.retention_notice_for(users["student"]) is None
+
+
+def test_retention_status_through_endpoints_is_manager_only(api, users):
+    assert api.retention_status(users["manager"]).open_notices == 0
+    with pytest.raises(PermissionDenied):
+        api.retention_status(users["student"])
+def test_session_slots_through_endpoints(api, app_db, users, future_weekday):
+    from datetime import timedelta
+
+    from models.booking_requests import BookingInput
+
+    slot_id = make_slot(app_db, future_weekday, max_attendees=2)
+    later = make_slot(app_db, future_weekday + timedelta(days=7), "13:00", "14:00")
+    slot = api.session_slot(slot_id)
+
+    booking = api.create_booking(users["student"], BookingInput.for_slot(slot, "Help"))
+
+    assert booking.slot_id == slot_id
+    assert [s.slot_id for s in api.upcoming_session_slots()] == [slot_id, later]
+    assert api.session_slot(slot_id).seats_left == 1
+    assert [s.slot_id for s in api.session_slots(end_date=future_weekday)] == [slot_id]

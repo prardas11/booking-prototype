@@ -118,6 +118,13 @@ h1, h2, h3 {letter-spacing: -0.01em;}
 .lrb-user-name {font-weight:600; color:#2B2630; line-height:1.2;}
 .lrb-user-meta {font-size:.78rem; color:#665E6B;}
 .lrb-section {font-size:1.1rem; font-weight:700; color:#2B2630; margin: 1.2rem 0 .6rem 0;}
+.lrb-code {display:inline-flex; flex-direction:column; align-items:flex-start; gap:.15rem;
+  background:#552D62; color:#fff; border-radius:12px; padding:.55rem 1rem; margin:.35rem 0;
+  box-shadow:0 2px 8px rgba(85,45,98,.25);}
+.lrb-code-label {font-size:.68rem; font-weight:600; letter-spacing:.08em; text-transform:uppercase;
+  opacity:.8;}
+.lrb-code-value {font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:1.6rem;
+  font-weight:700; letter-spacing:.3em; line-height:1.1;}
 </style>
 """
 
@@ -217,6 +224,14 @@ class Ui:
     @staticmethod
     def section(title: str) -> None:
         st.html(f'<div class="lrb-section">{escape(title)}</div>')
+
+    @staticmethod
+    def booking_code_badge(code: str) -> str:
+        """Large white-on-purple badge for a booking's six-digit code."""
+        return (
+            '<div class="lrb-code"><span class="lrb-code-label">Booking code</span>'
+            f'<span class="lrb-code-value">{escape(code)}</span></div>'
+        )
 
     @staticmethod
     def status_badge(status: str) -> str:

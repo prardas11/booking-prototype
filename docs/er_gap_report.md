@@ -14,6 +14,9 @@ ER block in `docs/03_database_design.md`.
 - `resource_closure` exists in the schema but is absent from the supplied
   diagram table list. Its columns are `closure_id`, `closure_date`,
   `resource_id`, and `reason`; it references `resources` by `resource_id`.
+- Schema v9 adds `retention_notice` and `retention_override`, drawn in the Mermaid ER
+  block with the `users.is_masked` column. Both are absent from the supplied table list
+  used for this comparison. `retention_notice` references `users` by `user_id`.
 - The schema also has `audit_log`. It is drawn in the current Mermaid ER block,
   but is omitted from the supplied table and relation lists used for this
   comparison. Its columns are `id`, `actor_user_id`, `action`, `booking_id`,
