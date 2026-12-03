@@ -104,6 +104,7 @@ def test_retention_flow_through_endpoints(api, app_db, users):
         start_time="10:00",
         end_time="11:00",
         reason="Study",
+        booking_code="100001",
     )
     app_db.commit()
     today = date(2026, 12, 1)

@@ -14,6 +14,7 @@ def _prepare(app_db, users, tmp_path, monkeypatch):
         start_time="10:00",
         end_time="11:00",
         reason="Study",
+        booking_code="100001",
     )
     app_db.commit()
     RetentionService(app_db).issue_notices(date(2026, 12, 1))
@@ -27,9 +28,10 @@ def _prepare(app_db, users, tmp_path, monkeypatch):
 _APP = """
 from pathlib import Path
 from endpoints.endpoints import Endpoints
+from features.auth.auth_service import AuthService
 from frontend.pages.home_page import HomePage
 api = Endpoints(Path({db_path!r}))
-user = api.current_user({code!r})
+user = AuthService(api._connection).find_user({code!r})
 HomePage._render_retention_notice(api, user)
 """
 

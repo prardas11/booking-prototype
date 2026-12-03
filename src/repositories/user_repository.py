@@ -410,7 +410,8 @@ class UserRepository:
         """A seeded demo account (no registry link) by its ID, e.g. ``STU000001``."""
         row = self.connection.execute(
             _USER_SELECT
-            + " WHERE u.user_institutional_id = ? AND u.warwick_person_id IS NULL",
+            + " WHERE u.user_institutional_id = ? AND u.warwick_person_id IS NULL"
+            " AND u.is_masked = 0",
             (institutional_id,),
         ).fetchone()
         return self._to_user(row) if row else None

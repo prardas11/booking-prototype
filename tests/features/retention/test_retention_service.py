@@ -25,6 +25,7 @@ def _book(app_db, user, day=OLD, start="10:00", status="Booked", booked_for=None
         start_time=start,
         end_time=f"{int(start[:2]) + 1:02d}:00",
         reason="Private reason",
+        booking_code=f"{app_db.execute('SELECT COUNT(*) FROM bookings').fetchone()[0] + 100001}",
         booked_for_user_id=booked_for.user_id if booked_for else None,
     )
     if status != "Booked":
@@ -318,12 +319,13 @@ def _slot_booking(app_db, user, slot_id, *, booked_for=None, course_id=None):
         """
         INSERT INTO bookings (
             user_id, booking_date, start_time, end_time, booking_status_id, booking_reason,
-            booked_for_user_id, course_id, slot_id
+            booked_for_user_id, course_id, slot_id, booking_code
         )
         VALUES (?, '2025-09-10', '14:00', '15:00',
                 (SELECT booking_status_id FROM booking_statuses
                  WHERE booking_status_text = 'Attended'),
-                'Session', ?, ?, ?)
+                'Session', ?, ?, ?,
+                (SELECT printf('%06d', COUNT(*) + 200001) FROM bookings))
         """,
         (user.user_id, booked_for.user_id if booked_for else None, course_id, slot_id),
     )

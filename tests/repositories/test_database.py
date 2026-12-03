@@ -2234,7 +2234,7 @@ def test_audit_and_booking_timestamps_use_local_time(connection):
     assert cancelled_at.startswith(expected)
 
 
-def test_v6_database_migrates_to_v7_keeping_users():
+def test_v6_database_migrates_to_current_keeping_users():
     from repositories.database import CURRENT_SCHEMA_VERSION
 
     connection = sqlite3.connect(":memory:")
@@ -2257,7 +2257,7 @@ def test_v6_database_migrates_to_v7_keeping_users():
         """
     )
 
-    assert database.migrate_to_current(connection) == 1
+    assert database.migrate_to_current(connection) == 3
     assert connection.execute("PRAGMA user_version").fetchone()[0] == CURRENT_SCHEMA_VERSION
     assert tuple(
         connection.execute("SELECT user_institutional_id, email_verified_at FROM users").fetchone()
@@ -2351,3 +2351,63 @@ def test_migrations_chain_from_version_7_up_to_the_current_version(connection):
 
 def test_a_version_9_database_needs_no_migration(connection):
     assert Database(Path(":memory:")).migrate(connection) is False
+
+
+def _drop_parts(connection, *parts, version):
+    statements = {
+        "auth": "DROP TABLE auth_events; DROP TABLE auth_challenges; DROP TABLE auth_identities;"
+        "ALTER TABLE users DROP COLUMN email_verified_at;",
+        "special": "DROP TRIGGER special_resource_access_requires_student;"
+        "DROP TRIGGER special_resource_access_requires_student_update;"
+        "DROP TABLE special_resource_access;",
+        "requests": "DROP TABLE special_resource_access_requests;",
+        "retention": "DROP TRIGGER bookings_delete_requires_cancelled;"
+        "DROP TABLE retention_override; DROP TABLE retention_notice;"
+        "ALTER TABLE users DROP COLUMN is_masked;",
+        "codes": "DROP INDEX idx_bookings_booking_code;"
+        "ALTER TABLE bookings DROP COLUMN booking_code;",
+    }
+    connection.executescript(
+        "".join(statements[part] for part in parts) + f"PRAGMA user_version = {version};"
+    )
+
+
+@pytest.mark.parametrize(
+    ("version", "missing"),
+    [
+        (7, ("special", "requests", "retention", "codes")),  # sign-in branch
+        (7, ("auth", "requests", "retention", "codes")),  # special-access branch
+        (8, ("auth", "requests", "retention", "codes")),
+        (8, ("requests", "retention", "codes")),
+        (9, ("auth",)),  # main before sign-in was merged
+        (9, ("auth", "retention")),
+        (9, ("codes",)),
+    ],
+)
+def test_every_branch_shape_migrates_to_the_current_schema(connection, version, missing):
+    user_id, resource_id, status_id = _insert_booking_prerequisites(connection)
+    _insert_booking(connection, user_id, resource_id, status_id, "09:00", "10:00")
+    connection.commit()
+    _drop_parts(connection, *missing, version=version)
+    if "auth" not in missing:
+        connection.execute(
+            "INSERT INTO auth_events (action, summary) VALUES ('OTP_SENT', 'kept')"
+        )
+        connection.commit()
+
+    database = Database(Path(":memory:"))
+    database.migrate_to_current(connection)
+
+    fresh = sqlite3.connect(":memory:")
+    database.initialize(fresh)
+    objects = "SELECT type, name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'"
+    assert set(connection.execute(objects)) == set(fresh.execute(objects))
+    fresh.close()
+    assert {"is_masked", "email_verified_at"} <= Database._columns(connection, "users")
+    code = connection.execute("SELECT booking_code FROM bookings").fetchone()[0]
+    if "codes" in missing:
+        assert len(code) == 6
+    if "auth" not in missing:
+        assert connection.execute("SELECT summary FROM auth_events").fetchone()[0] == "kept"
+    assert database.migrate(connection) is False
+    Database.check_foreign_keys(connection)

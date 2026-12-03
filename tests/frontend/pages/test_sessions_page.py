@@ -17,9 +17,10 @@ def _sessions_app(app_db, tmp_path, monkeypatch, code):
     app_code = f"""
 from pathlib import Path
 from endpoints.endpoints import Endpoints
+from features.auth.auth_service import AuthService
 from frontend.pages.sessions_page import SessionsPage
 api = Endpoints(Path({str(db_path)!r}))
-user = api.current_user({code!r})
+user = AuthService(api._connection).find_user({code!r})
 SessionsPage.render(api, user)
 api.close()
 """
