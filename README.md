@@ -158,3 +158,19 @@ python -m pytest
 ```
 
 Tests use an in-memory SQLite database. The application database is `data/bookings.db`, and Git ignores it.
+
+## Check line-by-line test coverage
+
+To see which lines in the Streamlit entry point run during tests, generate
+terminal, HTML, and LCOV reports:
+
+```text
+python -m pytest --cov=frontend.app --cov-report=term-missing --cov-report=html --cov-report=lcov:coverage.lcov
+```
+
+Open `htmlcov/index.html` and select `frontend/app.py` for line-by-line
+highlights and missed lines. Branch coverage is enabled as well, so the report
+also identifies untested conditional paths. The `coverage.lcov` file can be
+used by a VS Code coverage gutter extension to show the results beside the
+source. Coverage indicates what the tests execute; it does not guarantee that
+the behavior is correct.

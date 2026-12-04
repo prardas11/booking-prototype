@@ -1,0 +1,7862 @@
+SF:src/config.py
+DA:1,1
+DA:2,1
+DA:3,1
+DA:5,1
+DA:6,1
+DA:7,1
+DA:9,1
+DA:10,1
+DA:11,1
+DA:12,1
+DA:13,1
+DA:16,1
+DA:17,1
+DA:19,1
+DA:22,1
+DA:23,1
+DA:25,1
+DA:27,1
+DA:28,1
+DA:29,1
+DA:32,1
+DA:33,1
+DA:34,1
+DA:42,1
+DA:52,1
+DA:53,1
+DA:54,1
+DA:56,1
+DA:59,1
+DA:61,1
+DA:62,1
+DA:63,1
+DA:64,1
+DA:67,1
+DA:71,1
+DA:77,1
+DA:78,1
+DA:80,1
+DA:87,1
+DA:88,1
+DA:95,1
+DA:96,1
+DA:98,1
+DA:99,1
+DA:102,1
+DA:106,1
+DA:108,1
+DA:111,1
+DA:118,1
+DA:121,1
+DA:123,1
+DA:124,1
+DA:125,1
+DA:126,1
+DA:127,1
+LF:55
+LH:55
+FN:88,90,_email_list
+FNDA:1,_email_list
+FNF:1
+FNH:1
+end_of_record
+SF:src/endpoints/__init__.py
+end_of_record
+SF:src/endpoints/endpoints.py
+DA:7,1
+DA:8,1
+DA:9,1
+DA:10,1
+DA:11,1
+DA:13,1
+DA:14,1
+DA:15,1
+DA:16,1
+DA:17,1
+DA:18,1
+DA:19,1
+DA:20,1
+DA:21,1
+DA:22,1
+DA:23,1
+DA:24,1
+DA:25,1
+DA:26,1
+DA:27,1
+DA:28,1
+DA:29,1
+DA:30,1
+DA:31,1
+DA:32,1
+DA:33,1
+DA:34,1
+DA:35,1
+DA:41,1
+DA:42,1
+DA:43,1
+DA:46,1
+DA:47,1
+DA:48,1
+DA:49,1
+DA:50,1
+DA:51,1
+DA:52,1
+DA:53,1
+DA:54,1
+DA:55,1
+DA:58,1
+DA:59,1
+DA:60,1
+DA:61,1
+DA:62,1
+DA:63,1
+DA:66,1
+DA:69,1
+DA:70,1
+DA:71,1
+DA:72,1
+DA:73,1
+DA:74,1
+DA:75,1
+DA:76,1
+DA:77,1
+DA:78,1
+DA:79,1
+DA:80,1
+DA:81,1
+DA:82,1
+DA:83,1
+DA:85,1
+DA:86,0
+DA:88,1
+DA:89,0
+DA:91,1
+DA:92,1
+DA:96,1
+DA:97,1
+DA:99,0
+DA:103,1
+DA:105,1
+DA:107,1
+DA:113,1
+DA:115,1
+DA:117,1
+DA:119,1
+DA:121,0
+DA:123,1
+DA:124,1
+DA:126,1
+DA:129,1
+DA:131,1
+DA:136,1
+DA:137,1
+DA:139,1
+DA:141,1
+DA:143,1
+DA:145,1
+DA:147,1
+DA:148,1
+DA:149,1
+DA:151,1
+DA:153,1
+DA:155,1
+DA:156,1
+DA:157,0
+DA:159,1
+DA:160,1
+DA:161,1
+DA:163,1
+DA:164,1
+DA:166,1
+DA:181,1
+DA:182,1
+DA:183,1
+DA:190,1
+DA:191,1
+DA:192,1
+DA:196,1
+DA:197,1
+DA:199,1
+DA:200,1
+DA:202,1
+DA:203,1
+DA:205,1
+DA:206,1
+DA:208,1
+DA:209,1
+DA:211,1
+DA:212,1
+DA:214,1
+DA:217,1
+DA:219,1
+DA:222,1
+DA:224,1
+DA:227,1
+DA:229,1
+DA:232,1
+DA:234,1
+DA:237,1
+DA:239,1
+DA:242,1
+DA:244,1
+DA:245,0
+DA:247,1
+DA:248,1
+DA:250,1
+DA:251,1
+DA:253,1
+DA:261,1
+DA:265,1
+DA:269,1
+DA:271,1
+DA:272,1
+DA:274,1
+DA:275,0
+DA:277,1
+DA:279,1
+DA:283,1
+DA:284,1
+DA:286,1
+DA:287,1
+DA:289,1
+DA:292,1
+DA:296,1
+DA:297,1
+DA:300,1
+DA:302,1
+DA:303,1
+DA:304,1
+DA:308,1
+DA:309,1
+DA:310,1
+DA:312,1
+DA:313,1
+DA:314,1
+DA:316,1
+DA:317,1
+DA:318,1
+DA:320,1
+DA:321,1
+DA:322,1
+DA:324,1
+DA:325,1
+DA:326,1
+DA:330,1
+DA:331,1
+DA:333,1
+DA:334,1
+DA:335,1
+DA:337,1
+DA:338,1
+DA:339,0
+DA:341,0
+DA:345,1
+DA:347,1
+DA:349,1
+DA:352,1
+DA:354,1
+DA:356,1
+DA:358,1
+DA:360,1
+LF:195
+LH:186
+FN:70,83,Endpoints.__init__
+FNDA:1,Endpoints.__init__
+FN:86,86,Endpoints.__enter__
+FNDA:0,Endpoints.__enter__
+FN:89,89,Endpoints.__exit__
+FNDA:0,Endpoints.__exit__
+FN:92,92,Endpoints.close
+FNDA:1,Endpoints.close
+FN:98,99,Endpoints.ensure_database
+FNDA:0,Endpoints.ensure_database
+FN:104,105,Endpoints.current_user
+FNDA:1,Endpoints.current_user
+FN:108,113,Endpoints.start_sign_in
+FNDA:1,Endpoints.start_sign_in
+FN:116,117,Endpoints.verify_sign_in_code
+FNDA:1,Endpoints.verify_sign_in_code
+FN:120,121,Endpoints.sign_in_with_link
+FNDA:0,Endpoints.sign_in_with_link
+FN:124,124,Endpoints.resend_sign_in_code
+FNDA:1,Endpoints.resend_sign_in_code
+FN:127,129,Endpoints.sign_in_with_identity
+FNDA:1,Endpoints.sign_in_with_identity
+FN:134,137,Endpoints.register_account
+FNDA:1,Endpoints.register_account
+FN:140,141,Endpoints.demo_accounts
+FNDA:1,Endpoints.demo_accounts
+FN:144,145,Endpoints.mock_sign_in
+FNDA:1,Endpoints.mock_sign_in
+FN:149,149,Endpoints.mock_login_enabled
+FNDA:1,Endpoints.mock_login_enabled
+FN:152,153,Endpoints.directory_status
+FNDA:1,Endpoints.directory_status
+FN:157,157,Endpoints.oidc_provider_labels
+FNDA:0,Endpoints.oidc_provider_labels
+FN:161,161,Endpoints.invalid_sign_in_message
+FNDA:1,Endpoints.invalid_sign_in_message
+FN:165,179,Endpoints.access_for
+FNDA:1,Endpoints.access_for
+FN:183,188,Endpoints.booking_access_for
+FNDA:1,Endpoints.booking_access_for
+FN:192,192,Endpoints.owns_booking
+FNDA:1,Endpoints.owns_booking
+FN:197,197,Endpoints.create_booking
+FNDA:1,Endpoints.create_booking
+FN:200,200,Endpoints.update_booking
+FNDA:1,Endpoints.update_booking
+FN:203,203,Endpoints.cancel_booking
+FNDA:1,Endpoints.cancel_booking
+FN:206,206,Endpoints.delete_booking
+FNDA:1,Endpoints.delete_booking
+FN:209,209,Endpoints.record_attendance
+FNDA:1,Endpoints.record_attendance
+FN:212,212,Endpoints.resources
+FNDA:1,Endpoints.resources
+FN:217,217,Endpoints.bookable_resources
+FNDA:1,Endpoints.bookable_resources
+FN:222,222,Endpoints.restricted_resource_access_options
+FNDA:1,Endpoints.restricted_resource_access_options
+FN:227,227,Endpoints.request_special_resource_access
+FNDA:1,Endpoints.request_special_resource_access
+FN:232,232,Endpoints.my_special_resource_access_requests
+FNDA:1,Endpoints.my_special_resource_access_requests
+FN:237,237,Endpoints.pending_special_resource_access_requests
+FNDA:1,Endpoints.pending_special_resource_access_requests
+FN:242,242,Endpoints.review_special_resource_access_request
+FNDA:1,Endpoints.review_special_resource_access_request
+FN:245,245,Endpoints.students
+FNDA:0,Endpoints.students
+FN:248,248,Endpoints.departments
+FNDA:1,Endpoints.departments
+FN:251,251,Endpoints.courses
+FNDA:1,Endpoints.courses
+FN:260,263,Endpoints.session_slots
+FNDA:1,Endpoints.session_slots
+FN:268,269,Endpoints.upcoming_session_slots
+FNDA:1,Endpoints.upcoming_session_slots
+FN:272,272,Endpoints.session_slot
+FNDA:1,Endpoints.session_slot
+FN:275,275,Endpoints.booking_date_bounds
+FNDA:0,Endpoints.booking_date_bounds
+FN:278,279,Endpoints.daily_booking_counts
+FNDA:1,Endpoints.daily_booking_counts
+FN:284,284,Endpoints.search_bookings
+FNDA:1,Endpoints.search_bookings
+FN:287,287,Endpoints.get_booking
+FNDA:1,Endpoints.get_booking
+FN:292,294,Endpoints.busy_intervals
+FNDA:1,Endpoints.busy_intervals
+FN:300,300,Endpoints.available_start_times
+FNDA:1,Endpoints.available_start_times
+FN:304,304,Endpoints.available_end_times
+FNDA:1,Endpoints.available_end_times
+FN:310,310,Endpoints.latest_bookable_date
+FNDA:1,Endpoints.latest_bookable_date
+FN:314,314,Endpoints.booking_times
+FNDA:1,Endpoints.booking_times
+FN:318,318,Endpoints.round_up_to_slot
+FNDA:1,Endpoints.round_up_to_slot
+FN:322,322,Endpoints.minutes_from_time
+FNDA:1,Endpoints.minutes_from_time
+FN:326,326,Endpoints.time_from_minutes
+FNDA:1,Endpoints.time_from_minutes
+FN:331,331,Endpoints.analytics_report
+FNDA:1,Endpoints.analytics_report
+FN:335,335,Endpoints.export_tables
+FNDA:1,Endpoints.export_tables
+FN:339,341,Endpoints.export_columns
+FNDA:0,Endpoints.export_columns
+FN:346,347,Endpoints.retention_notice_for
+FNDA:1,Endpoints.retention_notice_for
+FN:352,352,Endpoints.reply_to_retention_notice
+FNDA:1,Endpoints.reply_to_retention_notice
+FN:355,356,Endpoints.retention_status
+FNDA:1,Endpoints.retention_status
+FN:359,360,Endpoints.run_retention
+FNDA:1,Endpoints.run_retention
+FNF:58
+FNH:50
+end_of_record
+SF:src/features/__init__.py
+end_of_record
+SF:src/features/analytics/__init__.py
+end_of_record
+SF:src/features/analytics/analytics_service.py
+DA:7,1
+DA:9,1
+DA:11,1
+DA:12,1
+DA:13,1
+DA:14,1
+DA:15,1
+DA:16,1
+DA:17,1
+DA:18,1
+DA:19,1
+DA:20,1
+DA:21,1
+DA:22,1
+DA:23,1
+DA:24,1
+DA:25,1
+DA:26,1
+DA:30,1
+DA:57,1
+DA:60,1
+DA:61,1
+DA:62,1
+DA:63,1
+DA:64,1
+DA:66,1
+DA:69,1
+DA:73,1
+DA:74,1
+DA:75,1
+DA:76,1
+DA:77,1
+DA:78,1
+DA:79,1
+DA:83,1
+DA:84,1
+DA:89,1
+DA:115,1
+DA:116,1
+DA:118,1
+DA:122,1
+DA:123,1
+DA:124,1
+DA:125,1
+DA:126,1
+DA:127,1
+DA:128,1
+DA:129,1
+DA:130,1
+DA:142,1
+DA:144,1
+DA:145,1
+DA:147,1
+DA:148,1
+DA:149,1
+DA:150,1
+DA:152,1
+DA:153,1
+DA:155,1
+DA:156,1
+DA:157,1
+DA:158,1
+DA:160,1
+DA:161,1
+DA:163,1
+DA:167,1
+DA:168,0
+DA:169,1
+DA:170,1
+DA:173,1
+LF:70
+LH:69
+FN:62,64,AnalyticsService.__init__
+FNDA:1,AnalyticsService.__init__
+FN:69,113,AnalyticsService.build_report
+FNDA:1,AnalyticsService.build_report
+FN:117,142,AnalyticsService.export_tables
+FNDA:1,AnalyticsService.export_tables
+FN:146,150,AnalyticsService._allow_listed
+FNDA:1,AnalyticsService._allow_listed
+FN:154,158,AnalyticsService._special_access_export
+FNDA:1,AnalyticsService._special_access_export
+FN:162,173,AnalyticsService._no_show_export
+FNDA:1,AnalyticsService._no_show_export
+FNF:6
+FNH:6
+BRDA:123,0,jump to line 124,1
+BRDA:123,0,jump to line 125,0
+BRDA:128,0,jump to line 129,1
+BRDA:128,0,jump to line 130,0
+BRDA:148,0,jump to line 149,1
+BRDA:148,0,jump to line 150,1
+BRDA:156,0,jump to line 157,1
+BRDA:156,0,jump to line 158,1
+BRDA:167,0,jump to line 168,0
+BRDA:167,0,jump to line 169,1
+BRF:10
+BRH:7
+end_of_record
+SF:src/features/analytics/benchmark.py
+DA:11,1
+DA:12,1
+DA:13,1
+DA:14,1
+DA:15,1
+DA:17,1
+DA:18,1
+DA:19,1
+DA:20,1
+DA:21,1
+DA:22,1
+DA:23,1
+DA:24,1
+DA:25,1
+DA:26,1
+DA:27,1
+DA:28,1
+DA:29,1
+DA:31,1
+DA:34,1
+DA:35,1
+DA:36,1
+DA:38,1
+DA:39,1
+DA:40,1
+DA:41,1
+DA:43,1
+DA:44,1
+DA:45,1
+DA:46,1
+DA:47,1
+DA:48,1
+DA:49,1
+DA:51,1
+DA:52,1
+DA:53,1
+DA:54,1
+DA:55,1
+DA:56,1
+DA:57,1
+DA:58,1
+DA:59,1
+DA:62,1
+DA:63,1
+DA:64,1
+DA:65,1
+DA:66,1
+DA:67,1
+DA:68,1
+DA:69,1
+DA:70,1
+DA:71,1
+DA:73,1
+DA:75,1
+DA:81,1
+DA:82,1
+DA:83,1
+DA:84,1
+DA:87,1
+DA:89,1
+DA:90,1
+DA:92,0
+DA:93,0
+DA:95,1
+DA:96,1
+DA:97,1
+DA:98,1
+DA:99,1
+DA:102,1
+DA:103,0
+LF:70
+LH:67
+FN:37,79,Benchmark.run_benchmark
+FNDA:1,Benchmark.run_benchmark
+FN:83,99,Benchmark.main
+FNDA:1,Benchmark.main
+FNF:2
+FNH:2
+BRDA:89,0,jump to line 90,1
+BRDA:89,0,jump to line 92,0
+BRDA:102,0,jump to line 103,0
+BRDA:102,0,exit the module,1
+BRF:4
+BRH:2
+end_of_record
+SF:src/features/analytics/booking_frame.py
+DA:3,1
+DA:5,1
+DA:7,1
+DA:8,1
+DA:10,1
+DA:24,1
+DA:25,1
+DA:26,1
+DA:27,1
+DA:28,1
+DA:29,1
+DA:32,1
+DA:35,1
+DA:36,1
+DA:37,1
+DA:40,1
+DA:41,1
+DA:42,1
+DA:44,1
+DA:45,1
+DA:46,1
+DA:47,1
+LF:22
+LH:22
+FN:27,42,BookingFrame.bookings_frame
+FNDA:1,BookingFrame.bookings_frame
+FN:46,47,BookingFrame._minutes
+FNDA:1,BookingFrame._minutes
+FNF:2
+FNH:2
+end_of_record
+SF:src/features/analytics/no_show_metrics.py
+DA:8,1
+DA:9,1
+DA:11,1
+DA:13,1
+DA:15,1
+DA:18,1
+DA:19,1
+DA:20,1
+DA:22,1
+DA:23,1
+DA:24,1
+DA:26,1
+DA:27,1
+DA:40,1
+DA:41,1
+DA:53,1
+DA:54,1
+DA:55,1
+DA:56,1
+DA:57,1
+DA:58,1
+DA:61,1
+DA:62,1
+DA:63,1
+DA:64,1
+DA:66,1
+DA:67,1
+DA:69,1
+DA:70,1
+LF:29
+LH:29
+FN:21,24,NoShowMetrics.overall_rate
+FNDA:1,NoShowMetrics.overall_rate
+FN:33,64,NoShowMetrics.rates_by_group
+FNDA:1,NoShowMetrics.rates_by_group
+FN:68,70,NoShowMetrics._past
+FNDA:1,NoShowMetrics._past
+FNF:3
+FNH:3
+BRDA:53,0,jump to line 54,1
+BRDA:53,0,jump to line 55,1
+BRF:2
+BRH:2
+end_of_record
+SF:src/features/analytics/privacy_filter.py
+DA:3,1
+DA:5,1
+DA:7,1
+DA:10,1
+DA:11,1
+DA:12,1
+DA:16,1
+DA:18,1
+DA:19,1
+DA:25,1
+DA:26,1
+DA:32,1
+DA:33,0
+DA:34,1
+DA:43,1
+DA:44,1
+DA:53,1
+DA:54,1
+DA:55,1
+DA:56,1
+DA:57,1
+DA:58,1
+DA:60,1
+DA:61,1
+DA:62,1
+DA:63,1
+LF:26
+LH:25
+FN:15,16,PrivacyFilter.suppress_small
+FNDA:1,PrivacyFilter.suppress_small
+FN:24,63,PrivacyFilter.privacy_safe_group_summary
+FNDA:1,PrivacyFilter.privacy_safe_group_summary
+FNF:2
+FNH:2
+BRDA:25,0,jump to line 26,1
+BRDA:25,0,jump to line 43,1
+BRDA:32,0,jump to line 33,0
+BRDA:32,0,jump to line 34,1
+BRDA:53,0,jump to line 54,1
+BRDA:53,0,jump to line 55,1
+BRDA:60,0,jump to line 61,1
+BRDA:60,0,jump to line 63,1
+BRF:8
+BRH:7
+end_of_record
+SF:src/features/analytics/special_access_metrics.py
+DA:9,1
+DA:11,1
+DA:13,1
+DA:22,1
+DA:23,1
+DA:24,1
+DA:26,1
+DA:30,1
+DA:34,1
+DA:35,1
+DA:43,1
+DA:44,1
+DA:45,1
+DA:46,1
+DA:47,1
+DA:48,1
+DA:56,1
+DA:57,1
+DA:58,1
+LF:19
+LH:19
+FN:25,32,SpecialAccessMetrics.students_by_department
+FNDA:1,SpecialAccessMetrics.students_by_department
+FN:38,60,SpecialAccessMetrics.demand
+FNDA:1,SpecialAccessMetrics.demand
+FNF:2
+FNH:2
+BRDA:44,0,jump to line 45,1
+BRDA:44,0,jump to line 46,1
+BRF:2
+BRH:2
+end_of_record
+SF:src/features/analytics/usage_metrics.py
+DA:7,1
+DA:9,1
+DA:11,1
+DA:12,1
+DA:15,1
+DA:16,1
+DA:17,1
+DA:18,1
+DA:19,1
+DA:20,1
+DA:27,1
+DA:28,1
+DA:30,1
+DA:31,1
+DA:38,1
+DA:40,1
+DA:41,1
+DA:42,1
+DA:43,1
+DA:44,1
+DA:46,1
+DA:47,1
+DA:49,1
+DA:50,1
+DA:51,1
+DA:52,1
+DA:53,1
+DA:54,1
+DA:55,1
+DA:56,1
+DA:58,1
+DA:59,1
+DA:61,1
+DA:62,1
+DA:63,1
+DA:64,1
+DA:76,1
+DA:77,1
+DA:79,1
+DA:80,1
+DA:83,1
+DA:84,1
+DA:85,1
+DA:86,1
+DA:93,1
+DA:94,1
+DA:95,1
+DA:96,1
+DA:98,1
+DA:99,1
+DA:101,1
+DA:102,1
+DA:103,1
+DA:105,1
+DA:107,0
+DA:108,1
+DA:109,1
+DA:114,1
+DA:117,1
+LF:59
+LH:58
+FN:18,25,UsageMetrics.summary
+FNDA:1,UsageMetrics.summary
+FN:29,38,UsageMetrics.resource_frequency
+FNDA:1,UsageMetrics.resource_frequency
+FN:42,44,UsageMetrics.busiest_days
+FNDA:1,UsageMetrics.busiest_days
+FN:48,56,UsageMetrics.busiest_hours
+FNDA:1,UsageMetrics.busiest_hours
+FN:60,77,UsageMetrics.day_hour_matrix
+FNDA:1,UsageMetrics.day_hour_matrix
+FN:81,96,UsageMetrics.cancellation_summary
+FNDA:1,UsageMetrics.cancellation_summary
+FN:84,91,UsageMetrics.cancellation_summary._row
+FNDA:1,UsageMetrics.cancellation_summary._row
+FN:100,117,UsageMetrics.booking_trends
+FNDA:1,UsageMetrics.booking_trends
+FNF:8
+FNH:8
+BRDA:94,0,jump to line 95,1
+BRDA:94,0,jump to line 96,1
+BRDA:101,0,jump to line 102,1
+BRDA:101,0,jump to line 103,1
+BRDA:103,0,jump to line 105,1
+BRDA:103,0,jump to line 107,0
+BRF:6
+BRH:5
+end_of_record
+SF:src/features/analytics/utilisation_metrics.py
+DA:3,1
+DA:5,1
+DA:7,1
+DA:8,1
+DA:9,1
+DA:10,1
+DA:11,1
+DA:14,1
+DA:15,1
+DA:16,1
+DA:18,1
+DA:19,1
+DA:20,1
+DA:21,1
+DA:22,1
+DA:23,1
+DA:24,1
+DA:26,1
+DA:27,1
+DA:28,1
+DA:29,1
+DA:31,1
+DA:32,1
+DA:35,1
+DA:38,1
+DA:41,1
+DA:42,1
+DA:43,1
+DA:44,1
+DA:45,1
+DA:46,1
+DA:47,1
+DA:48,1
+DA:49,1
+DA:50,1
+DA:52,1
+DA:53,1
+DA:61,1
+DA:62,1
+DA:63,1
+DA:64,1
+DA:70,1
+DA:71,1
+DA:72,1
+DA:73,1
+DA:74,1
+DA:75,1
+DA:85,1
+DA:86,1
+DA:87,0
+DA:88,1
+DA:90,1
+DA:91,1
+DA:97,1
+DA:98,1
+DA:99,1
+DA:100,1
+DA:101,1
+DA:102,1
+DA:104,1
+DA:106,1
+DA:107,1
+DA:108,1
+DA:109,1
+DA:115,1
+DA:116,1
+DA:117,1
+DA:118,1
+DA:119,1
+LF:69
+LH:68
+FN:17,29,UtilisationMetrics._occupied_minutes
+FNDA:1,UtilisationMetrics._occupied_minutes
+FN:35,50,UtilisationMetrics.available_minutes
+FNDA:1,UtilisationMetrics.available_minutes
+FN:60,88,UtilisationMetrics.resource_utilisation
+FNDA:1,UtilisationMetrics.resource_utilisation
+FN:96,119,UtilisationMetrics.pressure_weeks
+FNDA:1,UtilisationMetrics.pressure_weeks
+FNF:4
+FNH:4
+BRDA:20,0,jump to line 21,1
+BRDA:20,0,jump to line 27,1
+BRDA:21,0,jump to line 22,1
+BRDA:21,0,jump to line 26,1
+BRDA:22,0,jump to line 23,1
+BRDA:22,0,jump to line 24,1
+BRDA:27,0,jump to line 28,1
+BRDA:27,0,jump to line 29,0
+BRDA:42,0,jump to line 43,1
+BRDA:42,0,jump to line 50,1
+BRDA:45,0,jump to line 46,1
+BRDA:45,0,jump to line 47,1
+BRDA:47,0,jump to line 48,1
+BRDA:47,0,jump to line 49,1
+BRDA:63,0,jump to line 64,1
+BRDA:63,0,jump to line 70,1
+BRDA:71,0,jump to line 72,1
+BRDA:71,0,jump to line 85,1
+BRDA:86,0,jump to line 87,0
+BRDA:86,0,jump to line 88,1
+BRDA:98,0,jump to line 99,1
+BRDA:98,0,jump to line 104,1
+BRDA:99,0,jump to line 100,1
+BRDA:99,0,jump to line 101,1
+BRF:24
+BRH:22
+end_of_record
+SF:src/features/auth/__init__.py
+end_of_record
+SF:src/features/auth/auth_service.py
+DA:3,1
+DA:5,1
+DA:6,1
+DA:7,1
+DA:8,1
+DA:9,1
+DA:11,1
+DA:12,1
+DA:15,1
+DA:16,1
+DA:17,1
+DA:18,1
+DA:20,1
+DA:22,1
+DA:24,1
+DA:25,1
+DA:26,0
+DA:27,0
+DA:28,1
+DA:30,1
+DA:34,1
+DA:35,1
+DA:36,1
+DA:38,1
+DA:39,1
+DA:40,1
+DA:41,1
+DA:42,1
+DA:49,1
+DA:50,1
+DA:52,1
+DA:53,1
+DA:54,1
+DA:55,1
+DA:57,1
+DA:58,1
+DA:60,1
+DA:61,1
+DA:62,1
+DA:64,1
+DA:65,1
+DA:66,1
+DA:67,0
+DA:68,1
+DA:69,1
+DA:74,1
+DA:80,1
+DA:87,1
+DA:89,1
+DA:90,1
+DA:91,1
+LF:51
+LH:48
+FN:17,18,AuthService.__init__
+FNDA:1,AuthService.__init__
+FN:21,22,AuthService.find_user
+FNDA:1,AuthService.find_user
+FN:25,28,AuthService._check_password
+FNDA:1,AuthService._check_password
+FN:33,87,AuthService.authenticate
+FNDA:1,AuthService.authenticate
+FN:91,91,AuthService.invalid_login_message
+FNDA:1,AuthService.invalid_login_message
+FNF:5
+FNH:5
+BRDA:25,0,jump to line 26,0
+BRDA:25,0,jump to line 28,1
+BRDA:41,0,jump to line 42,1
+BRDA:41,0,jump to line 52,1
+BRDA:53,0,jump to line 54,1
+BRDA:53,0,jump to line 57,1
+BRDA:60,0,jump to line 61,1
+BRDA:60,0,jump to line 64,1
+BRDA:64,0,jump to line 65,1
+BRDA:64,0,jump to line 80,1
+BRDA:66,0,jump to line 67,0
+BRDA:66,0,jump to line 68,1
+BRF:12
+BRH:10
+end_of_record
+SF:src/features/auth/directory_check.py
+DA:16,1
+DA:17,1
+DA:18,1
+DA:19,1
+DA:20,1
+DA:21,1
+DA:23,1
+DA:24,1
+DA:27,1
+DA:28,1
+DA:29,1
+DA:30,1
+DA:31,1
+DA:35,1
+DA:36,1
+DA:37,1
+DA:39,1
+DA:40,1
+DA:42,1
+DA:43,1
+DA:44,1
+DA:45,1
+DA:46,1
+DA:47,1
+DA:48,1
+DA:49,1
+DA:50,1
+DA:51,1
+DA:52,1
+DA:56,1
+DA:57,1
+DA:59,1
+DA:60,1
+DA:61,1
+DA:62,1
+DA:63,1
+DA:64,1
+DA:65,1
+DA:67,1
+DA:69,1
+DA:70,1
+DA:71,1
+DA:75,1
+DA:77,1
+DA:79,1
+DA:80,1
+DA:81,1
+DA:82,1
+DA:91,1
+DA:92,1
+DA:94,1
+DA:95,1
+DA:96,1
+DA:98,1
+DA:100,1
+DA:102,1
+DA:114,1
+DA:115,1
+DA:116,1
+DA:117,1
+DA:118,1
+DA:119,1
+DA:120,1
+DA:121,1
+DA:122,1
+DA:123,1
+DA:124,0
+DA:125,1
+DA:137,1
+DA:138,1
+DA:140,1
+DA:145,1
+DA:146,1
+DA:147,1
+DA:148,1
+DA:149,1
+DA:150,0
+DA:151,1
+LF:78
+LH:76
+FN:29,31,DirectoryCheck.__init__
+FNDA:1,DirectoryCheck.__init__
+FN:37,37,DirectoryCheck.is_valid_email
+FNDA:1,DirectoryCheck.is_valid_email
+FN:41,52,DirectoryCheck.mock_role_for_email
+FNDA:1,DirectoryCheck.mock_role_for_email
+FN:57,57,DirectoryCheck.find_by_email
+FNDA:1,DirectoryCheck.find_by_email
+FN:60,65,DirectoryCheck.require_active
+FNDA:1,DirectoryCheck.require_active
+FN:68,75,DirectoryCheck.verify_account
+FNDA:1,DirectoryCheck.verify_account
+FN:78,87,DirectoryCheck.status_for
+FNDA:1,DirectoryCheck.status_for
+FN:93,96,DirectoryCheck.role_for_id
+FNDA:1,DirectoryCheck.role_for_id
+FN:99,100,DirectoryCheck.email_in_use
+FNDA:1,DirectoryCheck.email_in_use
+FN:110,138,DirectoryCheck.add_person
+FNDA:1,DirectoryCheck.add_person
+FN:141,151,DirectoryCheck.enrol
+FNDA:1,DirectoryCheck.enrol
+FNF:11
+FNH:11
+BRDA:43,0,jump to line 44,1
+BRDA:43,0,jump to line 45,1
+BRDA:45,0,jump to line 46,1
+BRDA:45,0,jump to line 47,1
+BRDA:48,0,jump to line 49,1
+BRDA:48,0,jump to line 50,1
+BRDA:50,0,jump to line 51,1
+BRDA:50,0,jump to line 52,1
+BRDA:61,0,jump to line 62,1
+BRDA:61,0,jump to line 63,1
+BRDA:63,0,jump to line 64,1
+BRDA:63,0,jump to line 65,1
+BRDA:70,0,jump to line 71,1
+BRDA:70,0,jump to line 75,1
+BRDA:80,0,jump to line 81,1
+BRDA:80,0,jump to line 82,1
+BRDA:94,0,jump to line 95,1
+BRDA:94,0,jump to line 96,1
+BRDA:119,0,jump to line 120,1
+BRDA:119,0,jump to line 123,1
+BRDA:123,0,jump to line 124,0
+BRDA:123,0,jump to line 125,1
+BRDA:149,0,jump to line 150,0
+BRDA:149,0,jump to line 151,1
+BRF:24
+BRH:22
+end_of_record
+SF:src/features/auth/email_code_service.py
+DA:8,1
+DA:9,1
+DA:10,1
+DA:11,1
+DA:13,1
+DA:14,1
+DA:15,1
+DA:16,1
+DA:17,1
+DA:19,1
+DA:20,1
+DA:21,1
+DA:22,1
+DA:25,1
+DA:26,1
+DA:27,1
+DA:28,1
+DA:32,1
+DA:33,1
+DA:34,1
+DA:36,1
+DA:37,1
+DA:38,1
+DA:40,1
+DA:41,1
+DA:42,1
+DA:44,1
+DA:45,1
+DA:46,1
+DA:48,1
+DA:49,1
+DA:50,1
+DA:52,1
+DA:53,1
+DA:54,1
+DA:58,1
+DA:60,1
+DA:61,0
+DA:62,1
+DA:63,1
+DA:64,1
+DA:65,1
+DA:66,1
+DA:67,1
+DA:68,1
+DA:69,1
+DA:70,1
+DA:71,1
+DA:72,1
+DA:73,1
+DA:74,1
+DA:83,1
+DA:85,1
+DA:86,1
+DA:90,1
+DA:91,1
+DA:92,1
+DA:93,1
+DA:94,1
+DA:95,1
+DA:96,1
+DA:97,1
+DA:98,1
+DA:100,1
+DA:102,1
+DA:103,1
+DA:105,1
+DA:106,1
+DA:107,1
+DA:108,1
+DA:109,1
+DA:112,1
+DA:113,1
+DA:114,1
+DA:119,1
+DA:120,0
+DA:121,1
+DA:122,1
+DA:123,1
+DA:125,1
+DA:127,1
+DA:128,1
+DA:129,1
+DA:130,1
+DA:131,1
+DA:134,0
+DA:135,1
+DA:136,1
+DA:137,1
+LF:89
+LH:86
+FN:27,28,EmailCodeService.__init__
+FNDA:1,EmailCodeService.__init__
+FN:34,34,EmailCodeService._pepper
+FNDA:1,EmailCodeService._pepper
+FN:38,38,EmailCodeService._digest
+FNDA:1,EmailCodeService._digest
+FN:42,42,EmailCodeService.code_hash
+FNDA:1,EmailCodeService.code_hash
+FN:46,46,EmailCodeService.token_hash
+FNDA:1,EmailCodeService.token_hash
+FN:50,50,EmailCodeService._stamp
+FNDA:1,EmailCodeService._stamp
+FN:54,54,EmailCodeService.sign_in_link
+FNDA:1,EmailCodeService.sign_in_link
+FN:59,83,EmailCodeService.issue
+FNDA:1,EmailCodeService.issue
+FN:86,86,EmailCodeService.details
+FNDA:1,EmailCodeService.details
+FN:92,98,EmailCodeService._problem
+FNDA:1,EmailCodeService._problem
+FN:101,123,EmailCodeService.verify_code
+FNDA:1,EmailCodeService.verify_code
+FN:126,137,EmailCodeService.verify_token
+FNDA:1,EmailCodeService.verify_token
+FNF:12
+FNH:12
+BRDA:60,0,jump to line 61,0
+BRDA:60,0,jump to line 62,1
+BRDA:69,0,jump to line 70,1
+BRDA:69,0,jump to line 73,1
+BRDA:71,0,jump to line 72,1
+BRDA:71,0,jump to line 73,1
+BRDA:92,0,jump to line 93,1
+BRDA:92,0,jump to line 94,1
+BRDA:94,0,jump to line 95,1
+BRDA:94,0,jump to line 96,1
+BRDA:96,0,jump to line 97,1
+BRDA:96,0,jump to line 98,1
+BRDA:108,0,jump to line 109,1
+BRDA:108,0,jump to line 121,1
+BRDA:109,0,jump to line 112,1
+BRDA:109,0,jump to line 119,1
+BRDA:119,0,jump to line 120,0
+BRDA:119,0,jump to line 121,1
+BRDA:121,0,jump to line 122,1
+BRDA:121,0,jump to line 123,1
+BRDA:131,0,jump to line 134,0
+BRDA:131,0,jump to line 135,1
+BRDA:135,0,jump to line 136,1
+BRDA:135,0,jump to line 137,1
+BRF:24
+BRH:21
+end_of_record
+SF:src/features/auth/email_notifier.py
+DA:8,1
+DA:9,1
+DA:10,1
+DA:12,1
+DA:13,1
+DA:14,1
+DA:16,1
+DA:19,1
+DA:22,1
+DA:23,1
+DA:25,1
+DA:26,0
+DA:28,1
+DA:29,1
+DA:30,1
+DA:31,1
+DA:32,1
+DA:33,1
+DA:34,1
+DA:35,1
+DA:36,1
+DA:38,1
+DA:39,1
+DA:41,1
+DA:44,1
+DA:47,1
+DA:48,1
+DA:50,1
+DA:51,1
+DA:52,1
+DA:60,1
+DA:61,1
+DA:62,1
+DA:63,1
+DA:64,1
+DA:65,1
+DA:66,1
+DA:67,1
+DA:68,1
+DA:69,1
+DA:70,1
+DA:71,1
+DA:72,1
+DA:73,1
+DA:74,1
+DA:80,1
+DA:81,1
+DA:82,1
+DA:87,1
+DA:88,1
+DA:89,1
+DA:96,1
+LF:52
+LH:51
+FN:26,26,EmailNotifier.send
+FNDA:0,EmailNotifier.send
+FN:30,36,EmailNotifier.current
+FNDA:1,EmailNotifier.current
+FN:40,41,EmailNotifier.use
+FNDA:1,EmailNotifier.use
+FN:48,48,ConsoleEmailNotifier.__init__
+FNDA:1,ConsoleEmailNotifier.__init__
+FN:51,57,ConsoleEmailNotifier.send
+FNDA:1,ConsoleEmailNotifier.send
+FN:62,96,SmtpEmailNotifier.send
+FNDA:1,SmtpEmailNotifier.send
+FNF:6
+FNH:5
+BRDA:30,0,jump to line 31,1
+BRDA:30,0,jump to line 32,1
+BRDA:32,0,jump to line 33,1
+BRDA:32,0,jump to line 34,1
+BRDA:34,0,jump to line 35,1
+BRDA:34,0,jump to line 36,1
+BRDA:70,0,jump to line 71,1
+BRDA:70,0,jump to line 72,0
+BRF:8
+BRH:7
+end_of_record
+SF:src/features/auth/oidc_sign_in_service.py
+DA:13,1
+DA:14,1
+DA:15,1
+DA:17,1
+DA:18,1
+DA:19,1
+DA:20,1
+DA:21,1
+DA:22,1
+DA:23,1
+DA:26,1
+DA:27,1
+DA:28,1
+DA:29,1
+DA:30,1
+DA:31,1
+DA:33,1
+DA:34,1
+DA:35,1
+DA:36,1
+DA:37,1
+DA:38,1
+DA:39,1
+DA:40,1
+DA:42,1
+DA:43,1
+DA:44,1
+DA:46,1
+DA:47,1
+DA:48,1
+DA:49,1
+DA:50,1
+DA:51,1
+DA:52,1
+DA:53,1
+DA:54,1
+DA:55,0
+DA:56,1
+DA:58,1
+DA:59,1
+DA:60,1
+DA:68,1
+DA:70,1
+DA:77,1
+DA:78,1
+DA:79,1
+DA:80,1
+DA:81,1
+DA:83,1
+DA:84,1
+DA:85,1
+DA:86,1
+DA:87,1
+DA:88,1
+DA:89,1
+DA:90,1
+DA:91,1
+DA:92,1
+DA:93,1
+DA:95,1
+DA:96,1
+DA:97,1
+DA:100,1
+DA:101,1
+DA:104,1
+DA:105,1
+DA:106,1
+DA:107,1
+DA:108,0
+DA:109,1
+DA:111,1
+DA:121,1
+DA:122,1
+DA:123,1
+DA:124,1
+DA:125,1
+DA:127,1
+DA:128,1
+DA:129,1
+DA:130,1
+DA:137,1
+DA:138,1
+DA:139,1
+DA:141,0
+DA:143,1
+DA:144,1
+DA:145,1
+DA:146,1
+DA:148,1
+DA:149,1
+DA:150,1
+DA:152,1
+DA:153,1
+DA:154,1
+DA:156,1
+DA:159,1
+DA:165,1
+DA:166,1
+DA:169,1
+DA:170,1
+DA:171,1
+DA:172,1
+DA:173,1
+DA:174,1
+DA:176,1
+DA:177,1
+DA:178,1
+DA:185,1
+DA:191,1
+LF:109
+LH:106
+FN:28,31,OidcSignInService.__init__
+FNDA:1,OidcSignInService.__init__
+FN:35,40,OidcSignInService.provider_from_issuer
+FNDA:1,OidcSignInService.provider_from_issuer
+FN:44,44,OidcSignInService._claim_email
+FNDA:1,OidcSignInService._claim_email
+FN:48,56,OidcSignInService._names
+FNDA:1,OidcSignInService._names
+FN:59,68,OidcSignInService._event
+FNDA:1,OidcSignInService._event
+FN:77,109,OidcSignInService.sign_in_with_claims
+FNDA:1,OidcSignInService.sign_in_with_claims
+FN:121,191,OidcSignInService._map_identity
+FNDA:1,OidcSignInService._map_identity
+FNF:7
+FNH:7
+BRDA:35,0,jump to line 36,1
+BRDA:35,0,jump to line 37,1
+BRDA:37,0,jump to line 38,1
+BRDA:37,0,jump to line 40,1
+BRDA:38,0,jump to line 37,1
+BRDA:38,0,jump to line 39,1
+BRDA:50,0,jump to line 51,1
+BRDA:50,0,jump to line 54,0
+BRDA:52,0,jump to line 53,1
+BRDA:52,0,jump to line 54,0
+BRDA:54,0,jump to line 55,0
+BRDA:54,0,jump to line 56,1
+BRDA:59,0,jump to line 60,1
+BRDA:59,0,jump to line 68,1
+BRDA:84,0,jump to line 85,1
+BRDA:84,0,jump to line 86,1
+BRDA:86,0,jump to line 87,1
+BRDA:86,0,jump to line 88,1
+BRDA:88,0,jump to line 89,1
+BRDA:88,0,jump to line 90,1
+BRDA:90,0,jump to line 91,1
+BRDA:90,0,jump to line 95,1
+BRDA:104,0,jump to line 105,1
+BRDA:104,0,jump to line 106,1
+BRDA:107,0,jump to line 108,0
+BRDA:107,0,jump to line 109,1
+BRDA:127,0,jump to line 128,1
+BRDA:127,0,jump to line 137,1
+BRDA:137,0,jump to line 138,1
+BRDA:137,0,jump to line 143,1
+BRDA:139,0,jump to line 141,0
+BRDA:139,0,jump to line 143,1
+BRDA:143,0,jump to line 144,1
+BRDA:143,0,jump to line 145,1
+BRDA:145,0,jump to line 146,1
+BRDA:145,0,jump to line 148,1
+BRDA:148,0,jump to line 149,1
+BRDA:148,0,jump to line 176,1
+BRDA:149,0,jump to line 150,1
+BRDA:149,0,jump to line 152,1
+BRDA:153,0,jump to line 154,1
+BRDA:153,0,jump to line 156,1
+BRDA:176,0,jump to line 177,1
+BRDA:176,0,jump to line 185,1
+BRF:44
+BRH:39
+end_of_record
+SF:src/features/auth/password_hasher.py
+DA:3,1
+DA:4,1
+DA:5,1
+DA:6,1
+DA:8,1
+DA:9,1
+DA:10,1
+DA:11,1
+DA:12,1
+DA:13,1
+DA:16,1
+DA:17,1
+DA:18,1
+DA:19,1
+DA:28,1
+DA:29,1
+DA:30,1
+DA:36,1
+DA:37,1
+DA:38,1
+DA:39,1
+DA:41,1
+DA:42,1
+DA:43,1
+DA:44,0
+DA:45,1
+DA:46,1
+DA:47,1
+DA:48,0
+DA:49,1
+DA:50,1
+DA:51,1
+DA:52,0
+DA:53,1
+DA:54,1
+DA:55,1
+DA:56,1
+DA:58,1
+DA:59,1
+DA:61,1
+LF:40
+LH:37
+FN:19,26,PasswordHasher._digest
+FNDA:1,PasswordHasher._digest
+FN:30,34,PasswordHasher._encode
+FNDA:1,PasswordHasher._encode
+FN:38,39,PasswordHasher.hash
+FNDA:1,PasswordHasher.hash
+FN:43,56,PasswordHasher.verify
+FNDA:1,PasswordHasher.verify
+FN:60,63,PasswordHasher.dummy_hash
+FNDA:1,PasswordHasher.dummy_hash
+FNF:5
+FNH:5
+BRDA:43,0,jump to line 44,0
+BRDA:43,0,jump to line 45,1
+BRDA:47,0,jump to line 48,0
+BRDA:47,0,jump to line 49,1
+BRDA:51,0,jump to line 52,0
+BRDA:51,0,jump to line 53,1
+BRF:6
+BRH:3
+end_of_record
+SF:src/features/auth/permission_policy.py
+DA:3,1
+DA:4,1
+DA:5,1
+DA:8,1
+DA:9,1
+DA:10,1
+DA:12,1
+DA:14,1
+DA:15,1
+DA:17,1
+DA:19,1
+DA:20,1
+DA:24,1
+DA:26,1
+DA:27,1
+DA:28,1
+DA:30,1
+DA:31,1
+DA:32,1
+DA:34,1
+DA:35,1
+DA:37,1
+DA:39,1
+DA:40,1
+DA:42,1
+DA:44,1
+DA:45,1
+DA:47,1
+DA:49,1
+DA:50,1
+DA:52,1
+DA:56,1
+DA:57,1
+DA:59,1
+DA:61,1
+DA:62,1
+DA:64,1
+DA:66,1
+DA:67,1
+DA:69,1
+DA:71,1
+DA:72,1
+DA:74,1
+DA:76,1
+DA:77,1
+DA:79,1
+DA:81,1
+DA:82,1
+DA:84,1
+DA:86,1
+DA:87,1
+DA:89,1
+DA:90,1
+LF:53
+LH:53
+FN:11,12,PermissionPolicy.owns
+FNDA:1,PermissionPolicy.owns
+FN:16,17,PermissionPolicy.can_create
+FNDA:1,PermissionPolicy.can_create
+FN:23,24,PermissionPolicy.can_access_special_resource
+FNDA:1,PermissionPolicy.can_access_special_resource
+FN:28,28,PermissionPolicy.can_request_special_resource_access
+FNDA:1,PermissionPolicy.can_request_special_resource_access
+FN:32,32,PermissionPolicy.can_review_special_resource_access
+FNDA:1,PermissionPolicy.can_review_special_resource_access
+FN:36,37,PermissionPolicy.can_book_for_others
+FNDA:1,PermissionPolicy.can_book_for_others
+FN:41,42,PermissionPolicy.can_read
+FNDA:1,PermissionPolicy.can_read
+FN:46,47,PermissionPolicy.can_read_all
+FNDA:1,PermissionPolicy.can_read_all
+FN:51,54,PermissionPolicy.can_update
+FNDA:1,PermissionPolicy.can_update
+FN:58,59,PermissionPolicy.can_cancel
+FNDA:1,PermissionPolicy.can_cancel
+FN:63,64,PermissionPolicy.can_record_attendance
+FNDA:1,PermissionPolicy.can_record_attendance
+FN:68,69,PermissionPolicy.can_delete
+FNDA:1,PermissionPolicy.can_delete
+FN:73,74,PermissionPolicy.can_view_analytics
+FNDA:1,PermissionPolicy.can_view_analytics
+FN:78,79,PermissionPolicy.can_export
+FNDA:1,PermissionPolicy.can_export
+FN:83,84,PermissionPolicy.can_view_retention
+FNDA:1,PermissionPolicy.can_view_retention
+FN:88,90,PermissionPolicy.require
+FNDA:1,PermissionPolicy.require
+FNF:16
+FNH:16
+BRDA:89,0,jump to line 90,1
+BRDA:89,0,return from function 'require',1
+BRF:2
+BRH:2
+end_of_record
+SF:src/features/auth/registration_service.py
+DA:12,1
+DA:13,1
+DA:14,1
+DA:15,1
+DA:16,1
+DA:17,1
+DA:18,1
+DA:19,1
+DA:21,1
+DA:26,1
+DA:27,1
+DA:28,1
+DA:29,1
+DA:30,1
+DA:31,1
+DA:33,1
+DA:34,1
+DA:35,1
+DA:36,1
+DA:37,1
+DA:41,1
+DA:42,1
+DA:43,1
+DA:45,1
+DA:46,1
+DA:47,1
+DA:48,1
+DA:49,1
+DA:50,1
+DA:51,1
+DA:52,1
+DA:55,1
+DA:56,1
+DA:59,1
+DA:60,1
+DA:61,1
+DA:62,1
+DA:63,1
+DA:64,1
+DA:66,1
+DA:74,1
+DA:75,1
+DA:76,1
+DA:77,1
+DA:78,1
+DA:80,1
+DA:81,1
+DA:82,1
+DA:83,1
+DA:89,1
+DA:90,1
+DA:97,1
+DA:98,1
+DA:99,0
+DA:100,1
+DA:102,1
+DA:106,1
+DA:107,1
+DA:108,1
+LF:59
+LH:58
+FN:28,31,RegistrationService.__init__
+FNDA:1,RegistrationService.__init__
+FN:35,43,RegistrationService._split_name
+FNDA:1,RegistrationService._split_name
+FN:46,64,RegistrationService._validate
+FNDA:1,RegistrationService._validate
+FN:73,100,RegistrationService.register_account
+FNDA:1,RegistrationService.register_account
+FN:105,108,RegistrationService.register_student
+FNDA:1,RegistrationService.register_student
+FNF:5
+FNH:5
+BRDA:36,0,jump to line 37,1
+BRDA:36,0,jump to line 41,1
+BRDA:47,0,jump to line 48,1
+BRDA:47,0,jump to line 49,1
+BRDA:49,0,jump to line 50,1
+BRDA:49,0,jump to line 51,1
+BRDA:51,0,jump to line 52,1
+BRDA:51,0,jump to line 55,1
+BRDA:55,0,jump to line 56,1
+BRDA:55,0,jump to line 59,1
+BRDA:59,0,jump to line 60,1
+BRDA:59,0,jump to line 61,1
+BRDA:62,0,jump to line 63,1
+BRDA:62,0,jump to line 64,1
+BRDA:98,0,jump to line 99,0
+BRDA:98,0,jump to line 100,1
+BRDA:106,0,jump to line 107,1
+BRDA:106,0,jump to line 108,1
+BRF:18
+BRH:17
+end_of_record
+SF:src/features/auth/sign_in_flow_service.py
+DA:8,1
+DA:10,1
+DA:11,1
+DA:12,1
+DA:13,1
+DA:14,1
+DA:15,1
+DA:16,1
+DA:17,1
+DA:18,1
+DA:19,1
+DA:20,1
+DA:23,1
+DA:24,1
+DA:25,1
+DA:26,1
+DA:27,1
+DA:28,1
+DA:29,1
+DA:30,1
+DA:31,1
+DA:33,1
+DA:34,1
+DA:35,1
+DA:36,1
+DA:37,1
+DA:39,1
+DA:40,1
+DA:41,1
+DA:47,1
+DA:48,1
+DA:49,1
+DA:50,0
+DA:51,1
+DA:52,1
+DA:53,1
+DA:54,1
+DA:55,1
+DA:62,1
+DA:63,1
+DA:70,1
+DA:72,1
+DA:73,1
+DA:74,1
+DA:80,1
+DA:86,1
+DA:93,1
+DA:94,1
+DA:95,1
+DA:96,1
+DA:97,1
+DA:98,1
+DA:100,1
+DA:104,1
+DA:105,1
+DA:106,1
+DA:107,1
+DA:108,1
+DA:110,1
+DA:114,1
+DA:116,1
+DA:117,1
+DA:118,1
+DA:119,0
+DA:120,1
+DA:124,1
+DA:125,1
+DA:126,1
+DA:127,1
+DA:128,0
+DA:129,1
+DA:130,1
+DA:131,1
+DA:132,1
+DA:138,1
+DA:140,1
+DA:143,1
+DA:144,1
+DA:145,1
+DA:146,1
+DA:147,1
+DA:150,1
+DA:151,1
+DA:153,1
+DA:154,1
+DA:158,1
+DA:164,1
+DA:165,1
+DA:166,1
+DA:167,1
+DA:168,1
+DA:169,1
+DA:170,1
+DA:171,1
+DA:172,1
+DA:173,1
+DA:174,1
+DA:175,1
+DA:179,1
+DA:181,1
+DA:183,1
+DA:190,1
+DA:191,1
+DA:192,1
+DA:193,1
+DA:194,1
+DA:195,1
+DA:196,1
+DA:197,1
+DA:198,1
+DA:199,1
+DA:200,1
+DA:201,1
+DA:202,1
+DA:203,1
+DA:204,1
+DA:205,1
+DA:208,1
+DA:215,1
+DA:216,1
+DA:217,1
+DA:223,1
+LF:122
+LH:119
+FN:25,31,SignInFlowService.__init__
+FNDA:1,SignInFlowService.__init__
+FN:35,37,SignInFlowService.mask_email
+FNDA:1,SignInFlowService.mask_email
+FN:40,43,SignInFlowService._event
+FNDA:1,SignInFlowService._event
+FN:48,91,SignInFlowService._send
+FNDA:1,SignInFlowService._send
+FN:94,98,SignInFlowService._check_directory
+FNDA:1,SignInFlowService._check_directory
+FN:103,108,SignInFlowService.start_password_sign_in
+FNDA:1,SignInFlowService.start_password_sign_in
+FN:113,114,SignInFlowService.start_email_verification
+FNDA:1,SignInFlowService.start_email_verification
+FN:117,120,SignInFlowService.resend_code
+FNDA:1,SignInFlowService.resend_code
+FN:125,138,SignInFlowService._finish
+FNDA:1,SignInFlowService._finish
+FN:143,151,SignInFlowService.complete_with_code
+FNDA:1,SignInFlowService.complete_with_code
+FN:154,154,SignInFlowService.complete_with_link
+FNDA:1,SignInFlowService.complete_with_link
+FN:159,175,SignInFlowService.session_user
+FNDA:1,SignInFlowService.session_user
+FN:180,181,SignInFlowService.demo_accounts
+FNDA:1,SignInFlowService.demo_accounts
+FN:184,223,SignInFlowService.mock_sign_in
+FNDA:1,SignInFlowService.mock_sign_in
+FNF:14
+FNH:14
+BRDA:49,0,jump to line 50,0
+BRDA:49,0,jump to line 51,1
+BRDA:105,0,jump to line 106,1
+BRDA:105,0,jump to line 107,1
+BRDA:118,0,jump to line 119,0
+BRDA:118,0,jump to line 120,1
+BRDA:127,0,jump to line 128,0
+BRDA:127,0,jump to line 129,1
+BRDA:164,0,jump to line 165,1
+BRDA:164,0,jump to line 166,1
+BRDA:167,0,jump to line 168,1
+BRDA:167,0,jump to line 171,1
+BRDA:190,0,jump to line 191,1
+BRDA:190,0,jump to line 192,1
+BRDA:194,0,jump to line 195,1
+BRDA:194,0,jump to line 196,1
+BRDA:197,0,jump to line 198,1
+BRDA:197,0,jump to line 199,1
+BRDA:199,0,jump to line 200,1
+BRDA:199,0,jump to line 202,1
+BRDA:204,0,jump to line 205,1
+BRDA:204,0,jump to line 216,1
+BRF:22
+BRH:19
+end_of_record
+SF:src/features/bookings/__init__.py
+end_of_record
+SF:src/features/bookings/booking_service.py
+DA:3,1
+DA:4,1
+DA:5,1
+DA:6,1
+DA:8,1
+DA:9,1
+DA:10,1
+DA:11,1
+DA:12,1
+DA:19,1
+DA:20,1
+DA:21,1
+DA:22,1
+DA:23,1
+DA:24,1
+DA:25,1
+DA:28,1
+DA:54,1
+DA:55,1
+DA:56,1
+DA:57,1
+DA:58,1
+DA:59,1
+DA:60,1
+DA:62,1
+DA:63,1
+DA:64,1
+DA:65,1
+DA:66,1
+DA:67,0
+DA:69,1
+DA:70,1
+DA:72,1
+DA:73,1
+DA:74,1
+DA:75,1
+DA:76,1
+DA:77,0
+DA:80,1
+DA:82,1
+DA:83,1
+DA:84,1
+DA:89,1
+DA:98,1
+DA:99,1
+DA:100,1
+DA:101,1
+DA:106,1
+DA:107,1
+DA:111,1
+DA:112,0
+DA:113,1
+DA:114,0
+DA:115,1
+DA:116,1
+DA:117,1
+DA:118,1
+DA:119,1
+DA:120,1
+DA:122,1
+DA:123,1
+DA:124,1
+DA:125,1
+DA:126,1
+DA:127,1
+DA:128,1
+DA:129,1
+DA:131,1
+DA:132,1
+DA:134,1
+DA:135,1
+DA:138,1
+DA:139,1
+DA:141,1
+DA:147,1
+DA:148,1
+DA:149,1
+DA:150,1
+DA:151,1
+DA:152,1
+DA:153,1
+DA:157,1
+DA:158,1
+DA:160,1
+DA:161,1
+DA:162,1
+DA:163,1
+DA:164,1
+DA:166,1
+DA:174,1
+DA:175,1
+DA:176,1
+DA:179,1
+DA:181,1
+DA:182,1
+DA:183,0
+DA:184,1
+DA:185,1
+DA:189,1
+DA:190,0
+DA:192,1
+DA:194,1
+DA:195,1
+DA:202,1
+DA:203,1
+DA:208,1
+DA:209,1
+DA:211,1
+DA:212,1
+DA:216,1
+DA:223,1
+DA:224,1
+DA:226,1
+DA:227,1
+DA:228,1
+DA:229,1
+DA:233,1
+DA:236,1
+DA:237,1
+DA:248,1
+DA:249,1
+DA:251,1
+DA:253,1
+DA:254,1
+DA:255,1
+DA:256,1
+DA:258,1
+DA:267,1
+DA:268,1
+DA:269,1
+DA:270,1
+DA:274,1
+DA:277,1
+DA:278,1
+DA:279,1
+DA:280,1
+DA:282,1
+DA:283,1
+DA:284,1
+DA:285,1
+DA:286,1
+DA:287,1
+DA:290,1
+DA:292,1
+DA:293,1
+DA:294,0
+DA:295,1
+DA:296,1
+DA:300,1
+DA:301,1
+DA:302,0
+DA:303,1
+DA:304,1
+DA:308,1
+DA:309,1
+DA:310,1
+DA:311,1
+DA:313,0
+DA:314,1
+DA:315,1
+DA:316,1
+DA:317,1
+DA:318,1
+DA:321,1
+DA:322,1
+DA:323,1
+DA:324,1
+DA:325,1
+DA:326,1
+DA:328,1
+DA:329,0
+DA:331,1
+DA:332,1
+DA:340,1
+DA:341,1
+DA:343,1
+DA:344,1
+DA:345,0
+DA:346,1
+DA:347,1
+DA:348,1
+DA:349,1
+DA:350,1
+DA:351,1
+DA:352,1
+DA:353,1
+DA:355,1
+DA:356,1
+DA:357,1
+DA:368,1
+DA:369,1
+DA:374,1
+DA:375,1
+DA:377,1
+DA:378,1
+DA:379,1
+DA:382,1
+DA:383,1
+DA:386,1
+DA:387,1
+DA:388,1
+DA:389,1
+DA:391,1
+DA:392,1
+DA:393,1
+DA:394,1
+DA:395,1
+DA:396,1
+DA:398,1
+DA:405,1
+LF:210
+LH:199
+FN:56,60,BookingService.__init__
+FNDA:1,BookingService.__init__
+FN:64,67,BookingService._friendly
+FNDA:1,BookingService._friendly
+FN:71,80,BookingService._write
+FNDA:1,BookingService._write
+FN:83,96,BookingService._require_special_resource_access
+FNDA:1,BookingService._require_special_resource_access
+FN:100,104,BookingService._conflict_message
+FNDA:1,BookingService._conflict_message
+FN:107,119,BookingService._resource_errors
+FNDA:1,BookingService._resource_errors
+FN:121,129,BookingService._slot_for_booking
+FNDA:1,BookingService._slot_for_booking
+FN:133,139,BookingService._slot_time_errors
+FNDA:1,BookingService._slot_time_errors
+FN:142,158,BookingService._check_seat
+FNDA:1,BookingService._check_seat
+FN:161,164,BookingService._get_for_change
+FNDA:1,BookingService._get_for_change
+FN:174,249,BookingService.create_booking
+FNDA:1,BookingService.create_booking
+FN:252,256,BookingService._new_booking_code
+FNDA:1,BookingService._new_booking_code
+FN:267,375,BookingService.update_booking
+FNDA:1,BookingService.update_booking
+FN:378,389,BookingService.cancel_booking
+FNDA:1,BookingService.cancel_booking
+FN:392,405,BookingService.delete_booking
+FNDA:1,BookingService.delete_booking
+FNF:15
+FNH:15
+BRDA:64,0,jump to line 65,1
+BRDA:64,0,jump to line 67,0
+BRDA:65,0,jump to line 64,1
+BRDA:65,0,jump to line 66,1
+BRDA:76,0,jump to line 77,0
+BRDA:76,0,jump to line 80,1
+BRDA:111,0,jump to line 112,0
+BRDA:111,0,jump to line 113,1
+BRDA:113,0,jump to line 114,0
+BRDA:113,0,jump to line 115,1
+BRDA:116,0,jump to line 117,1
+BRDA:116,0,jump to line 119,1
+BRDA:123,0,jump to line 124,1
+BRDA:123,0,jump to line 125,1
+BRDA:127,0,jump to line 128,1
+BRDA:127,0,jump to line 129,1
+BRDA:135,0,jump to line 138,1
+BRDA:135,0,jump to line 139,1
+BRDA:147,0,jump to line 148,1
+BRDA:147,0,jump to line 152,1
+BRDA:148,0,jump to line 149,1
+BRDA:148,0,jump to line 150,1
+BRDA:152,0,jump to line 153,1
+BRDA:152,0,jump to line 157,1
+BRDA:157,0,jump to line 158,1
+BRDA:157,0,return from function '_check_seat',1
+BRDA:162,0,jump to line 163,1
+BRDA:162,0,jump to line 164,1
+BRDA:182,0,jump to line 183,0
+BRDA:182,0,jump to line 184,1
+BRDA:184,0,jump to line 185,1
+BRDA:184,0,jump to line 192,1
+BRDA:189,0,jump to line 190,0
+BRDA:189,0,jump to line 192,1
+BRDA:194,0,jump to line 195,1
+BRDA:194,0,jump to line 202,1
+BRDA:208,0,jump to line 209,1
+BRDA:208,0,jump to line 211,1
+BRDA:211,0,jump to line 212,1
+BRDA:211,0,jump to line 216,1
+BRDA:223,0,jump to line 224,1
+BRDA:223,0,jump to line 226,1
+BRDA:228,0,jump to line 229,1
+BRDA:228,0,jump to line 233,1
+BRDA:255,0,jump to line 253,0
+BRDA:255,0,jump to line 256,1
+BRDA:293,0,jump to line 294,0
+BRDA:293,0,jump to line 295,1
+BRDA:295,0,jump to line 296,1
+BRDA:295,0,jump to line 300,1
+BRDA:300,0,jump to line 301,1
+BRDA:300,0,jump to line 314,1
+BRDA:301,0,jump to line 302,0
+BRDA:301,0,jump to line 303,1
+BRDA:303,0,jump to line 304,1
+BRDA:303,0,jump to line 313,0
+BRDA:308,0,jump to line 309,1
+BRDA:308,0,jump to line 310,1
+BRDA:310,0,jump to line 311,1
+BRDA:310,0,jump to line 314,1
+BRDA:314,0,jump to line 315,1
+BRDA:314,0,jump to line 316,1
+BRDA:316,0,jump to line 317,1
+BRDA:316,0,jump to line 321,1
+BRDA:321,0,jump to line 322,1
+BRDA:321,0,jump to line 323,1
+BRDA:323,0,jump to line 324,1
+BRDA:323,0,jump to line 325,1
+BRDA:325,0,jump to line 326,1
+BRDA:325,0,jump to line 328,1
+BRDA:328,0,jump to line 329,0
+BRDA:328,0,jump to line 331,1
+BRDA:331,0,jump to line 332,1
+BRDA:331,0,jump to line 343,1
+BRDA:340,0,jump to line 341,1
+BRDA:340,0,jump to line 343,1
+BRDA:344,0,jump to line 345,0
+BRDA:344,0,jump to line 346,1
+BRDA:346,0,jump to line 347,1
+BRDA:346,0,jump to line 348,1
+BRDA:348,0,jump to line 349,1
+BRDA:348,0,jump to line 350,1
+BRDA:350,0,jump to line 351,1
+BRDA:350,0,jump to line 352,1
+BRDA:352,0,jump to line 353,1
+BRDA:352,0,jump to line 355,1
+BRDA:382,0,jump to line 383,1
+BRDA:382,0,jump to line 386,1
+BRDA:394,0,jump to line 395,1
+BRDA:394,0,jump to line 396,1
+BRF:90
+BRH:78
+end_of_record
+SF:src/features/bookings/booking_validator.py
+DA:3,1
+DA:4,1
+DA:6,1
+DA:7,1
+DA:9,1
+DA:12,1
+DA:13,1
+DA:14,1
+DA:15,1
+DA:16,1
+DA:17,1
+DA:18,1
+DA:19,1
+DA:20,1
+DA:22,1
+DA:23,1
+DA:24,1
+DA:25,1
+DA:26,1
+DA:27,0
+DA:28,0
+DA:29,1
+DA:30,1
+DA:31,1
+DA:35,1
+DA:36,1
+DA:40,1
+DA:41,1
+DA:43,1
+DA:44,1
+DA:45,0
+DA:46,1
+DA:47,1
+DA:51,1
+DA:53,1
+DA:54,1
+DA:56,1
+DA:60,1
+DA:61,1
+DA:63,1
+DA:64,1
+DA:66,1
+DA:67,1
+DA:68,1
+DA:70,1
+DA:71,1
+DA:72,1
+DA:74,1
+DA:75,1
+DA:76,1
+DA:77,1
+DA:78,1
+DA:79,1
+DA:80,1
+DA:84,1
+LF:55
+LH:52
+FN:15,20,BookingValidator.date_errors
+FNDA:1,BookingValidator.date_errors
+FN:24,51,BookingValidator.time_errors
+FNDA:1,BookingValidator.time_errors
+FN:55,61,BookingValidator.past_time_errors
+FNDA:1,BookingValidator.past_time_errors
+FN:65,68,BookingValidator.institutional_id_error
+FNDA:1,BookingValidator.institutional_id_error
+FN:72,72,BookingValidator.clean_reason
+FNDA:1,BookingValidator.clean_reason
+FN:76,84,BookingValidator.reason_errors
+FNDA:1,BookingValidator.reason_errors
+FNF:6
+FNH:6
+BRDA:16,0,jump to line 17,1
+BRDA:16,0,jump to line 18,1
+BRDA:18,0,jump to line 19,1
+BRDA:18,0,jump to line 20,1
+BRDA:29,0,jump to line 30,1
+BRDA:29,0,jump to line 31,1
+BRDA:35,0,jump to line 36,1
+BRDA:35,0,jump to line 40,1
+BRDA:40,0,jump to line 41,1
+BRDA:40,0,jump to line 43,1
+BRDA:44,0,jump to line 45,0
+BRDA:44,0,jump to line 46,1
+BRDA:46,0,jump to line 47,1
+BRDA:46,0,jump to line 51,1
+BRDA:56,0,jump to line 60,1
+BRDA:56,0,jump to line 61,1
+BRDA:66,0,jump to line 67,1
+BRDA:66,0,jump to line 68,1
+BRDA:77,0,jump to line 78,1
+BRDA:77,0,jump to line 79,1
+BRDA:79,0,jump to line 80,1
+BRDA:79,0,jump to line 84,1
+BRF:22
+BRH:21
+end_of_record
+SF:src/features/bookings/reference_service.py
+DA:3,1
+DA:5,1
+DA:6,1
+DA:7,1
+DA:8,1
+DA:9,1
+DA:10,1
+DA:11,1
+DA:12,1
+DA:13,1
+DA:14,1
+DA:15,1
+DA:18,1
+DA:19,1
+DA:20,1
+DA:21,1
+DA:22,1
+DA:23,1
+DA:24,1
+DA:26,1
+DA:27,1
+DA:29,1
+DA:32,1
+DA:33,1
+DA:34,1
+DA:35,1
+DA:36,1
+DA:39,1
+DA:49,1
+DA:52,1
+DA:53,0
+DA:54,1
+DA:57,1
+DA:63,1
+DA:64,1
+DA:66,1
+DA:67,1
+DA:69,1
+DA:70,1
+DA:72,1
+DA:73,1
+DA:75,1
+DA:76,1
+DA:78,1
+DA:86,1
+DA:90,1
+DA:97,1
+DA:98,1
+DA:99,1
+DA:100,1
+DA:106,1
+DA:107,1
+LF:52
+LH:51
+FN:20,24,ReferenceService.__init__
+FNDA:1,ReferenceService.__init__
+FN:27,27,ReferenceService.list_resources
+FNDA:1,ReferenceService.list_resources
+FN:32,47,ReferenceService.list_bookable_resources
+FNDA:1,ReferenceService.list_bookable_resources
+FN:52,61,ReferenceService.list_restricted_resource_access_options
+FNDA:1,ReferenceService.list_restricted_resource_access_options
+FN:64,64,ReferenceService.list_departments
+FNDA:1,ReferenceService.list_departments
+FN:67,67,ReferenceService.list_courses
+FNDA:1,ReferenceService.list_courses
+FN:70,70,ReferenceService.list_students
+FNDA:1,ReferenceService.list_students
+FN:73,73,ReferenceService.booking_date_bounds
+FNDA:1,ReferenceService.booking_date_bounds
+FN:76,76,ReferenceService.daily_booking_counts
+FNDA:1,ReferenceService.daily_booking_counts
+FN:85,88,ReferenceService.list_session_slots
+FNDA:1,ReferenceService.list_session_slots
+FN:96,104,ReferenceService.list_upcoming_session_slots
+FNDA:1,ReferenceService.list_upcoming_session_slots
+FN:107,107,ReferenceService.get_session_slot
+FNDA:1,ReferenceService.get_session_slot
+FNF:12
+FNH:12
+BRDA:33,0,jump to line 34,1
+BRDA:33,0,jump to line 35,1
+BRDA:52,0,jump to line 53,0
+BRDA:52,0,jump to line 54,1
+BRF:4
+BRH:3
+end_of_record
+SF:src/features/bookings/slot_calendar.py
+DA:3,1
+DA:4,1
+DA:6,1
+DA:9,1
+DA:10,1
+DA:11,1
+DA:12,1
+DA:13,1
+DA:15,1
+DA:16,1
+DA:17,1
+DA:19,1
+DA:20,1
+DA:22,1
+DA:23,1
+DA:24,1
+DA:25,1
+DA:26,1
+DA:28,1
+DA:29,1
+DA:30,1
+DA:32,1
+DA:33,1
+DA:37,1
+LF:24
+LH:24
+FN:12,13,SlotCalendar.to_minutes
+FNDA:1,SlotCalendar.to_minutes
+FN:17,17,SlotCalendar.format_minutes
+FNDA:1,SlotCalendar.format_minutes
+FN:21,26,SlotCalendar.add_months
+FNDA:1,SlotCalendar.add_months
+FN:30,30,SlotCalendar.latest_bookable_date
+FNDA:1,SlotCalendar.latest_bookable_date
+FN:36,44,SlotCalendar.slot_times
+FNDA:1,SlotCalendar.slot_times
+FNF:5
+FNH:5
+end_of_record
+SF:src/features/resource_access/access_request_service.py
+DA:3,1
+DA:4,1
+DA:5,1
+DA:6,1
+DA:7,1
+DA:8,1
+DA:9,1
+DA:12,1
+DA:13,1
+DA:14,1
+DA:15,1
+DA:16,1
+DA:18,1
+DA:19,1
+DA:23,1
+DA:24,1
+DA:25,1
+DA:26,1
+DA:27,1
+DA:28,1
+DA:29,1
+DA:30,1
+DA:31,1
+DA:33,1
+DA:34,1
+DA:38,1
+DA:40,1
+DA:41,1
+DA:45,1
+DA:47,1
+DA:50,1
+DA:54,1
+DA:55,1
+DA:56,1
+DA:57,0
+DA:58,1
+DA:59,1
+DA:62,1
+DA:67,1
+LF:39
+LH:38
+FN:14,16,AccessRequestService.__init__
+FNDA:1,AccessRequestService.__init__
+FN:19,31,AccessRequestService.request_access
+FNDA:1,AccessRequestService.request_access
+FN:34,38,AccessRequestService.list_my_requests
+FNDA:1,AccessRequestService.list_my_requests
+FN:41,45,AccessRequestService.list_pending_requests
+FNDA:1,AccessRequestService.list_pending_requests
+FN:50,67,AccessRequestService.review_request
+FNDA:1,AccessRequestService.review_request
+FNF:5
+FNH:5
+BRDA:24,0,jump to line 25,1
+BRDA:24,0,jump to line 26,1
+BRDA:26,0,jump to line 27,1
+BRDA:26,0,jump to line 28,1
+BRDA:28,0,jump to line 29,1
+BRDA:28,0,jump to line 30,1
+BRDA:56,0,jump to line 57,0
+BRDA:56,0,jump to line 58,1
+BRDA:58,0,jump to line 59,1
+BRDA:58,0,jump to line 62,1
+BRF:10
+BRH:9
+end_of_record
+SF:src/features/retention/__init__.py
+end_of_record
+SF:src/features/retention/retention_service.py
+DA:11,1
+DA:12,1
+DA:13,1
+DA:14,1
+DA:16,1
+DA:17,1
+DA:18,1
+DA:19,1
+DA:25,1
+DA:26,1
+DA:27,1
+DA:29,1
+DA:32,1
+DA:33,1
+DA:34,1
+DA:35,1
+DA:37,1
+DA:38,1
+DA:40,1
+DA:41,1
+DA:42,1
+DA:43,0
+DA:44,1
+DA:45,1
+DA:46,1
+DA:47,1
+DA:48,1
+DA:49,0
+DA:51,1
+DA:52,1
+DA:53,1
+DA:55,1
+DA:56,1
+DA:60,1
+DA:62,1
+DA:66,1
+DA:67,1
+DA:68,1
+DA:69,1
+DA:70,1
+DA:75,1
+DA:80,1
+DA:81,1
+DA:99,1
+DA:101,1
+DA:102,1
+DA:104,1
+DA:106,1
+DA:107,1
+DA:108,1
+DA:109,1
+DA:110,1
+DA:111,1
+DA:113,1
+DA:117,1
+DA:118,1
+DA:119,1
+DA:120,1
+DA:121,1
+DA:122,1
+DA:123,0
+DA:124,1
+DA:125,1
+DA:126,1
+DA:130,1
+DA:131,1
+DA:133,1
+DA:138,1
+DA:139,1
+DA:140,1
+DA:141,1
+DA:142,1
+DA:143,1
+DA:144,1
+DA:145,1
+DA:146,1
+DA:147,1
+DA:148,1
+DA:149,1
+DA:151,1
+DA:153,1
+DA:154,1
+DA:157,1
+DA:158,1
+DA:159,1
+DA:161,1
+DA:162,1
+DA:163,1
+DA:165,1
+DA:167,1
+DA:169,1
+DA:170,1
+DA:171,1
+DA:172,1
+DA:174,1
+DA:175,1
+DA:176,1
+DA:177,1
+DA:178,1
+DA:179,1
+DA:181,1
+DA:183,1
+DA:184,1
+DA:186,1
+DA:188,1
+DA:189,1
+DA:190,1
+DA:191,1
+DA:192,1
+DA:195,1
+DA:196,1
+DA:197,1
+DA:198,1
+DA:199,1
+DA:200,1
+DA:201,1
+DA:202,1
+DA:203,1
+DA:204,1
+DA:205,1
+DA:207,1
+DA:208,1
+DA:216,1
+DA:217,0
+LF:124
+LH:120
+FN:34,35,RetentionService.__init__
+FNDA:1,RetentionService.__init__
+FN:39,49,RetentionService.cutoff_date
+FNDA:1,RetentionService.cutoff_date
+FN:53,53,RetentionService.reply_by
+FNDA:1,RetentionService.reply_by
+FN:56,56,RetentionService._with_deadline
+FNDA:1,RetentionService._with_deadline
+FN:61,95,RetentionService.status
+FNDA:1,RetentionService.status
+FN:100,102,RetentionService.pending_notice
+FNDA:1,RetentionService.pending_notice
+FN:105,111,RetentionService.issue_notices
+FNDA:1,RetentionService.issue_notices
+FN:116,126,RetentionService.respond
+FNDA:1,RetentionService.respond
+FN:131,131,RetentionService.is_due
+FNDA:1,RetentionService.is_due
+FN:134,163,RetentionService.process_due_notices
+FNDA:1,RetentionService.process_due_notices
+FN:166,179,RetentionService._mask_booking
+FNDA:1,RetentionService._mask_booking
+FN:170,172,RetentionService._mask_booking.masked
+FNDA:1,RetentionService._mask_booking.masked
+FN:182,184,RetentionService.purge_old_audit_rows
+FNDA:1,RetentionService.purge_old_audit_rows
+FN:187,192,RetentionService.run
+FNDA:1,RetentionService.run
+FN:196,213,main
+FNDA:1,main
+FNF:15
+FNH:15
+BRDA:42,0,jump to line 43,0
+BRDA:42,0,jump to line 44,1
+BRDA:44,0,jump to line 45,1
+BRDA:44,0,jump to line 49,0
+BRDA:109,0,jump to line 110,1
+BRDA:109,0,jump to line 111,1
+BRDA:117,0,jump to line 118,1
+BRDA:117,0,jump to line 119,1
+BRDA:120,0,jump to line 121,1
+BRDA:120,0,jump to line 122,1
+BRDA:122,0,jump to line 123,0
+BRDA:122,0,jump to line 124,1
+BRDA:139,0,jump to line 140,1
+BRDA:139,0,jump to line 163,1
+BRDA:140,0,jump to line 141,1
+BRDA:140,0,jump to line 142,1
+BRDA:147,0,jump to line 148,1
+BRDA:147,0,jump to line 153,1
+BRDA:148,0,jump to line 149,1
+BRDA:148,0,jump to line 151,1
+BRDA:157,0,jump to line 158,1
+BRDA:157,0,jump to line 161,1
+BRDA:170,0,jump to line 171,1
+BRDA:170,0,jump to line 172,1
+BRDA:177,0,jump to line 178,1
+BRDA:177,0,jump to line 179,1
+BRDA:203,0,jump to line 204,1
+BRDA:203,0,jump to line 205,1
+BRDA:216,0,jump to line 217,0
+BRDA:216,0,exit the module,1
+BRF:30
+BRH:26
+end_of_record
+SF:src/features/setup/__init__.py
+end_of_record
+SF:src/features/setup/setup_service.py
+DA:3,1
+DA:5,1
+DA:6,1
+DA:7,1
+DA:8,1
+DA:11,1
+DA:12,1
+DA:13,1
+DA:15,1
+DA:17,1
+DA:19,1
+DA:25,1
+DA:26,1
+DA:27,1
+DA:28,1
+DA:29,1
+DA:33,1
+DA:36,0
+DA:37,1
+DA:38,1
+DA:39,1
+DA:40,1
+DA:41,1
+DA:42,1
+DA:43,1
+DA:44,1
+DA:46,1
+LF:27
+LH:26
+FN:13,13,SetupService.__init__
+FNDA:1,SetupService.__init__
+FN:16,17,SetupService.connect
+FNDA:1,SetupService.connect
+FN:20,46,SetupService.ensure_database
+FNDA:1,SetupService.ensure_database
+FNF:3
+FNH:3
+BRDA:25,0,jump to line 26,1
+BRDA:25,0,jump to line 27,1
+BRDA:28,0,jump to line 29,1
+BRDA:28,0,jump to line 37,1
+BRDA:29,0,jump to line 33,1
+BRDA:29,0,jump to line 36,0
+BRDA:42,0,jump to line 43,1
+BRDA:42,0,jump to line 44,1
+BRF:8
+BRH:7
+end_of_record
+SF:src/features/suggestions/__init__.py
+end_of_record
+SF:src/features/suggestions/availability_finder.py
+DA:3,1
+DA:5,1
+DA:6,1
+DA:7,1
+DA:8,1
+DA:11,1
+DA:12,1
+DA:13,1
+DA:15,1
+DA:23,1
+DA:30,1
+DA:32,1
+DA:33,1
+DA:34,1
+DA:35,1
+DA:38,1
+DA:39,1
+DA:41,1
+DA:42,1
+DA:44,1
+DA:45,1
+DA:47,1
+DA:48,1
+DA:49,1
+DA:50,1
+DA:51,1
+DA:52,1
+DA:53,1
+DA:56,1
+DA:57,1
+DA:59,1
+DA:60,1
+DA:62,1
+DA:63,1
+DA:68,1
+LF:35
+LH:35
+FN:13,13,AvailabilityFinder.__init__
+FNDA:1,AvailabilityFinder.__init__
+FN:22,30,AvailabilityFinder.busy_intervals
+FNDA:1,AvailabilityFinder.busy_intervals
+FN:34,42,AvailabilityFinder.merge_intervals
+FNDA:1,AvailabilityFinder.merge_intervals
+FN:46,57,AvailabilityFinder.free_start_times
+FNDA:1,AvailabilityFinder.free_start_times
+FN:61,71,AvailabilityFinder.free_end_times
+FNDA:1,AvailabilityFinder.free_end_times
+FNF:5
+FNH:5
+BRDA:35,0,jump to line 38,1
+BRDA:35,0,jump to line 42,1
+BRDA:38,0,jump to line 39,1
+BRDA:38,0,jump to line 41,1
+BRDA:50,0,jump to line 51,1
+BRDA:50,0,jump to line 57,1
+BRDA:53,0,jump to line 50,1
+BRDA:53,0,jump to line 56,1
+BRF:8
+BRH:8
+end_of_record
+SF:src/features/suggestions/suggestion_service.py
+DA:3,1
+DA:4,1
+DA:5,1
+DA:6,1
+DA:7,1
+DA:8,1
+DA:11,1
+DA:12,1
+DA:13,1
+DA:15,1
+DA:16,1
+DA:17,1
+DA:19,1
+DA:21,1
+DA:22,1
+DA:23,1
+DA:24,1
+LF:17
+LH:17
+FN:13,13,SuggestionService.__init__
+FNDA:1,SuggestionService.__init__
+FN:16,17,SuggestionService.search_bookings
+FNDA:1,SuggestionService.search_bookings
+FN:20,24,SuggestionService.get_booking
+FNDA:1,SuggestionService.get_booking
+FNF:3
+FNH:3
+BRDA:22,0,jump to line 23,1
+BRDA:22,0,jump to line 24,1
+BRF:2
+BRH:2
+end_of_record
+SF:src/frontend/__init__.py
+end_of_record
+SF:src/frontend/app.py
+DA:3,1
+DA:5,1
+DA:7,1
+DA:8,1
+DA:9,1
+DA:10,1
+DA:11,1
+DA:12,1
+DA:13,1
+DA:14,1
+DA:15,1
+DA:16,1
+DA:17,1
+DA:18,1
+DA:19,1
+DA:20,1
+DA:21,1
+DA:22,1
+DA:23,1
+DA:25,1
+DA:26,1
+DA:27,1
+DA:41,1
+DA:42,1
+DA:43,1
+DA:44,1
+DA:46,1
+DA:47,1
+DA:49,1
+DA:50,1
+DA:51,1
+DA:53,1
+DA:54,1
+DA:55,1
+DA:56,1
+DA:57,1
+DA:58,1
+DA:59,1
+DA:61,1
+DA:62,1
+DA:63,1
+DA:65,1
+DA:66,1
+DA:67,1
+DA:68,1
+DA:69,1
+DA:70,1
+DA:72,1
+DA:73,1
+DA:75,1
+DA:76,1
+DA:77,1
+DA:78,1
+DA:79,1
+DA:80,1
+DA:81,1
+DA:82,1
+DA:83,1
+DA:84,1
+DA:86,1
+DA:87,1
+DA:89,1
+DA:90,1
+DA:91,1
+DA:92,1
+DA:93,1
+DA:94,1
+DA:95,1
+DA:96,1
+DA:97,1
+DA:98,1
+DA:100,1
+DA:101,1
+DA:102,1
+DA:103,1
+DA:104,1
+DA:105,1
+DA:106,1
+DA:107,1
+DA:108,1
+DA:110,1
+DA:111,1
+DA:112,1
+DA:113,1
+DA:120,1
+DA:126,1
+DA:128,1
+DA:129,1
+DA:132,1
+DA:133,1
+DA:134,1
+DA:135,1
+DA:136,1
+DA:137,1
+DA:138,1
+DA:139,1
+DA:140,1
+DA:141,1
+DA:142,1
+DA:150,1
+DA:151,1
+DA:152,1
+DA:153,1
+DA:154,1
+DA:155,1
+DA:156,1
+DA:158,1
+DA:159,1
+DA:160,1
+DA:161,1
+DA:182,1
+DA:183,1
+DA:189,1
+DA:193,1
+DA:198,1
+DA:204,1
+DA:210,1
+DA:216,1
+DA:217,1
+DA:223,1
+DA:224,1
+DA:230,1
+DA:231,1
+DA:237,1
+DA:239,1
+DA:240,1
+DA:241,1
+DA:247,1
+DA:248,1
+DA:252,1
+DA:253,1
+DA:254,1
+DA:255,1
+DA:256,1
+DA:257,1
+DA:258,1
+DA:259,1
+DA:260,1
+DA:261,1
+DA:262,1
+DA:264,1
+DA:265,1
+DA:266,1
+DA:267,1
+DA:268,1
+DA:269,1
+DA:271,1
+DA:274,1
+DA:275,1
+LF:149
+LH:149
+FN:45,47,App.ensure_database
+FNDA:1,App.ensure_database
+FN:51,51,App.current_user
+FNDA:1,App.current_user
+FN:55,59,App._sign_in
+FNDA:1,App._sign_in
+FN:63,63,App._clear_booking_state
+FNDA:1,App._clear_booking_state
+FN:67,70,App._oidc_logged_in
+FNDA:1,App._oidc_logged_in
+FN:74,84,App._handle_email_link
+FNDA:1,App._handle_email_link
+FN:88,98,App._handle_oidc_return
+FNDA:1,App._handle_oidc_return
+FN:102,108,App._log_out
+FNDA:1,App._log_out
+FN:112,126,App._public_navigation_pages
+FNDA:1,App._public_navigation_pages
+FN:132,156,App.render_account_sidebar
+FNDA:1,App.render_account_sidebar
+FN:160,237,App._navigation_pages
+FNDA:1,App._navigation_pages
+FN:241,271,App.run
+FNDA:1,App.run
+FNF:12
+FNH:12
+BRDA:76,0,jump to line 77,1
+BRDA:76,0,jump to line 78,1
+BRDA:89,0,jump to line 90,1
+BRDA:89,0,jump to line 91,1
+BRDA:91,0,jump to line 92,1
+BRDA:91,0,jump to line 93,1
+BRDA:102,0,jump to line 103,1
+BRDA:102,0,jump to line 104,1
+BRDA:106,0,jump to line 107,1
+BRDA:106,0,jump to line 108,1
+BRDA:134,0,jump to line 135,1
+BRDA:134,0,jump to line 151,1
+BRDA:135,0,jump to line 136,1
+BRDA:135,0,jump to line 137,1
+BRDA:137,0,jump to line 138,1
+BRDA:137,0,jump to line 139,1
+BRDA:139,0,jump to line 140,1
+BRDA:139,0,jump to line 141,1
+BRDA:142,0,jump to line 134,1
+BRDA:142,0,jump to line 150,1
+BRDA:154,0,jump to line 155,1
+BRDA:154,0,jump to line 156,1
+BRDA:182,0,jump to line 183,1
+BRDA:182,0,jump to line 189,1
+BRDA:189,0,jump to line 193,1
+BRDA:189,0,jump to line 204,1
+BRDA:216,0,jump to line 217,1
+BRDA:216,0,jump to line 223,1
+BRDA:223,0,jump to line 224,1
+BRDA:223,0,jump to line 230,1
+BRDA:230,0,jump to line 231,1
+BRDA:230,0,jump to line 237,1
+BRDA:257,0,jump to line 258,1
+BRDA:257,0,jump to line 264,1
+BRDA:274,0,jump to line 275,1
+BRDA:274,0,exit the module,1
+BRF:36
+BRH:36
+end_of_record
+SF:src/frontend/chart_renderer.py
+DA:9,1
+DA:11,1
+DA:13,1
+DA:15,1
+DA:16,1
+DA:17,1
+DA:18,1
+DA:19,1
+DA:20,1
+DA:21,1
+DA:23,1
+DA:26,1
+DA:27,1
+DA:28,1
+DA:29,1
+DA:30,1
+DA:31,1
+DA:32,1
+DA:33,1
+DA:34,1
+DA:35,1
+DA:36,1
+DA:39,1
+DA:59,1
+DA:81,1
+DA:82,1
+DA:83,1
+DA:84,1
+DA:86,1
+DA:87,1
+DA:88,1
+DA:89,1
+DA:90,1
+DA:91,1
+DA:92,1
+DA:93,1
+DA:94,1
+DA:95,1
+DA:96,1
+DA:97,1
+DA:99,1
+DA:100,1
+DA:101,1
+DA:102,1
+DA:103,1
+DA:104,1
+DA:105,1
+DA:106,1
+DA:108,1
+DA:109,1
+DA:112,1
+DA:113,1
+DA:114,1
+DA:115,1
+DA:116,1
+DA:117,1
+DA:118,1
+DA:119,1
+DA:120,1
+DA:121,1
+DA:129,1
+DA:130,1
+DA:132,1
+DA:133,1
+DA:137,1
+DA:138,1
+DA:139,1
+DA:140,1
+DA:141,1
+DA:142,1
+DA:149,1
+DA:150,1
+DA:151,1
+DA:152,0
+DA:153,1
+DA:155,1
+DA:156,1
+DA:158,1
+DA:159,1
+DA:160,1
+DA:161,1
+DA:162,1
+DA:163,1
+DA:164,1
+DA:165,1
+DA:166,1
+DA:167,1
+DA:168,1
+DA:170,1
+DA:181,1
+DA:182,1
+DA:183,1
+DA:184,1
+DA:193,1
+DA:194,1
+DA:198,1
+DA:199,1
+DA:201,1
+DA:202,1
+DA:203,1
+DA:204,1
+DA:205,1
+DA:206,1
+DA:207,1
+DA:208,1
+DA:209,1
+DA:220,1
+DA:221,1
+DA:222,1
+DA:234,1
+DA:243,1
+DA:244,1
+DA:245,1
+DA:254,1
+DA:255,1
+DA:265,1
+DA:266,1
+DA:267,1
+DA:268,1
+DA:270,1
+DA:271,1
+DA:273,1
+DA:274,1
+DA:275,1
+DA:276,1
+DA:277,1
+DA:278,1
+DA:279,1
+DA:280,1
+DA:281,1
+DA:284,1
+DA:285,1
+DA:286,1
+DA:287,1
+DA:288,1
+DA:297,1
+DA:298,1
+DA:299,1
+DA:300,1
+DA:301,1
+DA:302,1
+DA:303,1
+DA:304,1
+DA:306,1
+DA:307,1
+DA:311,1
+DA:312,1
+DA:313,1
+DA:314,1
+DA:315,1
+DA:316,1
+DA:317,1
+DA:318,1
+DA:319,1
+DA:320,1
+DA:321,1
+DA:322,1
+DA:323,1
+DA:334,1
+DA:335,1
+DA:336,1
+DA:337,1
+DA:346,1
+DA:347,1
+DA:351,1
+DA:352,1
+DA:363,1
+DA:364,1
+DA:365,1
+DA:366,1
+DA:367,1
+DA:368,1
+DA:369,1
+DA:370,1
+DA:371,1
+DA:372,1
+DA:373,1
+DA:382,1
+DA:383,1
+DA:384,1
+DA:385,1
+DA:386,1
+DA:388,1
+DA:389,1
+DA:391,1
+DA:401,1
+DA:402,1
+DA:408,1
+DA:409,1
+DA:410,1
+DA:411,1
+DA:412,1
+DA:413,1
+DA:414,1
+DA:415,1
+DA:416,1
+DA:417,1
+DA:418,1
+DA:419,1
+DA:420,1
+DA:421,1
+DA:422,1
+DA:423,1
+DA:424,1
+DA:425,1
+DA:426,1
+DA:427,1
+DA:441,1
+DA:450,1
+DA:451,1
+DA:452,1
+LF:211
+LH:210
+FN:84,84,ChartRenderer.theme_for
+FNDA:1,ChartRenderer.theme_for
+FN:88,97,ChartRenderer._figure
+FNDA:1,ChartRenderer._figure
+FN:101,106,ChartRenderer._finish
+FNDA:1,ChartRenderer._finish
+FN:112,130,ChartRenderer.horizontal_bars
+FNDA:1,ChartRenderer.horizontal_bars
+FN:136,153,ChartRenderer.vertical_bars
+FNDA:1,ChartRenderer.vertical_bars
+FN:157,196,ChartRenderer.utilisation_chart
+FNDA:1,ChartRenderer.utilisation_chart
+FN:200,268,ChartRenderer.trend_chart
+FNDA:1,ChartRenderer.trend_chart
+FN:272,304,ChartRenderer.heatmap
+FNDA:1,ChartRenderer.heatmap
+FN:310,349,ChartRenderer.no_show_chart
+FNDA:1,ChartRenderer.no_show_chart
+FN:362,386,ChartRenderer._suppressible_bars
+FNDA:1,ChartRenderer._suppressible_bars
+FN:390,399,ChartRenderer.special_access_students_chart
+FNDA:1,ChartRenderer.special_access_students_chart
+FN:403,454,ChartRenderer.special_access_chart
+FNDA:1,ChartRenderer.special_access_chart
+FNF:12
+FNH:12
+BRDA:91,0,jump to line 92,1
+BRDA:91,0,jump to line 93,1
+BRDA:101,0,jump to line 102,1
+BRDA:101,0,jump to line 103,1
+BRDA:103,0,jump to line 104,1
+BRDA:103,0,jump to line 105,1
+BRDA:120,0,jump to line 121,1
+BRDA:120,0,jump to line 129,1
+BRDA:151,0,jump to line 152,0
+BRDA:151,0,jump to line 153,1
+BRDA:182,0,jump to line 183,1
+BRDA:182,0,jump to line 193,1
+BRDA:203,0,jump to line 204,1
+BRDA:203,0,jump to line 205,1
+BRDA:244,0,jump to line 245,1
+BRDA:244,0,jump to line 265,1
+BRDA:254,0,jump to line 255,1
+BRDA:254,0,jump to line 265,1
+BRDA:284,0,jump to line 285,1
+BRDA:284,0,jump to line 297,1
+BRDA:335,0,jump to line 336,1
+BRDA:335,0,jump to line 346,1
+BRDA:371,0,jump to line 372,1
+BRDA:371,0,jump to line 382,1
+BRDA:384,0,jump to line 385,1
+BRDA:384,0,jump to line 386,0
+BRDA:412,0,jump to line 413,1
+BRDA:412,0,jump to line 416,1
+BRDA:425,0,jump to line 426,1
+BRDA:425,0,jump to line 450,1
+BRDA:426,0,jump to line 427,1
+BRDA:426,0,jump to line 441,1
+BRF:32
+BRH:30
+end_of_record
+SF:src/frontend/pages/__init__.py
+end_of_record
+SF:src/frontend/pages/analytics_page.py
+DA:3,1
+DA:4,1
+DA:6,1
+DA:7,1
+DA:8,1
+DA:9,1
+DA:10,1
+DA:13,1
+DA:14,1
+DA:15,1
+DA:16,1
+DA:17,1
+DA:19,1
+DA:20,1
+DA:22,1
+DA:23,1
+DA:24,1
+DA:25,1
+DA:26,1
+DA:28,1
+DA:29,1
+DA:30,1
+DA:36,1
+DA:37,1
+DA:41,1
+DA:43,1
+DA:44,1
+DA:45,1
+DA:46,1
+DA:47,0
+DA:48,1
+DA:49,1
+DA:50,1
+DA:51,1
+DA:56,1
+DA:57,0
+DA:61,0
+DA:63,1
+DA:64,1
+DA:65,1
+DA:66,1
+DA:67,1
+DA:91,1
+DA:98,1
+DA:99,1
+DA:104,1
+DA:107,1
+DA:108,1
+DA:116,1
+DA:117,1
+DA:118,1
+DA:126,1
+DA:127,1
+DA:129,1
+DA:130,1
+DA:131,1
+DA:132,1
+DA:140,1
+DA:141,1
+DA:142,1
+DA:143,1
+DA:151,1
+DA:152,1
+DA:153,1
+DA:154,1
+DA:155,1
+DA:156,1
+DA:158,1
+DA:159,1
+DA:164,1
+DA:165,1
+DA:166,1
+DA:174,1
+DA:175,1
+DA:186,1
+DA:187,1
+DA:191,1
+DA:198,1
+DA:201,1
+DA:204,1
+DA:205,1
+DA:210,1
+DA:211,1
+DA:220,1
+DA:221,1
+DA:222,1
+DA:223,1
+DA:227,0
+DA:228,0
+DA:233,0
+DA:234,0
+DA:237,0
+DA:238,0
+DA:239,0
+DA:244,0
+DA:245,0
+DA:246,0
+DA:253,1
+DA:254,1
+DA:255,1
+DA:256,1
+DA:257,1
+LF:102
+LH:89
+FN:16,17,AnalyticsPage._chart
+FNDA:1,AnalyticsPage._chart
+FN:21,26,AnalyticsPage._card
+FNDA:1,AnalyticsPage._card
+FN:30,257,AnalyticsPage.render
+FNDA:1,AnalyticsPage.render
+FNF:3
+FNH:3
+BRDA:24,0,jump to line 25,1
+BRDA:24,0,jump to line 26,1
+BRDA:36,0,jump to line 37,1
+BRDA:36,0,jump to line 43,1
+BRDA:46,0,jump to line 47,0
+BRDA:46,0,jump to line 48,1
+BRDA:56,0,jump to line 57,0
+BRDA:56,0,jump to line 63,1
+BRDA:221,0,jump to line 222,1
+BRDA:221,0,jump to line 227,0
+BRF:10
+BRH:7
+end_of_record
+SF:src/frontend/pages/booking_create_page.py
+DA:3,1
+DA:5,1
+DA:7,1
+DA:8,1
+DA:9,1
+DA:10,1
+DA:11,1
+DA:12,1
+DA:13,1
+DA:14,1
+DA:16,1
+DA:17,1
+DA:18,1
+DA:19,1
+DA:34,1
+DA:35,1
+DA:36,1
+DA:37,1
+DA:40,1
+DA:45,1
+DA:46,1
+DA:47,1
+DA:48,1
+DA:49,1
+DA:54,1
+DA:55,1
+DA:57,1
+DA:58,1
+DA:59,0
+DA:60,0
+DA:72,1
+DA:73,1
+DA:75,1
+DA:76,1
+DA:77,1
+DA:78,0
+DA:79,0
+DA:80,1
+DA:81,1
+DA:82,1
+DA:83,1
+DA:87,1
+DA:88,1
+DA:89,1
+DA:90,1
+DA:96,1
+DA:98,1
+DA:99,1
+DA:100,1
+DA:101,1
+DA:102,1
+DA:103,1
+DA:108,1
+DA:111,1
+DA:112,1
+DA:118,1
+DA:119,1
+DA:125,1
+DA:132,1
+DA:133,1
+DA:134,1
+DA:135,1
+DA:139,1
+DA:140,1
+DA:142,1
+DA:143,1
+DA:145,1
+DA:146,1
+DA:147,1
+DA:156,1
+DA:157,1
+DA:161,1
+DA:162,1
+DA:163,1
+DA:164,1
+DA:165,1
+DA:166,1
+DA:167,1
+DA:168,0
+DA:169,1
+DA:170,0
+DA:176,1
+DA:177,1
+DA:178,1
+DA:179,1
+DA:180,1
+DA:186,1
+DA:188,1
+DA:189,1
+DA:197,1
+DA:198,1
+DA:202,1
+DA:204,1
+DA:208,1
+DA:220,1
+DA:221,1
+DA:230,1
+DA:231,1
+DA:232,1
+DA:233,0
+DA:234,0
+DA:236,0
+DA:237,1
+DA:238,1
+DA:239,1
+DA:240,1
+DA:241,1
+DA:242,1
+DA:247,0
+DA:253,1
+DA:254,1
+DA:255,0
+DA:257,1
+DA:258,1
+DA:259,1
+DA:260,1
+DA:261,1
+DA:262,0
+DA:264,1
+DA:265,1
+DA:266,1
+DA:267,1
+DA:268,1
+DA:276,1
+DA:277,1
+DA:280,1
+DA:281,1
+DA:282,1
+DA:283,1
+DA:286,1
+DA:289,1
+DA:290,1
+DA:295,1
+DA:297,1
+DA:298,1
+DA:299,1
+DA:300,1
+DA:309,1
+DA:310,1
+DA:311,1
+DA:315,1
+DA:318,1
+DA:319,1
+DA:323,1
+DA:329,1
+DA:330,1
+DA:333,0
+DA:334,0
+DA:336,1
+DA:340,1
+DA:342,1
+DA:343,1
+DA:344,1
+DA:349,1
+DA:350,1
+DA:351,0
+DA:352,0
+DA:354,1
+DA:355,1
+DA:356,1
+DA:357,1
+DA:358,1
+DA:362,1
+DA:363,1
+DA:369,0
+DA:374,1
+DA:381,0
+DA:382,0
+DA:383,0
+DA:384,0
+DA:385,1
+DA:387,1
+DA:394,1
+DA:395,1
+DA:396,1
+DA:398,1
+DA:399,1
+DA:400,1
+DA:404,1
+DA:408,1
+DA:414,1
+DA:422,1
+DA:423,1
+DA:426,1
+DA:428,1
+DA:429,1
+DA:430,1
+DA:431,1
+DA:432,1
+DA:433,1
+DA:434,1
+DA:438,1
+DA:439,1
+DA:447,1
+DA:448,1
+DA:449,0
+DA:451,1
+DA:452,1
+DA:455,1
+DA:456,1
+DA:457,1
+DA:458,1
+DA:459,1
+DA:460,1
+DA:461,0
+DA:465,0
+DA:466,0
+DA:467,0
+DA:469,1
+DA:470,1
+DA:476,1
+DA:482,1
+DA:483,1
+DA:484,1
+DA:491,1
+DA:492,1
+DA:494,1
+DA:495,1
+DA:497,0
+DA:498,0
+DA:509,0
+DA:510,0
+DA:512,0
+DA:513,0
+LF:224
+LH:192
+FN:37,43,BookingCreatePage._resource_label
+FNDA:1,BookingCreatePage._resource_label
+FN:47,52,BookingCreatePage.slot_label
+FNDA:1,BookingCreatePage.slot_label
+FN:56,70,BookingCreatePage._booked_for_picker
+FNDA:1,BookingCreatePage._booked_for_picker
+FN:74,143,BookingCreatePage._render_session_create
+FNDA:1,BookingCreatePage._render_session_create
+FN:147,154,BookingCreatePage._remember_success
+FNDA:1,BookingCreatePage._remember_success
+FN:161,186,BookingCreatePage._unowned_intervals
+FNDA:1,BookingCreatePage._unowned_intervals
+FN:197,255,BookingCreatePage._render_availability
+FNDA:1,BookingCreatePage._render_availability
+FN:259,295,BookingCreatePage._render_summary
+FNDA:1,BookingCreatePage._render_summary
+FN:299,340,BookingCreatePage._render_restricted_resource_request
+FNDA:1,BookingCreatePage._render_restricted_resource_request
+FN:344,513,BookingCreatePage.render
+FNDA:1,BookingCreatePage.render
+FNF:10
+FNH:10
+BRDA:57,0,jump to line 58,1
+BRDA:57,0,jump to line 59,0
+BRDA:77,0,jump to line 78,0
+BRDA:77,0,jump to line 80,1
+BRDA:111,0,jump to line 112,1
+BRDA:111,0,jump to line 118,1
+BRDA:132,0,jump to line 133,1
+BRDA:132,0,jump to line 134,1
+BRDA:162,0,jump to line 163,1
+BRDA:162,0,jump to line 186,1
+BRDA:166,0,jump to line 167,1
+BRDA:166,0,jump to line 179,1
+BRDA:167,0,jump to line 168,0
+BRDA:167,0,jump to line 169,1
+BRDA:169,0,jump to line 170,0
+BRDA:169,0,jump to line 176,1
+BRDA:177,0,jump to line 166,1
+BRDA:177,0,jump to line 178,1
+BRDA:179,0,jump to line 162,1
+BRDA:179,0,jump to line 180,1
+BRDA:197,0,jump to line 198,1
+BRDA:197,0,jump to line 204,1
+BRDA:230,0,jump to line 231,1
+BRDA:230,0,jump to line 253,1
+BRDA:231,0,jump to line 232,1
+BRDA:231,0,jump to line 233,0
+BRDA:233,0,jump to line 234,-
+BRDA:233,0,jump to line 236,-
+BRDA:241,0,jump to line 230,0
+BRDA:241,0,jump to line 242,1
+BRDA:242,0,jump to line 230,1
+BRDA:242,0,jump to line 247,0
+BRDA:253,0,jump to line 254,1
+BRDA:253,0,return from function '_render_availability',0
+BRDA:254,0,jump to line 255,0
+BRDA:254,0,return from function '_render_availability',1
+BRDA:259,0,jump to line 260,1
+BRDA:259,0,jump to line 261,1
+BRDA:261,0,jump to line 262,0
+BRDA:261,0,jump to line 264,1
+BRDA:280,0,jump to line 281,1
+BRDA:280,0,jump to line 289,0
+BRDA:289,0,jump to line 290,1
+BRDA:289,0,jump to line 295,1
+BRDA:318,0,jump to line 319,1
+BRDA:318,0,jump to line 323,1
+BRDA:323,0,jump to line 329,1
+BRDA:323,0,jump to the function exit,1
+BRDA:350,0,jump to line 351,0
+BRDA:350,0,jump to line 354,1
+BRDA:355,0,jump to line 356,1
+BRDA:355,0,jump to line 387,1
+BRDA:363,0,jump to line 369,0
+BRDA:363,0,jump to line 374,1
+BRDA:374,0,jump to line 381,0
+BRDA:374,0,jump to line 385,1
+BRDA:382,0,jump to line 383,-
+BRDA:382,0,jump to line 384,-
+BRDA:394,0,jump to line 395,1
+BRDA:394,0,jump to line 398,1
+BRDA:422,0,jump to line 423,1
+BRDA:422,0,jump to line 428,1
+BRDA:448,0,jump to line 449,0
+BRDA:448,0,jump to line 451,1
+BRDA:456,0,jump to line 457,1
+BRDA:456,0,jump to line 459,1
+BRDA:460,0,jump to line 461,0
+BRDA:460,0,jump to line 469,1
+BRDA:494,0,jump to line 495,1
+BRDA:494,0,jump to line 497,0
+BRF:70
+BRH:49
+end_of_record
+SF:src/frontend/pages/booking_manage_page.py
+DA:3,1
+DA:5,1
+DA:7,1
+DA:8,1
+DA:9,1
+DA:10,1
+DA:11,1
+DA:12,1
+DA:13,1
+DA:15,1
+DA:22,1
+DA:23,1
+DA:24,1
+DA:25,1
+DA:27,1
+DA:28,1
+DA:31,1
+DA:32,1
+DA:33,1
+DA:40,1
+DA:47,1
+DA:49,1
+DA:50,1
+DA:51,1
+DA:52,1
+DA:53,1
+DA:54,1
+DA:55,1
+DA:60,1
+DA:64,1
+DA:68,1
+DA:74,1
+DA:75,1
+DA:76,1
+DA:77,1
+DA:78,1
+DA:79,1
+DA:80,1
+DA:81,1
+DA:82,1
+DA:83,1
+DA:84,1
+DA:94,1
+DA:95,1
+DA:102,1
+DA:103,1
+DA:107,1
+DA:115,1
+DA:118,1
+DA:120,1
+DA:121,1
+DA:122,1
+DA:123,1
+DA:124,1
+DA:131,1
+DA:132,1
+DA:133,1
+DA:134,1
+DA:136,1
+DA:137,1
+DA:138,1
+DA:140,1
+DA:141,1
+DA:142,1
+DA:143,1
+DA:144,1
+DA:146,1
+DA:147,1
+DA:148,1
+DA:149,1
+DA:150,0
+DA:151,0
+DA:152,0
+DA:153,0
+DA:154,0
+DA:156,1
+DA:160,1
+DA:161,1
+DA:162,1
+DA:163,1
+DA:164,0
+DA:165,0
+DA:167,1
+DA:168,1
+DA:169,1
+DA:170,1
+DA:171,1
+DA:172,0
+DA:173,0
+DA:175,1
+DA:176,1
+DA:177,1
+DA:178,1
+DA:179,1
+DA:181,1
+DA:182,1
+DA:183,1
+DA:184,1
+DA:185,1
+DA:186,1
+DA:187,0
+DA:188,0
+DA:189,1
+DA:191,1
+DA:194,1
+DA:195,1
+DA:196,1
+DA:197,1
+DA:198,0
+DA:199,0
+DA:201,1
+DA:202,1
+DA:203,1
+DA:204,1
+DA:205,1
+DA:206,1
+DA:207,0
+DA:208,0
+DA:210,1
+DA:211,1
+DA:212,1
+DA:213,1
+DA:215,1
+DA:216,1
+DA:217,1
+DA:218,1
+DA:220,1
+DA:221,1
+DA:222,1
+DA:228,1
+DA:229,1
+DA:230,1
+DA:231,0
+DA:232,0
+DA:234,1
+DA:235,1
+DA:237,1
+DA:238,1
+DA:239,1
+DA:246,1
+DA:247,1
+DA:248,1
+DA:254,1
+DA:255,1
+DA:262,1
+DA:263,1
+DA:264,1
+DA:265,1
+DA:266,1
+DA:267,1
+DA:268,1
+DA:272,1
+DA:273,1
+DA:281,0
+DA:282,1
+DA:287,1
+DA:289,1
+DA:290,1
+DA:291,1
+DA:292,1
+DA:298,0
+DA:300,1
+DA:301,1
+DA:302,1
+DA:303,1
+DA:304,1
+DA:305,1
+DA:316,0
+DA:321,1
+DA:327,0
+DA:328,1
+DA:330,1
+DA:336,0
+DA:338,1
+DA:339,1
+DA:340,1
+DA:341,1
+DA:346,1
+DA:347,1
+DA:348,1
+DA:349,1
+DA:350,1
+DA:351,1
+DA:353,1
+DA:354,1
+DA:355,1
+DA:356,1
+DA:357,1
+DA:358,1
+DA:359,1
+DA:363,0
+DA:365,1
+DA:366,1
+DA:372,1
+DA:373,1
+DA:374,1
+DA:379,0
+DA:380,0
+DA:381,0
+DA:382,0
+DA:383,0
+DA:384,0
+DA:388,0
+DA:390,0
+DA:391,0
+DA:396,0
+DA:398,1
+DA:399,1
+DA:400,1
+DA:401,1
+DA:403,1
+DA:404,1
+DA:405,1
+DA:406,1
+DA:407,1
+DA:408,1
+DA:415,1
+DA:416,1
+DA:417,1
+DA:418,0
+DA:420,1
+DA:421,1
+DA:422,1
+DA:428,1
+DA:429,1
+DA:430,1
+DA:431,1
+DA:436,1
+DA:437,1
+DA:439,1
+DA:440,1
+DA:441,0
+DA:442,1
+DA:443,1
+DA:444,0
+DA:446,1
+DA:447,1
+DA:448,1
+DA:449,1
+DA:450,1
+DA:451,1
+DA:452,0
+DA:453,0
+DA:454,0
+DA:455,0
+DA:456,1
+DA:457,1
+DA:459,1
+DA:460,1
+DA:461,0
+DA:462,0
+DA:463,1
+DA:464,1
+DA:465,1
+DA:467,1
+DA:468,1
+DA:473,1
+DA:474,1
+DA:475,1
+DA:476,1
+DA:479,1
+DA:480,1
+DA:481,1
+LF:263
+LH:221
+FN:25,25,BookingManagePage._resource_label
+FNDA:1,BookingManagePage._resource_label
+FN:31,47,BookingManagePage._time_inputs
+FNDA:1,BookingManagePage._time_inputs
+FN:51,72,BookingManagePage._render_details
+FNDA:1,BookingManagePage._render_details
+FN:76,138,BookingManagePage._render_edit
+FNDA:1,BookingManagePage._render_edit
+FN:143,144,BookingManagePage._cancel_dialog
+FNDA:1,BookingManagePage._cancel_dialog
+FN:148,173,BookingManagePage._render_cancel_dialog
+FNDA:1,BookingManagePage._render_cancel_dialog
+FN:178,179,BookingManagePage._delete_dialog
+FNDA:1,BookingManagePage._delete_dialog
+FN:183,208,BookingManagePage._render_delete_dialog
+FNDA:1,BookingManagePage._render_delete_dialog
+FN:212,213,BookingManagePage._request_cancel
+FNDA:1,BookingManagePage._request_cancel
+FN:217,218,BookingManagePage._request_delete
+FNDA:1,BookingManagePage._request_delete
+FN:222,235,BookingManagePage._record_attendance
+FNDA:1,BookingManagePage._record_attendance
+FN:239,244,BookingManagePage._support_button
+FNDA:1,BookingManagePage._support_button
+FN:248,252,BookingManagePage._booking_summary
+FNDA:1,BookingManagePage._booking_summary
+FN:262,287,BookingManagePage._render_history_cards
+FNDA:1,BookingManagePage._render_history_cards
+FN:291,336,BookingManagePage._render_active_list
+FNDA:1,BookingManagePage._render_active_list
+FN:340,396,BookingManagePage._render_selected_booking
+FNDA:1,BookingManagePage._render_selected_booking
+FN:400,401,BookingManagePage._clear_selection
+FNDA:1,BookingManagePage._clear_selection
+FN:405,426,BookingManagePage._render_id_lookup
+FNDA:1,BookingManagePage._render_id_lookup
+FN:430,481,BookingManagePage.render
+FNDA:1,BookingManagePage.render
+FNF:19
+FNH:19
+BRDA:82,0,jump to line 83,1
+BRDA:82,0,jump to line 107,1
+BRDA:120,0,jump to line 121,1
+BRDA:120,0,jump to line 122,1
+BRDA:123,0,jump to line 124,1
+BRDA:123,0,jump to line 131,1
+BRDA:149,0,jump to line 150,0
+BRDA:149,0,jump to line 156,1
+BRDA:151,0,jump to line 152,-
+BRDA:151,0,jump to line 154,-
+BRDA:161,0,jump to line 162,1
+BRDA:161,0,jump to line 171,1
+BRDA:171,0,jump to line 172,0
+BRDA:171,0,return from function '_render_cancel_dialog',1
+BRDA:184,0,jump to line 185,1
+BRDA:184,0,jump to line 191,1
+BRDA:186,0,jump to line 187,0
+BRDA:186,0,jump to line 189,1
+BRDA:195,0,jump to line 196,1
+BRDA:195,0,jump to line 206,1
+BRDA:206,0,jump to line 207,0
+BRDA:206,0,return from function '_render_delete_dialog',1
+BRDA:228,0,jump to line 229,1
+BRDA:228,0,return from function '_record_attendance',1
+BRDA:262,0,jump to line 263,1
+BRDA:262,0,jump to line 265,1
+BRDA:265,0,jump to line 266,1
+BRDA:265,0,return from function '_render_history_cards',1
+BRDA:273,0,jump to line 281,0
+BRDA:273,0,jump to line 282,1
+BRDA:282,0,jump to line 265,1
+BRDA:282,0,jump to line 287,1
+BRDA:292,0,jump to line 298,0
+BRDA:292,0,jump to line 300,1
+BRDA:300,0,jump to line 301,1
+BRDA:300,0,jump to line 302,1
+BRDA:302,0,jump to line 303,1
+BRDA:302,0,jump to line 330,1
+BRDA:305,0,jump to line 316,0
+BRDA:305,0,jump to line 321,1
+BRDA:321,0,jump to line 327,0
+BRDA:321,0,jump to line 328,1
+BRDA:330,0,jump to line 336,0
+BRDA:330,0,return from function '_render_active_list',1
+BRDA:347,0,jump to line 348,1
+BRDA:347,0,jump to line 353,1
+BRDA:349,0,jump to line 350,1
+BRDA:349,0,jump to line 353,0
+BRDA:353,0,jump to line 354,1
+BRDA:353,0,jump to line 382,0
+BRDA:355,0,jump to line 356,1
+BRDA:355,0,jump to line 380,0
+BRDA:357,0,jump to line 358,1
+BRDA:357,0,jump to line 365,1
+BRDA:359,0,jump to line 363,0
+BRDA:359,0,return from function '_render_selected_booking',1
+BRDA:366,0,jump to line 372,1
+BRDA:366,0,jump to line 374,1
+BRDA:374,0,jump to line 379,0
+BRDA:374,0,return from function '_render_selected_booking',1
+BRDA:380,0,jump to line 381,-
+BRDA:380,0,return from function '_render_selected_booking',-
+BRDA:382,0,jump to line 383,-
+BRDA:382,0,jump to line 390,-
+BRDA:384,0,jump to line 388,-
+BRDA:384,0,return from function '_render_selected_booking',-
+BRDA:391,0,jump to line 396,-
+BRDA:391,0,return from function '_render_selected_booking',-
+BRDA:405,0,jump to line 406,1
+BRDA:405,0,jump to line 407,1
+BRDA:415,0,jump to line 416,1
+BRDA:415,0,jump to the function exit,1
+BRDA:417,0,jump to line 418,0
+BRDA:417,0,jump to line 420,1
+BRDA:440,0,jump to line 441,0
+BRDA:440,0,jump to line 442,1
+BRDA:443,0,jump to line 444,0
+BRDA:443,0,jump to line 446,1
+BRDA:446,0,jump to line 447,1
+BRDA:446,0,jump to line 448,1
+BRDA:449,0,jump to line 450,1
+BRDA:449,0,jump to line 459,1
+BRDA:451,0,jump to line 452,0
+BRDA:451,0,jump to line 456,1
+BRDA:460,0,jump to line 461,0
+BRDA:460,0,jump to line 463,1
+BRF:86
+BRH:57
+end_of_record
+SF:src/frontend/pages/booking_search_page.py
+DA:3,1
+DA:4,1
+DA:6,1
+DA:7,1
+DA:8,1
+DA:9,1
+DA:10,1
+DA:11,1
+DA:13,1
+DA:14,1
+DA:17,1
+DA:18,1
+DA:19,1
+DA:20,1
+DA:21,1
+DA:22,1
+DA:23,1
+DA:32,1
+DA:33,1
+DA:34,1
+DA:35,1
+DA:36,1
+DA:37,1
+DA:39,1
+DA:40,1
+DA:41,1
+DA:43,1
+DA:44,1
+DA:50,1
+DA:51,1
+DA:52,1
+DA:53,0
+DA:54,0
+DA:55,1
+DA:56,1
+DA:57,1
+DA:61,1
+DA:62,1
+DA:63,1
+DA:75,1
+DA:76,1
+DA:77,0
+DA:78,0
+DA:80,1
+DA:81,1
+DA:82,1
+DA:87,1
+DA:88,1
+DA:90,1
+DA:91,1
+DA:92,1
+DA:93,1
+DA:94,1
+DA:95,1
+DA:96,1
+DA:97,1
+DA:98,1
+DA:99,1
+DA:100,1
+DA:101,1
+DA:102,1
+DA:103,1
+DA:104,1
+DA:105,1
+DA:108,1
+DA:109,1
+DA:111,1
+DA:112,0
+DA:113,1
+DA:114,0
+DA:115,1
+DA:116,0
+DA:117,0
+DA:118,1
+DA:128,1
+DA:129,1
+DA:130,0
+DA:131,0
+DA:133,1
+DA:134,0
+DA:135,0
+DA:140,1
+DA:141,1
+DA:143,1
+DA:144,1
+DA:151,0
+DA:152,1
+DA:159,0
+DA:160,1
+LF:89
+LH:75
+FN:20,37,BookingSearchPage._results_table
+FNDA:1,BookingSearchPage._results_table
+FN:41,48,BookingSearchPage._open_booking
+FNDA:1,BookingSearchPage._open_booking
+FN:52,78,BookingSearchPage._render_bookings
+FNDA:1,BookingSearchPage._render_bookings
+FN:82,160,BookingSearchPage.render
+FNDA:1,BookingSearchPage.render
+FNF:4
+FNH:4
+BRDA:22,0,jump to line 23,1
+BRDA:22,0,jump to line 37,1
+BRDA:32,0,jump to line 33,1
+BRDA:32,0,jump to line 35,1
+BRDA:52,0,jump to line 53,0
+BRDA:52,0,jump to line 55,1
+BRDA:76,0,jump to line 77,0
+BRDA:76,0,return from function '_render_bookings',1
+BRDA:87,0,jump to line 88,1
+BRDA:87,0,jump to line 90,1
+BRDA:103,0,jump to line 104,1
+BRDA:103,0,jump to line 109,1
+BRDA:111,0,jump to line 112,0
+BRDA:111,0,jump to line 113,1
+BRDA:113,0,jump to line 114,0
+BRDA:113,0,jump to line 115,1
+BRDA:115,0,jump to line 116,0
+BRDA:115,0,jump to line 118,1
+BRDA:129,0,jump to line 130,0
+BRDA:129,0,jump to line 133,1
+BRDA:133,0,jump to line 134,0
+BRDA:133,0,jump to line 140,1
+BRDA:144,0,jump to line 151,0
+BRDA:144,0,jump to line 152,1
+BRDA:152,0,jump to line 159,0
+BRDA:152,0,jump to line 160,1
+BRF:26
+BRH:17
+end_of_record
+SF:src/frontend/pages/bookings_page.py
+DA:3,1
+DA:5,1
+DA:6,1
+DA:7,1
+DA:10,1
+DA:11,1
+DA:12,1
+DA:13,1
+DA:18,1
+DA:19,1
+DA:22,1
+DA:23,1
+DA:24,1
+DA:25,1
+DA:26,1
+DA:34,1
+DA:35,1
+DA:43,1
+DA:46,1
+DA:57,1
+DA:58,1
+DA:59,1
+DA:60,1
+DA:61,1
+DA:62,1
+DA:63,1
+DA:71,0
+LF:27
+LH:26
+FN:13,71,BookingsPage.render
+FNDA:1,BookingsPage.render
+FNF:1
+FNH:1
+BRDA:22,0,jump to line 23,1
+BRDA:22,0,jump to line 24,1
+BRDA:25,0,jump to line 26,1
+BRDA:25,0,jump to line 34,1
+BRDA:34,0,jump to line 35,1
+BRDA:34,0,jump to line 43,0
+BRDA:58,0,jump to line 59,1
+BRDA:58,0,return from function 'render',1
+BRDA:63,0,jump to line 58,1
+BRDA:63,0,jump to line 71,0
+BRF:10
+BRH:8
+end_of_record
+SF:src/frontend/pages/home_page.py
+DA:3,1
+DA:4,1
+DA:6,1
+DA:8,1
+DA:9,1
+DA:10,1
+DA:11,1
+DA:12,1
+DA:13,1
+DA:14,1
+DA:16,1
+DA:32,1
+DA:35,1
+DA:36,1
+DA:37,1
+DA:38,1
+DA:39,1
+DA:41,1
+DA:42,1
+DA:43,1
+DA:48,1
+DA:50,1
+DA:51,1
+DA:52,1
+DA:53,1
+DA:60,0
+DA:62,1
+DA:63,1
+DA:64,1
+DA:65,1
+DA:66,1
+DA:67,1
+DA:68,1
+DA:71,1
+DA:72,1
+DA:77,1
+DA:84,1
+DA:85,1
+DA:92,0
+DA:97,1
+DA:104,0
+DA:110,1
+DA:111,0
+DA:116,1
+DA:117,1
+DA:118,1
+DA:119,1
+DA:120,1
+DA:121,1
+DA:122,1
+DA:123,1
+DA:140,1
+DA:141,1
+DA:142,1
+DA:143,1
+DA:144,1
+DA:146,0
+DA:150,1
+DA:151,1
+DA:152,1
+DA:153,1
+DA:154,1
+DA:155,1
+DA:156,1
+DA:157,1
+DA:158,1
+DA:160,1
+DA:161,1
+DA:162,1
+DA:163,1
+DA:164,1
+DA:168,1
+DA:187,1
+DA:188,1
+DA:189,1
+DA:190,1
+DA:191,1
+DA:192,1
+DA:194,0
+DA:209,1
+DA:210,1
+DA:211,1
+DA:212,1
+DA:213,1
+DA:214,1
+DA:216,1
+DA:217,1
+DA:218,1
+DA:219,1
+DA:220,1
+DA:221,1
+DA:222,1
+DA:223,1
+DA:224,1
+DA:228,1
+DA:229,1
+DA:230,1
+DA:231,1
+DA:232,0
+DA:233,0
+DA:234,0
+DA:235,1
+DA:236,1
+DA:238,1
+DA:239,1
+DA:240,1
+DA:241,1
+DA:242,1
+DA:243,1
+DA:244,1
+DA:245,1
+DA:252,1
+DA:253,1
+DA:257,1
+DA:258,1
+DA:259,0
+DA:260,1
+DA:263,1
+DA:265,1
+DA:266,1
+DA:267,1
+DA:268,1
+DA:278,1
+DA:279,1
+DA:280,1
+DA:282,1
+DA:283,1
+LF:127
+LH:117
+FN:38,39,HomePage._greeting
+FNDA:1,HomePage._greeting
+FN:43,48,HomePage._duration_hours
+FNDA:1,HomePage._duration_hours
+FN:52,60,HomePage._quick_link
+FNDA:1,HomePage._quick_link
+FN:64,114,HomePage._render_upcoming
+FNDA:1,HomePage._render_upcoming
+FN:118,158,HomePage._render_member_home
+FNDA:1,HomePage._render_member_home
+FN:162,214,HomePage._render_manager_home
+FNDA:1,HomePage._render_manager_home
+FN:218,226,HomePage._render_catalogue
+FNDA:1,HomePage._render_catalogue
+FN:230,236,HomePage._reply_to_retention
+FNDA:1,HomePage._reply_to_retention
+FN:240,263,HomePage._render_retention_notice
+FNDA:1,HomePage._render_retention_notice
+FN:267,283,HomePage.render
+FNDA:1,HomePage.render
+FNF:10
+FNH:10
+BRDA:53,0,jump to line 60,0
+BRDA:53,0,return from function '_quick_link',1
+BRDA:66,0,jump to line 67,1
+BRDA:66,0,jump to line 110,1
+BRDA:85,0,jump to line 92,0
+BRDA:85,0,jump to line 97,1
+BRDA:97,0,jump to line 66,1
+BRDA:97,0,jump to line 104,0
+BRDA:110,0,jump to line 111,0
+BRDA:110,0,return from function '_render_upcoming',1
+BRDA:143,0,jump to line 144,1
+BRDA:143,0,jump to line 146,0
+BRDA:191,0,jump to line 192,1
+BRDA:191,0,jump to line 194,0
+BRDA:221,0,jump to line 222,1
+BRDA:221,0,jump to line 223,1
+BRDA:241,0,jump to line 242,1
+BRDA:241,0,jump to line 243,1
+BRDA:252,0,jump to line 253,1
+BRDA:252,0,jump to line 257,1
+BRDA:258,0,jump to line 259,0
+BRDA:258,0,jump to line 260,1
+BRDA:260,0,jump to line 263,1
+BRDA:260,0,jump to the function exit,1
+BRDA:279,0,jump to line 280,1
+BRDA:279,0,jump to line 282,1
+BRF:26
+BRH:19
+end_of_record
+SF:src/frontend/pages/registration_page.py
+DA:3,1
+DA:5,1
+DA:7,1
+DA:8,1
+DA:9,1
+DA:10,1
+DA:13,1
+DA:14,1
+DA:15,1
+DA:16,1
+DA:17,1
+DA:18,1
+DA:19,1
+DA:24,1
+DA:25,1
+DA:26,1
+DA:27,1
+DA:28,1
+DA:29,1
+DA:31,1
+DA:35,1
+DA:36,1
+DA:37,1
+DA:38,1
+DA:39,1
+DA:40,1
+DA:41,1
+DA:47,1
+DA:53,1
+DA:54,1
+DA:55,1
+DA:61,1
+DA:66,1
+DA:68,1
+DA:69,1
+DA:71,1
+LF:36
+LH:36
+FN:16,75,RegistrationPage.render
+FNDA:1,RegistrationPage.render
+FNF:1
+FNH:1
+BRDA:27,0,jump to line 28,1
+BRDA:27,0,jump to line 31,1
+BRDA:53,0,jump to line 54,1
+BRDA:53,0,jump to line 71,1
+BRF:4
+BRH:4
+end_of_record
+SF:src/frontend/pages/reports_page.py
+DA:3,1
+DA:4,1
+DA:6,1
+DA:8,1
+DA:9,1
+DA:10,1
+DA:11,1
+DA:13,1
+DA:25,1
+DA:39,1
+DA:40,1
+DA:41,1
+DA:42,1
+DA:48,1
+DA:49,1
+DA:53,1
+DA:55,1
+DA:56,1
+DA:57,1
+DA:58,1
+DA:59,0
+DA:60,1
+DA:61,1
+DA:62,1
+DA:64,1
+DA:65,1
+DA:66,1
+DA:67,1
+DA:69,1
+DA:70,1
+DA:71,1
+DA:75,1
+DA:79,1
+DA:89,1
+DA:90,1
+DA:91,1
+DA:92,1
+DA:93,1
+DA:94,1
+DA:95,1
+DA:96,1
+DA:105,1
+DA:106,1
+DA:107,1
+DA:108,1
+DA:109,1
+DA:110,1
+LF:47
+LH:46
+FN:42,110,ReportsPage.render
+FNDA:1,ReportsPage.render
+FNF:1
+FNH:1
+BRDA:48,0,jump to line 49,1
+BRDA:48,0,jump to line 55,1
+BRDA:58,0,jump to line 59,0
+BRDA:58,0,jump to line 60,1
+BRDA:66,0,jump to line 67,1
+BRDA:66,0,jump to line 69,1
+BRDA:89,0,jump to line 90,1
+BRDA:89,0,return from function 'render',1
+BRDA:93,0,jump to line 94,1
+BRDA:93,0,jump to line 96,1
+BRDA:106,0,jump to line 107,1
+BRDA:106,0,jump to line 108,1
+BRDA:108,0,jump to line 109,1
+BRDA:108,0,jump to line 110,1
+BRF:14
+BRH:13
+end_of_record
+SF:src/frontend/pages/resource_access_page.py
+DA:3,1
+DA:5,1
+DA:6,1
+DA:7,1
+DA:8,1
+DA:9,1
+DA:12,1
+DA:13,1
+DA:14,1
+DA:15,1
+DA:16,1
+DA:17,1
+DA:18,1
+DA:19,1
+DA:21,0
+DA:26,0
+DA:28,1
+DA:29,1
+DA:30,1
+DA:35,1
+DA:36,1
+DA:37,1
+DA:38,1
+DA:39,1
+DA:40,1
+DA:44,1
+DA:45,1
+DA:46,1
+DA:47,1
+DA:48,1
+DA:49,1
+DA:50,1
+DA:51,1
+DA:52,1
+DA:58,1
+DA:64,1
+DA:65,1
+DA:66,0
+DA:67,0
+DA:69,1
+DA:73,1
+DA:75,1
+DA:80,1
+DA:81,1
+DA:82,1
+DA:83,1
+DA:84,1
+DA:85,1
+DA:86,1
+DA:87,1
+DA:88,1
+DA:97,1
+DA:98,1
+DA:99,1
+DA:105,1
+DA:106,1
+DA:107,1
+DA:108,1
+DA:109,1
+DA:111,1
+DA:112,1
+DA:113,1
+DA:114,1
+DA:118,1
+DA:119,1
+DA:125,1
+DA:126,1
+DA:131,0
+DA:133,1
+DA:134,1
+DA:135,1
+DA:136,1
+DA:137,0
+DA:138,0
+DA:140,1
+DA:144,1
+LF:76
+LH:69
+FN:15,26,ResourceAccessPage.render
+FNDA:1,ResourceAccessPage.render
+FN:30,95,ResourceAccessPage._render_student_requests
+FNDA:1,ResourceAccessPage._render_student_requests
+FN:99,131,ResourceAccessPage._render_staff_review
+FNDA:1,ResourceAccessPage._render_staff_review
+FN:135,144,ResourceAccessPage._review
+FNDA:1,ResourceAccessPage._review
+FNF:4
+FNH:4
+BRDA:16,0,jump to line 17,1
+BRDA:16,0,jump to line 18,1
+BRDA:18,0,jump to line 19,1
+BRDA:18,0,jump to line 21,0
+BRDA:44,0,jump to line 45,1
+BRDA:44,0,jump to line 75,1
+BRDA:46,0,jump to line 47,1
+BRDA:46,0,jump to line 80,1
+BRDA:51,0,jump to line 52,1
+BRDA:51,0,jump to line 58,1
+BRDA:58,0,jump to line 46,1
+BRDA:58,0,jump to line 64,1
+BRDA:81,0,jump to line 82,1
+BRDA:81,0,jump to line 84,1
+BRDA:84,0,jump to line 85,1
+BRDA:84,0,return from function '_render_student_requests',1
+BRDA:107,0,jump to line 108,1
+BRDA:107,0,jump to line 111,1
+BRDA:111,0,jump to line 112,1
+BRDA:111,0,return from function '_render_staff_review',1
+BRDA:119,0,jump to line 125,1
+BRDA:119,0,jump to line 126,1
+BRDA:126,0,jump to line 111,1
+BRDA:126,0,jump to line 131,0
+BRF:24
+BRH:22
+end_of_record
+SF:src/frontend/pages/retention_page.py
+DA:3,1
+DA:5,1
+DA:6,1
+DA:7,1
+DA:8,1
+DA:11,1
+DA:12,1
+DA:13,1
+DA:14,1
+DA:21,1
+DA:22,1
+DA:26,1
+DA:28,1
+DA:29,1
+DA:33,1
+DA:34,1
+DA:57,1
+DA:58,1
+DA:64,1
+DA:65,1
+DA:83,1
+LF:21
+LH:21
+FN:14,87,RetentionPage.render
+FNDA:1,RetentionPage.render
+FNF:1
+FNH:1
+BRDA:21,0,jump to line 22,1
+BRDA:21,0,jump to line 28,1
+BRF:2
+BRH:2
+end_of_record
+SF:src/frontend/pages/sessions_page.py
+DA:3,1
+DA:5,1
+DA:6,1
+DA:8,1
+DA:9,1
+DA:10,1
+DA:11,1
+DA:12,1
+DA:14,1
+DA:15,1
+DA:18,1
+DA:19,1
+DA:20,1
+DA:22,1
+DA:23,1
+DA:28,1
+DA:29,1
+DA:30,1
+DA:31,1
+DA:32,1
+DA:37,1
+DA:38,1
+DA:39,1
+DA:40,1
+DA:41,0
+DA:42,0
+DA:43,1
+DA:44,0
+DA:45,0
+DA:46,1
+DA:63,1
+DA:64,1
+DA:65,1
+DA:70,1
+DA:71,1
+DA:74,1
+DA:75,1
+DA:76,1
+DA:78,0
+DA:79,0
+DA:84,1
+DA:85,0
+DA:86,0
+DA:88,1
+DA:89,1
+DA:90,1
+DA:91,1
+DA:92,1
+DA:98,1
+DA:99,1
+LF:50
+LH:42
+FN:21,61,SessionsPage.render_panel
+FNDA:1,SessionsPage.render_panel
+FN:65,99,SessionsPage.render
+FNDA:1,SessionsPage.render
+FNF:2
+FNH:2
+BRDA:38,0,jump to line 39,1
+BRDA:38,0,jump to line 43,1
+BRDA:40,0,jump to line 41,0
+BRDA:40,0,jump to line 46,1
+BRDA:43,0,jump to line 44,0
+BRDA:43,0,jump to line 46,1
+BRDA:75,0,jump to line 76,1
+BRDA:75,0,jump to line 78,0
+BRDA:84,0,jump to line 85,0
+BRDA:84,0,jump to line 88,1
+BRF:10
+BRH:6
+end_of_record
+SF:src/frontend/pages/sign_in_page.py
+DA:3,1
+DA:5,1
+DA:7,1
+DA:8,1
+DA:9,1
+DA:11,1
+DA:12,1
+DA:13,1
+DA:16,1
+DA:17,1
+DA:18,1
+DA:20,1
+DA:21,1
+DA:22,1
+DA:23,1
+DA:24,0
+DA:26,1
+DA:27,1
+DA:29,1
+DA:30,1
+DA:35,1
+DA:36,1
+DA:37,1
+DA:43,1
+DA:49,1
+DA:50,1
+DA:51,1
+DA:52,1
+DA:53,1
+DA:55,1
+DA:56,1
+DA:58,1
+DA:59,1
+DA:60,1
+DA:61,1
+DA:64,1
+DA:65,1
+DA:67,0
+DA:68,0
+DA:69,1
+DA:70,1
+DA:71,1
+DA:73,1
+DA:74,1
+DA:75,1
+DA:76,1
+DA:77,1
+DA:78,1
+DA:79,1
+DA:80,1
+DA:81,1
+DA:82,1
+DA:83,1
+DA:84,1
+DA:85,1
+DA:86,1
+DA:92,1
+DA:93,1
+DA:94,1
+DA:96,1
+DA:97,1
+DA:102,1
+DA:103,1
+DA:104,1
+DA:105,1
+DA:110,1
+DA:111,1
+DA:112,1
+DA:113,1
+DA:114,1
+DA:115,1
+DA:116,1
+DA:118,1
+DA:122,1
+DA:123,1
+DA:124,1
+DA:125,1
+DA:128,1
+DA:131,1
+DA:137,1
+DA:138,1
+DA:139,1
+DA:140,1
+DA:141,1
+DA:143,1
+DA:144,1
+DA:149,1
+DA:150,1
+DA:152,1
+DA:157,1
+DA:158,1
+DA:159,1
+DA:161,1
+DA:162,1
+DA:164,1
+DA:165,1
+DA:170,1
+DA:171,1
+DA:177,1
+DA:178,1
+DA:185,1
+DA:191,1
+DA:193,1
+DA:194,1
+DA:195,1
+DA:202,1
+DA:205,1
+DA:206,1
+DA:207,1
+DA:208,1
+DA:209,1
+DA:211,1
+LF:112
+LH:109
+FN:19,24,SignInPage.configured_providers
+FNDA:1,SignInPage.configured_providers
+FN:28,71,SignInPage.render_code_step
+FNDA:1,SignInPage.render_code_step
+FN:75,94,SignInPage.render_providers
+FNDA:1,SignInPage.render_providers
+FN:102,159,SignInPage.render
+FNDA:1,SignInPage.render
+FN:163,211,SignInPage._render_mock_login
+FNDA:1,SignInPage._render_mock_login
+FNF:5
+FNH:5
+BRDA:49,0,jump to line 50,1
+BRDA:49,0,jump to line 58,1
+BRDA:59,0,jump to line 60,1
+BRDA:59,0,jump to line 69,1
+BRDA:69,0,jump to line 70,1
+BRDA:69,0,return from function 'render_code_step',1
+BRDA:76,0,jump to line 77,1
+BRDA:76,0,jump to line 78,1
+BRDA:80,0,jump to line 81,1
+BRDA:80,0,jump to line 85,0
+BRDA:82,0,jump to line 83,1
+BRDA:82,0,jump to line 85,0
+BRDA:85,0,jump to line 86,1
+BRDA:85,0,jump to line 94,1
+BRDA:86,0,jump to line 85,0
+BRDA:86,0,jump to line 92,1
+BRDA:114,0,jump to line 115,1
+BRDA:114,0,jump to line 118,1
+BRDA:137,0,jump to line 138,1
+BRDA:137,0,jump to line 152,1
+BRDA:143,0,jump to line 144,1
+BRDA:143,0,jump to line 149,1
+BRDA:157,0,jump to line 158,1
+BRDA:157,0,jump to line 159,0
+BRDA:185,0,jump to line 191,1
+BRDA:185,0,jump to line 193,1
+BRDA:205,0,jump to line 206,1
+BRDA:205,0,jump to the function exit,1
+BRF:28
+BRH:24
+end_of_record
+SF:src/frontend/ui.py
+DA:3,1
+DA:4,1
+DA:5,1
+DA:6,1
+DA:7,1
+DA:9,1
+DA:11,1
+DA:12,1
+DA:13,1
+DA:14,1
+DA:16,1
+DA:17,1
+DA:18,1
+DA:19,1
+DA:21,1
+DA:22,1
+DA:23,1
+DA:24,1
+DA:25,1
+DA:32,1
+DA:39,1
+DA:131,1
+DA:133,1
+DA:138,1
+DA:139,1
+DA:145,1
+DA:149,1
+DA:150,1
+DA:154,1
+DA:155,1
+DA:157,1
+DA:167,1
+DA:170,1
+DA:171,1
+DA:172,1
+DA:173,1
+DA:175,1
+DA:176,1
+DA:177,1
+DA:183,1
+DA:184,1
+DA:186,1
+DA:192,1
+DA:196,1
+DA:204,1
+DA:205,1
+DA:207,1
+DA:212,1
+DA:213,1
+DA:215,1
+DA:222,1
+DA:224,1
+DA:225,1
+DA:226,1
+DA:228,1
+DA:229,1
+DA:231,1
+DA:236,1
+DA:237,1
+DA:238,1
+DA:239,1
+DA:244,1
+DA:245,1
+DA:247,1
+DA:248,1
+DA:250,1
+DA:251,1
+DA:252,1
+DA:253,1
+DA:255,1
+DA:256,1
+DA:257,1
+DA:259,1
+DA:260,1
+DA:261,1
+DA:269,1
+DA:270,1
+DA:271,1
+DA:272,1
+DA:274,1
+DA:275,1
+DA:277,1
+DA:278,1
+DA:279,1
+DA:280,1
+DA:282,1
+DA:283,1
+DA:289,1
+DA:290,1
+DA:291,1
+DA:292,1
+DA:293,1
+DA:294,1
+DA:295,1
+DA:296,1
+DA:297,1
+DA:301,1
+DA:302,1
+DA:303,1
+DA:304,1
+DA:305,1
+DA:306,1
+DA:307,1
+DA:308,1
+DA:310,1
+DA:311,1
+DA:312,1
+DA:313,1
+DA:315,1
+DA:316,1
+DA:317,1
+DA:318,1
+DA:319,1
+DA:321,1
+DA:322,1
+DA:323,1
+DA:324,1
+DA:325,1
+DA:326,1
+DA:327,1
+DA:328,1
+DA:330,1
+DA:331,1
+DA:332,1
+DA:333,1
+DA:334,1
+DA:335,1
+DA:339,1
+DA:340,1
+DA:341,1
+DA:342,0
+DA:344,1
+DA:345,1
+DA:348,1
+DA:349,1
+DA:350,1
+DA:351,1
+DA:353,1
+DA:354,1
+DA:355,1
+DA:356,1
+DA:366,1
+DA:375,1
+DA:376,1
+DA:377,1
+DA:383,1
+DA:384,1
+DA:391,1
+DA:392,1
+DA:393,1
+DA:394,1
+DA:395,1
+DA:396,1
+DA:398,1
+DA:399,1
+DA:400,1
+DA:412,1
+DA:414,1
+DA:415,1
+DA:416,1
+DA:417,1
+DA:418,1
+DA:423,1
+DA:424,1
+DA:425,1
+DA:426,1
+DA:432,1
+DA:433,1
+DA:435,1
+DA:443,1
+DA:444,1
+DA:445,1
+DA:446,1
+DA:447,1
+DA:448,1
+DA:450,1
+DA:451,1
+DA:453,1
+DA:455,1
+DA:456,1
+DA:457,1
+DA:458,1
+DA:459,1
+DA:460,1
+DA:461,1
+DA:462,1
+DA:463,1
+DA:465,1
+DA:466,1
+DA:467,1
+DA:468,1
+DA:473,1
+DA:474,1
+DA:475,1
+DA:476,1
+DA:478,1
+DA:480,1
+DA:481,1
+DA:482,1
+DA:484,1
+DA:485,1
+DA:486,1
+DA:487,1
+DA:488,1
+DA:490,1
+DA:491,1
+DA:492,1
+DA:493,1
+DA:494,1
+DA:495,1
+DA:497,1
+DA:498,1
+DA:500,1
+DA:501,1
+DA:502,1
+DA:503,1
+DA:504,1
+DA:506,1
+DA:507,1
+DA:508,1
+DA:509,1
+DA:515,1
+DA:516,1
+DA:517,1
+DA:518,1
+DA:519,1
+DA:520,1
+DA:522,1
+DA:523,1
+DA:524,1
+LF:230
+LH:229
+FN:132,142,_svg
+FNDA:1,_svg
+FN:173,173,Ui.inject_styles
+FNDA:1,Ui.inject_styles
+FN:177,181,Ui.hero
+FNDA:1,Ui.hero
+FN:185,202,Ui.product_panel
+FNDA:1,Ui.product_panel
+FN:206,210,Ui.auth_header
+FNDA:1,Ui.auth_header
+FN:214,222,Ui.kpi_cards
+FNDA:1,Ui.kpi_cards
+FN:226,226,Ui.section
+FNDA:1,Ui.section
+FN:230,234,Ui.booking_code_badge
+FNDA:1,Ui.booking_code_badge
+FN:238,242,Ui.status_badge
+FNDA:1,Ui.status_badge
+FN:246,248,Ui.status_cell_style
+FNDA:1,Ui.status_cell_style
+FN:252,253,Ui.date_tile
+FNDA:1,Ui.date_tile
+FN:257,257,Ui.initials
+FNDA:1,Ui.initials
+FN:261,267,Ui.user_card
+FNDA:1,Ui.user_card
+FN:271,272,Ui._window_total
+FNDA:1,Ui._window_total
+FN:276,280,Ui._busiest_window
+FNDA:1,Ui._busiest_window
+FN:284,308,Ui.period_options
+FNDA:1,Ui.period_options
+FN:312,313,Ui.default_period
+FNDA:1,Ui.default_period
+FN:317,319,Ui.format_date
+FNDA:1,Ui.format_date
+FN:323,328,Ui.format_time
+FNDA:1,Ui.format_time
+FN:332,342,Ui.booking_category
+FNDA:1,Ui.booking_category
+FN:348,351,Ui.categorize_bookings
+FNDA:1,Ui.categorize_bookings
+FN:355,373,Ui.sort_bookings
+FNDA:1,Ui.sort_bookings
+FN:377,381,Ui.sort_picker
+FNDA:1,Ui.sort_picker
+FN:391,396,Ui.navigate_to_booking
+FNDA:1,Ui.navigate_to_booking
+FN:400,412,Ui.clear_booking_navigation_state
+FNDA:1,Ui.clear_booking_navigation_state
+FN:416,421,Ui.booking_table_header
+FNDA:1,Ui.booking_table_header
+FN:425,430,Ui.render_time_preference
+FNDA:1,Ui.render_time_preference
+FN:434,441,Ui.page_header
+FNDA:1,Ui.page_header
+FN:445,448,Ui.is_dark
+FNDA:1,Ui.is_dark
+FN:452,453,Ui.flash
+FNDA:1,Ui.flash
+FN:457,463,Ui.show_flash
+FNDA:1,Ui.show_flash
+FN:467,478,Ui.show_error
+FNDA:1,Ui.show_error
+FN:482,495,Ui._format_error_display
+FNDA:1,Ui._format_error_display
+FN:485,488,Ui._format_error_display.format_iso_date
+FNDA:1,Ui._format_error_display.format_iso_date
+FN:499,520,Ui.period_picker
+FNDA:1,Ui.period_picker
+FN:524,524,Ui.percent
+FNDA:1,Ui.percent
+FNF:36
+FNH:36
+BRDA:277,0,jump to line 278,1
+BRDA:277,0,jump to line 279,1
+BRDA:296,0,jump to line 297,1
+BRDA:296,0,jump to line 304,1
+BRDA:302,0,jump to line 303,1
+BRDA:302,0,jump to line 304,1
+BRDA:304,0,jump to line 305,1
+BRDA:304,0,jump to line 307,1
+BRDA:317,0,jump to line 318,1
+BRDA:317,0,jump to line 319,1
+BRDA:324,0,jump to line 325,1
+BRDA:324,0,jump to line 326,1
+BRDA:333,0,jump to line 334,1
+BRDA:333,0,jump to line 335,1
+BRDA:335,0,jump to line 339,1
+BRDA:335,0,jump to line 340,1
+BRDA:340,0,jump to line 341,1
+BRDA:340,0,jump to line 342,0
+BRDA:349,0,jump to line 350,1
+BRDA:349,0,jump to line 351,1
+BRDA:355,0,jump to line 356,1
+BRDA:355,0,jump to line 366,1
+BRDA:394,0,jump to line 395,1
+BRDA:394,0,jump to line 396,0
+BRDA:400,0,jump to line 412,1
+BRDA:400,0,return from function 'clear_booking_navigation_state',1
+BRDA:417,0,jump to line 418,1
+BRDA:417,0,return from function 'booking_table_header',1
+BRDA:458,0,jump to line 459,1
+BRDA:458,0,jump to line 460,1
+BRDA:460,0,jump to line 461,1
+BRDA:460,0,jump to line 462,1
+BRDA:462,0,jump to line 463,1
+BRDA:462,0,return from function 'show_flash',1
+BRDA:467,0,jump to line 468,1
+BRDA:467,0,jump to line 473,1
+BRDA:473,0,jump to line 474,1
+BRDA:473,0,jump to line 475,1
+BRDA:475,0,jump to line 476,1
+BRDA:475,0,jump to line 478,1
+BRDA:492,0,jump to line 493,1
+BRDA:492,0,jump to line 494,1
+BRDA:503,0,jump to line 504,1
+BRDA:503,0,jump to line 506,1
+BRDA:515,0,jump to line 516,1
+BRDA:515,0,jump to line 517,1
+BRDA:517,0,jump to line 518,1
+BRDA:517,0,jump to line 520,1
+BRF:48
+BRH:46
+end_of_record
+SF:src/frontend/viewmodels/__init__.py
+end_of_record
+SF:src/frontend/viewmodels/analytics_view_model.py
+DA:3,1
+DA:5,1
+DA:7,1
+DA:8,1
+DA:9,1
+DA:10,1
+DA:13,1
+DA:14,1
+DA:15,1
+DA:16,1
+DA:17,1
+DA:18,1
+DA:19,1
+DA:20,1
+DA:21,1
+DA:22,1
+DA:23,1
+DA:24,1
+DA:27,1
+DA:28,1
+DA:29,1
+DA:31,1
+DA:33,1
+DA:34,1
+DA:35,1
+DA:36,1
+DA:37,1
+DA:54,1
+DA:55,1
+DA:56,1
+DA:58,1
+DA:59,1
+DA:60,1
+LF:33
+LH:33
+FN:29,29,AnalyticsViewModel.__init__
+FNDA:1,AnalyticsViewModel.__init__
+FN:32,52,AnalyticsViewModel.snapshot
+FNDA:1,AnalyticsViewModel.snapshot
+FN:56,56,AnalyticsViewModel.underused_threshold
+FNDA:1,AnalyticsViewModel.underused_threshold
+FN:60,60,AnalyticsViewModel.pressure_multiplier
+FNDA:1,AnalyticsViewModel.pressure_multiplier
+FNF:4
+FNH:4
+end_of_record
+SF:src/frontend/viewmodels/auth_view_model.py
+DA:3,1
+DA:4,1
+DA:6,1
+DA:7,1
+DA:8,1
+DA:16,1
+DA:17,1
+DA:19,1
+DA:22,1
+DA:23,1
+DA:24,1
+DA:25,1
+DA:26,1
+DA:27,1
+DA:28,1
+DA:29,1
+DA:31,1
+DA:32,1
+DA:36,1
+DA:38,0
+DA:40,1
+DA:41,0
+DA:45,1
+DA:47,1
+DA:49,1
+DA:50,1
+DA:52,1
+DA:53,0
+DA:55,1
+DA:56,1
+DA:58,1
+DA:62,1
+DA:66,1
+DA:68,1
+DA:70,1
+DA:71,1
+DA:73,1
+DA:74,1
+DA:75,1
+DA:79,1
+DA:80,0
+DA:82,1
+DA:83,1
+DA:84,0
+DA:88,1
+DA:89,1
+DA:91,1
+DA:93,1
+DA:94,1
+DA:96,1
+DA:98,1
+DA:99,1
+DA:100,1
+DA:102,1
+DA:103,1
+DA:104,1
+LF:56
+LH:51
+FN:32,32,AuthViewModel.__init__
+FNDA:1,AuthViewModel.__init__
+FN:37,38,AuthViewModel.current_user
+FNDA:0,AuthViewModel.current_user
+FN:41,41,AuthViewModel.directory_status
+FNDA:0,AuthViewModel.directory_status
+FN:46,47,AuthViewModel.start_sign_in
+FNDA:1,AuthViewModel.start_sign_in
+FN:50,50,AuthViewModel.verify_code
+FNDA:1,AuthViewModel.verify_code
+FN:53,53,AuthViewModel.sign_in_with_link
+FNDA:0,AuthViewModel.sign_in_with_link
+FN:56,56,AuthViewModel.resend_code
+FNDA:1,AuthViewModel.resend_code
+FN:61,62,AuthViewModel.register_account
+FNDA:1,AuthViewModel.register_account
+FN:67,68,AuthViewModel.demo_accounts
+FNDA:1,AuthViewModel.demo_accounts
+FN:71,71,AuthViewModel.mock_sign_in
+FNDA:1,AuthViewModel.mock_sign_in
+FN:75,75,AuthViewModel.mock_login_enabled
+FNDA:1,AuthViewModel.mock_login_enabled
+FN:80,80,AuthViewModel.sign_in_with_identity
+FNDA:0,AuthViewModel.sign_in_with_identity
+FN:84,84,AuthViewModel.provider_labels
+FNDA:0,AuthViewModel.provider_labels
+FN:90,91,AuthViewModel.access_for
+FNDA:1,AuthViewModel.access_for
+FN:95,96,AuthViewModel.booking_access_for
+FNDA:1,AuthViewModel.booking_access_for
+FN:100,100,AuthViewModel.owns_booking
+FNDA:1,AuthViewModel.owns_booking
+FN:104,104,AuthViewModel.invalid_sign_in_message
+FNDA:1,AuthViewModel.invalid_sign_in_message
+FNF:17
+FNH:12
+end_of_record
+SF:src/frontend/viewmodels/booking_view_model.py
+DA:3,1
+DA:4,1
+DA:5,1
+DA:7,1
+DA:8,1
+DA:9,1
+DA:10,1
+DA:11,1
+DA:12,1
+DA:13,1
+DA:16,1
+DA:17,1
+DA:18,1
+DA:20,1
+DA:21,1
+DA:23,1
+DA:24,1
+DA:26,1
+DA:28,1
+DA:29,1
+DA:30,0
+DA:31,1
+DA:33,1
+DA:35,1
+DA:36,1
+DA:37,1
+DA:38,1
+DA:40,1
+DA:41,1
+DA:43,1
+DA:44,1
+DA:46,1
+DA:47,1
+DA:49,1
+DA:50,1
+DA:52,1
+DA:53,1
+DA:55,1
+DA:58,1
+DA:62,1
+DA:63,1
+DA:65,1
+DA:68,1
+DA:70,1
+DA:73,1
+DA:75,1
+DA:78,0
+DA:80,1
+DA:81,0
+DA:83,1
+DA:90,1
+DA:94,1
+DA:97,1
+DA:99,1
+DA:100,1
+DA:102,1
+DA:104,1
+DA:106,1
+DA:107,1
+DA:109,1
+DA:110,1
+DA:112,1
+DA:113,1
+DA:116,1
+DA:118,1
+DA:119,1
+DA:120,1
+DA:122,1
+DA:123,1
+DA:124,1
+DA:126,1
+DA:127,1
+DA:128,1
+DA:130,1
+DA:131,1
+DA:132,1
+DA:134,1
+DA:135,1
+DA:136,1
+DA:138,1
+DA:139,1
+DA:140,1
+DA:142,1
+DA:143,1
+DA:144,1
+DA:146,1
+DA:147,1
+DA:148,1
+DA:150,1
+LF:89
+LH:86
+FN:18,18,BookingViewModel.__init__
+FNDA:1,BookingViewModel.__init__
+FN:21,21,BookingViewModel.search_bookings
+FNDA:1,BookingViewModel.search_bookings
+FN:24,24,BookingViewModel.get_booking
+FNDA:1,BookingViewModel.get_booking
+FN:27,31,BookingViewModel.home_bookings
+FNDA:1,BookingViewModel.home_bookings
+FN:34,38,BookingViewModel.my_bookings
+FNDA:1,BookingViewModel.my_bookings
+FN:41,41,BookingViewModel.create_booking
+FNDA:1,BookingViewModel.create_booking
+FN:44,44,BookingViewModel.update_booking
+FNDA:1,BookingViewModel.update_booking
+FN:47,47,BookingViewModel.cancel_booking
+FNDA:1,BookingViewModel.cancel_booking
+FN:50,50,BookingViewModel.delete_booking
+FNDA:1,BookingViewModel.delete_booking
+FN:53,53,BookingViewModel.record_attendance
+FNDA:1,BookingViewModel.record_attendance
+FN:58,60,BookingViewModel.busy_intervals
+FNDA:1,BookingViewModel.busy_intervals
+FN:63,63,BookingViewModel.resources
+FNDA:1,BookingViewModel.resources
+FN:68,68,BookingViewModel.bookable_resources
+FNDA:1,BookingViewModel.bookable_resources
+FN:73,73,BookingViewModel.restricted_resource_access_options
+FNDA:1,BookingViewModel.restricted_resource_access_options
+FN:78,78,BookingViewModel.request_special_resource_access
+FNDA:0,BookingViewModel.request_special_resource_access
+FN:81,81,BookingViewModel.students
+FNDA:0,BookingViewModel.students
+FN:90,92,BookingViewModel.session_slots
+FNDA:1,BookingViewModel.session_slots
+FN:97,97,BookingViewModel.upcoming_session_slots
+FNDA:1,BookingViewModel.upcoming_session_slots
+FN:100,100,BookingViewModel.session_slot
+FNDA:1,BookingViewModel.session_slot
+FN:103,104,BookingViewModel.session_places
+FNDA:1,BookingViewModel.session_places
+FN:107,107,BookingViewModel.departments
+FNDA:1,BookingViewModel.departments
+FN:110,110,BookingViewModel.courses
+FNDA:1,BookingViewModel.courses
+FN:116,116,BookingViewModel.available_start_times
+FNDA:1,BookingViewModel.available_start_times
+FN:120,120,BookingViewModel.available_end_times
+FNDA:1,BookingViewModel.available_end_times
+FN:124,124,BookingViewModel.latest_bookable_date
+FNDA:1,BookingViewModel.latest_bookable_date
+FN:128,128,BookingViewModel.booking_times
+FNDA:1,BookingViewModel.booking_times
+FN:132,132,BookingViewModel.round_up_to_slot
+FNDA:1,BookingViewModel.round_up_to_slot
+FN:136,136,BookingViewModel.minutes_from_time
+FNDA:1,BookingViewModel.minutes_from_time
+FN:140,140,BookingViewModel.time_from_minutes
+FNDA:1,BookingViewModel.time_from_minutes
+FN:145,150,BookingViewModel.dialog_api
+FNDA:1,BookingViewModel.dialog_api
+FNF:30
+FNH:28
+BRDA:29,0,jump to line 30,0
+BRDA:29,0,jump to line 31,1
+BRDA:36,0,jump to line 37,1
+BRDA:36,0,jump to line 38,1
+BRF:4
+BRH:3
+end_of_record
+SF:src/frontend/viewmodels/resource_access_view_model.py
+DA:3,1
+DA:4,1
+DA:5,1
+DA:8,1
+DA:9,1
+DA:10,1
+DA:12,1
+DA:13,1
+DA:15,1
+DA:16,1
+DA:18,1
+DA:21,1
+DA:23,1
+DA:26,1
+LF:14
+LH:14
+FN:10,10,ResourceAccessViewModel.__init__
+FNDA:1,ResourceAccessViewModel.__init__
+FN:13,13,ResourceAccessViewModel.my_requests
+FNDA:1,ResourceAccessViewModel.my_requests
+FN:16,16,ResourceAccessViewModel.pending_requests
+FNDA:1,ResourceAccessViewModel.pending_requests
+FN:21,21,ResourceAccessViewModel.request_access
+FNDA:1,ResourceAccessViewModel.request_access
+FN:26,28,ResourceAccessViewModel.review_request
+FNDA:1,ResourceAccessViewModel.review_request
+FNF:5
+FNH:5
+end_of_record
+SF:src/models/__init__.py
+end_of_record
+SF:src/models/analytics_report.py
+DA:3,1
+DA:5,1
+DA:7,1
+DA:10,1
+DA:11,1
+DA:12,1
+DA:13,1
+DA:14,1
+DA:15,1
+DA:16,1
+DA:17,1
+DA:18,1
+DA:19,1
+DA:20,1
+DA:21,1
+DA:22,1
+DA:23,1
+DA:25,1
+DA:26,1
+DA:28,1
+DA:29,1
+LF:21
+LH:21
+end_of_record
+SF:src/models/booking.py
+DA:3,1
+DA:5,1
+DA:6,1
+DA:9,1
+DA:10,1
+DA:11,1
+DA:12,1
+DA:13,1
+DA:14,1
+DA:15,1
+DA:16,1
+DA:17,1
+DA:18,1
+DA:19,1
+DA:20,1
+DA:21,1
+DA:22,1
+DA:23,1
+DA:24,1
+DA:25,1
+DA:26,1
+DA:27,1
+DA:28,1
+DA:29,1
+DA:30,1
+DA:31,1
+DA:32,1
+DA:34,1
+DA:35,1
+DA:36,0
+DA:38,1
+DA:39,1
+DA:40,1
+DA:42,1
+DA:43,1
+DA:44,1
+LF:36
+LH:35
+FN:35,36,Booking.__post_init__
+FNDA:1,Booking.__post_init__
+FN:40,40,Booking.is_active
+FNDA:1,Booking.is_active
+FN:44,44,Booking.attendee_user_id
+FNDA:1,Booking.attendee_user_id
+FNF:3
+FNH:3
+BRDA:35,0,jump to line 36,0
+BRDA:35,0,return from function '__post_init__',1
+BRF:2
+BRH:1
+end_of_record
+SF:src/models/booking_requests.py
+DA:3,1
+DA:4,1
+DA:6,1
+DA:9,1
+DA:10,1
+DA:11,1
+DA:12,1
+DA:13,1
+DA:14,1
+DA:15,1
+DA:16,1
+DA:17,1
+DA:19,1
+DA:20,1
+DA:27,1
+DA:38,1
+DA:39,1
+DA:42,1
+DA:43,1
+DA:44,1
+DA:45,1
+DA:46,1
+DA:47,1
+DA:50,1
+DA:51,1
+DA:52,1
+DA:53,1
+DA:54,1
+DA:55,1
+DA:56,1
+DA:57,1
+DA:58,1
+DA:59,1
+DA:60,1
+LF:34
+LH:34
+FN:26,35,BookingInput.for_slot
+FNDA:1,BookingInput.for_slot
+FNF:1
+FNH:1
+end_of_record
+SF:src/models/date_range.py
+DA:3,1
+DA:4,1
+DA:7,1
+DA:8,1
+DA:9,1
+DA:10,1
+DA:12,1
+DA:13,1
+DA:14,0
+DA:16,1
+DA:17,1
+DA:18,1
+LF:12
+LH:11
+FN:13,14,DateRange.__post_init__
+FNDA:1,DateRange.__post_init__
+FN:18,18,DateRange.days
+FNDA:1,DateRange.days
+FNF:2
+FNH:2
+BRDA:13,0,jump to line 14,0
+BRDA:13,0,return from function '__post_init__',1
+BRF:2
+BRH:1
+end_of_record
+SF:src/models/errors.py
+DA:4,1
+DA:8,1
+DA:12,1
+DA:16,1
+DA:17,1
+DA:18,1
+DA:19,1
+DA:22,1
+DA:26,1
+DA:30,1
+DA:34,1
+DA:38,1
+DA:42,1
+DA:46,1
+DA:50,1
+DA:53,1
+DA:54,1
+DA:55,1
+LF:18
+LH:18
+FN:18,19,ValidationError.__init__
+FNDA:1,ValidationError.__init__
+FN:54,55,ResendTooSoon.__init__
+FNDA:1,ResendTooSoon.__init__
+FNF:2
+FNH:2
+end_of_record
+SF:src/models/resource.py
+DA:3,1
+DA:5,1
+DA:14,1
+DA:15,1
+DA:16,1
+DA:17,1
+DA:18,1
+DA:19,1
+DA:20,1
+DA:21,1
+DA:22,1
+DA:23,1
+DA:24,1
+DA:25,1
+LF:14
+LH:14
+end_of_record
+SF:src/models/resource_access.py
+DA:3,1
+DA:6,1
+DA:7,1
+DA:8,1
+DA:9,1
+DA:10,1
+DA:13,1
+DA:14,1
+DA:15,1
+DA:16,1
+DA:17,1
+DA:18,1
+DA:19,1
+DA:20,1
+DA:21,1
+DA:22,1
+DA:23,1
+DA:24,1
+DA:25,1
+LF:19
+LH:19
+end_of_record
+SF:src/models/retention.py
+DA:3,1
+DA:4,1
+DA:5,1
+DA:7,1
+DA:8,1
+DA:11,1
+DA:12,1
+DA:13,1
+DA:14,1
+DA:15,1
+DA:16,1
+DA:17,1
+DA:18,1
+DA:19,1
+DA:20,1
+DA:21,1
+DA:22,1
+DA:23,1
+DA:25,1
+DA:26,1
+DA:27,1
+DA:30,1
+DA:31,1
+DA:32,1
+DA:33,1
+DA:34,1
+DA:35,1
+DA:36,1
+DA:37,1
+DA:40,1
+DA:41,1
+DA:44,1
+DA:45,1
+DA:46,1
+DA:47,1
+DA:48,1
+DA:49,1
+DA:50,1
+DA:51,1
+DA:52,1
+DA:53,1
+DA:54,1
+DA:55,1
+DA:56,1
+DA:58,1
+DA:59,1
+DA:60,1
+LF:47
+LH:47
+FN:27,27,RetentionNotice.is_open
+FNDA:1,RetentionNotice.is_open
+FN:60,60,RetentionStatus.open_notices
+FNDA:1,RetentionStatus.open_notices
+FNF:2
+FNH:2
+end_of_record
+SF:src/models/session_slot.py
+DA:3,1
+DA:6,1
+DA:7,1
+DA:13,1
+DA:14,1
+DA:15,1
+DA:16,1
+DA:17,1
+DA:18,1
+DA:19,1
+DA:20,1
+DA:21,1
+DA:23,1
+DA:24,1
+DA:25,1
+DA:26,0
+DA:27,1
+DA:29,1
+DA:30,1
+DA:31,1
+LF:20
+LH:19
+FN:25,27,SessionSlot.seats_left
+FNDA:1,SessionSlot.seats_left
+FN:31,31,SessionSlot.is_full
+FNDA:1,SessionSlot.is_full
+FNF:2
+FNH:2
+BRDA:25,0,jump to line 26,0
+BRDA:25,0,jump to line 27,1
+BRF:2
+BRH:1
+end_of_record
+SF:src/models/sign_in.py
+DA:3,1
+DA:4,1
+DA:5,1
+DA:7,1
+DA:10,1
+DA:11,1
+DA:12,1
+DA:13,1
+DA:14,1
+DA:17,1
+DA:18,1
+DA:21,1
+DA:22,1
+DA:23,1
+DA:24,1
+DA:25,1
+DA:26,1
+DA:29,1
+DA:30,1
+DA:33,1
+DA:34,1
+DA:35,1
+DA:36,1
+DA:39,1
+DA:40,1
+DA:43,1
+DA:44,1
+DA:45,1
+DA:46,1
+LF:29
+LH:29
+end_of_record
+SF:src/models/user.py
+DA:3,1
+DA:4,1
+DA:6,1
+DA:9,1
+DA:10,1
+DA:11,1
+DA:12,1
+DA:13,1
+DA:14,1
+DA:15,1
+DA:16,1
+DA:19,1
+DA:20,1
+DA:21,1
+DA:22,1
+DA:23,1
+DA:24,1
+DA:25,1
+DA:26,1
+DA:27,1
+DA:28,1
+DA:29,1
+DA:30,1
+DA:33,1
+DA:34,1
+DA:35,1
+DA:36,1
+DA:37,1
+DA:38,1
+DA:39,1
+DA:40,1
+DA:41,1
+DA:42,1
+DA:43,1
+DA:44,1
+LF:35
+LH:35
+end_of_record
+SF:src/repositories/__init__.py
+end_of_record
+SF:src/repositories/analytics_repository.py
+DA:3,1
+DA:4,1
+DA:7,1
+DA:8,1
+DA:9,1
+DA:11,1
+DA:13,1
+DA:39,1
+DA:41,1
+DA:43,1
+DA:54,1
+LF:11
+LH:11
+FN:9,9,AnalyticsRepository.__init__
+FNDA:1,AnalyticsRepository.__init__
+FN:12,39,AnalyticsRepository.fetch_analytics_rows
+FNDA:1,AnalyticsRepository.fetch_analytics_rows
+FN:42,54,AnalyticsRepository.fetch_special_access_counts
+FNDA:1,AnalyticsRepository.fetch_special_access_counts
+FNF:3
+FNH:3
+end_of_record
+SF:src/repositories/auth_repository.py
+DA:3,1
+DA:5,1
+DA:12,1
+DA:13,1
+DA:14,1
+DA:18,1
+DA:29,1
+DA:39,1
+DA:40,1
+DA:43,1
+DA:45,1
+DA:46,1
+DA:49,1
+DA:51,1
+DA:52,1
+DA:57,1
+DA:58,1
+DA:66,1
+DA:68,1
+DA:75,1
+DA:77,1
+DA:79,1
+DA:83,1
+DA:85,1
+DA:95,1
+DA:96,1
+DA:100,1
+DA:102,1
+DA:103,1
+DA:113,1
+DA:122,1
+LF:31
+LH:31
+FN:14,14,AuthRepository.__init__
+FNDA:1,AuthRepository.__init__
+FN:29,37,AuthRepository.insert_challenge
+FNDA:1,AuthRepository.insert_challenge
+FN:40,43,AuthRepository.fetch_challenge
+FNDA:1,AuthRepository.fetch_challenge
+FN:46,49,AuthRepository.fetch_challenge_by_token_hash
+FNDA:1,AuthRepository.fetch_challenge_by_token_hash
+FN:52,55,AuthRepository.latest_challenge_created_at
+FNDA:1,AuthRepository.latest_challenge_created_at
+FN:58,64,AuthRepository.record_challenge_failure
+FNDA:1,AuthRepository.record_challenge_failure
+FN:67,75,AuthRepository.consume_challenge
+FNDA:1,AuthRepository.consume_challenge
+FN:78,81,AuthRepository.delete_challenge
+FNDA:1,AuthRepository.delete_challenge
+FN:84,91,AuthRepository.consume_open_challenges
+FNDA:1,AuthRepository.consume_open_challenges
+FN:96,100,AuthRepository.fetch_identity_user_id
+FNDA:1,AuthRepository.fetch_identity_user_id
+FN:103,109,AuthRepository.insert_identity
+FNDA:1,AuthRepository.insert_identity
+FN:121,128,AuthRepository.insert_event
+FNDA:1,AuthRepository.insert_event
+FNF:12
+FNH:12
+end_of_record
+SF:src/repositories/booking_repository.py
+DA:5,1
+DA:6,1
+DA:8,1
+DA:9,1
+DA:10,1
+DA:11,1
+DA:13,1
+DA:50,1
+DA:51,1
+DA:52,1
+DA:54,1
+DA:55,1
+DA:56,1
+DA:57,1
+DA:58,1
+DA:60,1
+DA:64,1
+DA:67,1
+DA:68,1
+DA:69,0
+DA:71,1
+DA:73,1
+DA:76,1
+DA:78,1
+DA:80,1
+DA:83,1
+DA:85,1
+DA:92,1
+DA:93,1
+DA:94,1
+DA:95,1
+DA:96,1
+DA:97,1
+DA:98,1
+DA:99,1
+DA:100,1
+DA:101,1
+DA:102,1
+DA:103,1
+DA:104,1
+DA:105,1
+DA:106,1
+DA:107,1
+DA:108,1
+DA:109,1
+DA:110,1
+DA:111,1
+DA:112,1
+DA:113,1
+DA:114,1
+DA:115,1
+DA:116,1
+DA:117,1
+DA:118,1
+DA:119,1
+DA:120,1
+DA:122,1
+DA:123,1
+DA:124,1
+DA:125,1
+DA:126,1
+DA:127,1
+DA:128,1
+DA:129,1
+DA:131,1
+DA:142,1
+DA:143,1
+DA:156,1
+DA:166,1
+DA:168,1
+DA:169,1
+DA:173,1
+DA:174,0
+DA:175,1
+DA:177,1
+DA:191,1
+DA:211,1
+DA:212,1
+DA:216,1
+DA:218,1
+DA:219,1
+DA:226,1
+DA:237,1
+DA:238,1
+DA:239,1
+DA:245,1
+DA:246,1
+DA:247,1
+DA:248,1
+DA:249,1
+DA:250,1
+DA:251,1
+DA:252,1
+DA:253,1
+DA:254,1
+DA:258,1
+DA:260,1
+DA:265,1
+DA:267,1
+DA:269,1
+DA:281,1
+DA:288,1
+DA:289,1
+DA:290,1
+DA:292,1
+DA:293,1
+DA:294,1
+DA:296,1
+DA:297,1
+DA:298,1
+DA:300,1
+DA:301,1
+DA:302,1
+DA:303,1
+DA:304,1
+DA:305,1
+DA:306,0
+DA:307,1
+DA:308,1
+DA:309,1
+DA:310,1
+DA:311,1
+DA:312,1
+DA:313,0
+DA:314,1
+DA:315,1
+DA:316,1
+DA:317,1
+DA:319,1
+DA:321,1
+DA:329,1
+DA:337,1
+DA:339,1
+DA:340,1
+DA:341,1
+LF:135
+LH:131
+FN:52,52,BookingRepository.__init__
+FNDA:1,BookingRepository.__init__
+FN:56,58,BookingRepository._to_booking
+FNDA:1,BookingRepository._to_booking
+FN:63,69,BookingRepository.fetch_booking_date_bounds
+FNDA:1,BookingRepository.fetch_booking_date_bounds
+FN:72,76,BookingRepository.fetch_daily_booking_counts
+FNDA:1,BookingRepository.fetch_daily_booking_counts
+FN:79,83,BookingRepository.fetch_booking
+FNDA:1,BookingRepository.fetch_booking
+FN:91,129,BookingRepository.fetch_bookings
+FNDA:1,BookingRepository.fetch_bookings
+FN:141,166,BookingRepository.find_conflicts
+FNDA:1,BookingRepository.find_conflicts
+FN:169,175,BookingRepository._status_id
+FNDA:1,BookingRepository._status_id
+FN:190,216,BookingRepository.insert_booking
+FNDA:1,BookingRepository.insert_booking
+FN:219,224,BookingRepository.booking_code_exists
+FNDA:1,BookingRepository.booking_code_exists
+FN:236,256,BookingRepository.update_booking_fields
+FNDA:1,BookingRepository.update_booking_fields
+FN:259,263,BookingRepository.update_booking_resource
+FNDA:1,BookingRepository.update_booking_resource
+FN:266,267,BookingRepository.delete_booking
+FNDA:1,BookingRepository.delete_booking
+FN:280,319,BookingRepository.apply_booking_schedule
+FNDA:1,BookingRepository.apply_booking_schedule
+FN:293,294,BookingRepository.apply_booking_schedule.resource_first
+FNDA:1,BookingRepository.apply_booking_schedule.resource_first
+FN:297,298,BookingRepository.apply_booking_schedule.fields_first
+FNDA:1,BookingRepository.apply_booking_schedule.fields_first
+FN:328,335,BookingRepository.insert_audit
+FNDA:1,BookingRepository.insert_audit
+FN:338,343,BookingRepository.fetch_audit_rows
+FNDA:1,BookingRepository.fetch_audit_rows
+FNF:18
+FNH:18
+BRDA:67,0,jump to line 68,1
+BRDA:67,0,jump to line 69,0
+BRDA:94,0,jump to line 95,1
+BRDA:94,0,jump to line 97,1
+BRDA:97,0,jump to line 98,1
+BRDA:97,0,jump to line 100,1
+BRDA:100,0,jump to line 101,1
+BRDA:100,0,jump to line 103,1
+BRDA:103,0,jump to line 104,1
+BRDA:103,0,jump to line 106,1
+BRDA:106,0,jump to line 107,1
+BRDA:106,0,jump to line 109,1
+BRDA:109,0,jump to line 110,1
+BRDA:109,0,jump to line 112,1
+BRDA:112,0,jump to line 113,1
+BRDA:112,0,jump to line 115,1
+BRDA:115,0,jump to line 116,1
+BRDA:115,0,jump to line 118,1
+BRDA:118,0,jump to line 119,1
+BRDA:118,0,jump to line 122,1
+BRDA:123,0,jump to line 124,1
+BRDA:123,0,jump to line 125,1
+BRDA:126,0,jump to line 127,1
+BRDA:126,0,jump to line 129,1
+BRDA:173,0,jump to line 174,0
+BRDA:173,0,jump to line 175,1
+BRDA:239,0,jump to line 245,1
+BRDA:239,0,jump to line 248,1
+BRDA:245,0,jump to line 239,1
+BRDA:245,0,jump to line 246,1
+BRDA:248,0,jump to line 249,1
+BRDA:248,0,jump to line 251,1
+BRDA:251,0,jump to line 252,1
+BRDA:251,0,jump to line 253,1
+BRDA:288,0,jump to line 289,1
+BRDA:288,0,jump to line 292,1
+BRDA:305,0,jump to line 306,0
+BRDA:305,0,jump to line 307,1
+BRDA:311,0,jump to line 312,1
+BRDA:311,0,jump to line 313,0
+BRDA:339,0,jump to line 340,1
+BRDA:339,0,jump to line 341,1
+BRF:42
+BRH:38
+end_of_record
+SF:src/repositories/database.py
+DA:3,1
+DA:4,1
+DA:5,1
+DA:6,1
+DA:7,1
+DA:9,1
+DA:11,1
+DA:13,1
+DA:20,1
+DA:21,1
+DA:35,1
+DA:36,1
+DA:37,1
+DA:38,1
+DA:39,1
+DA:40,1
+DA:41,1
+DA:42,1
+DA:51,1
+DA:63,1
+DA:64,1
+DA:65,1
+DA:67,1
+DA:68,1
+DA:69,1
+DA:70,1
+DA:71,1
+DA:73,1
+DA:74,1
+DA:75,1
+DA:80,1
+DA:81,1
+DA:87,1
+DA:88,1
+DA:89,1
+DA:90,1
+DA:94,1
+DA:95,1
+DA:96,1
+DA:98,1
+DA:99,1
+DA:103,1
+DA:105,1
+DA:106,1
+DA:108,1
+DA:109,1
+DA:110,1
+DA:111,1
+DA:112,1
+DA:116,1
+DA:117,1
+DA:118,1
+DA:119,1
+DA:120,1
+DA:121,0
+DA:122,1
+DA:123,1
+DA:127,1
+DA:128,1
+DA:129,1
+DA:130,0
+DA:131,0
+DA:132,0
+DA:133,0
+DA:135,1
+DA:136,1
+DA:137,1
+DA:138,1
+DA:139,1
+DA:141,1
+DA:143,1
+DA:144,1
+DA:145,1
+DA:146,1
+DA:148,1
+DA:150,1
+DA:151,1
+DA:153,1
+DA:154,1
+DA:155,1
+DA:156,1
+DA:157,1
+DA:159,1
+DA:160,1
+DA:161,1
+DA:162,1
+DA:163,1
+DA:165,1
+DA:166,0
+DA:167,0
+DA:168,0
+DA:169,0
+DA:171,1
+DA:172,0
+DA:173,0
+DA:174,0
+DA:175,0
+DA:177,1
+DA:178,1
+DA:179,1
+DA:180,1
+DA:181,1
+DA:183,0
+DA:184,0
+DA:187,0
+DA:192,1
+DA:194,1
+DA:195,1
+DA:196,1
+DA:197,1
+DA:199,1
+DA:200,1
+DA:201,1
+DA:202,1
+DA:209,1
+DA:213,1
+DA:215,1
+DA:216,1
+DA:217,1
+DA:219,1
+DA:220,1
+DA:221,1
+DA:222,1
+DA:223,1
+DA:224,1
+DA:225,1
+DA:226,1
+DA:227,1
+DA:228,1
+DA:229,1
+DA:231,1
+LF:131
+LH:115
+FN:65,65,Database.__init__
+FNDA:1,Database.__init__
+FN:68,71,Database.connect
+FNDA:1,Database.connect
+FN:75,78,Database._existing_tables
+FNDA:1,Database._existing_tables
+FN:82,92,Database.check_foreign_keys
+FNDA:1,Database.check_foreign_keys
+FN:96,96,Database._columns
+FNDA:1,Database._columns
+FN:99,101,Database._is_complete
+FNDA:1,Database._is_complete
+FN:104,133,Database._complete_version_9
+FNDA:1,Database._complete_version_9
+FN:136,190,Database.migrate
+FNDA:1,Database.migrate
+FN:193,197,Database.migrate_to_current
+FNDA:1,Database.migrate_to_current
+FN:200,213,Database.initialize
+FNDA:1,Database.initialize
+FN:218,231,Database.write_transaction
+FNDA:1,Database.write_transaction
+FNF:11
+FNH:11
+BRDA:88,0,jump to line 89,1
+BRDA:88,0,return from function 'check_foreign_keys',1
+BRDA:109,0,jump to line 110,1
+BRDA:109,0,jump to line 112,1
+BRDA:110,0,jump to line 109,1
+BRDA:110,0,jump to line 111,1
+BRDA:118,0,jump to line 119,1
+BRDA:118,0,jump to line 127,1
+BRDA:120,0,jump to line 121,0
+BRDA:120,0,jump to line 122,1
+BRDA:131,0,jump to line 132,-
+BRDA:131,0,jump to line 133,-
+BRDA:138,0,jump to line 139,1
+BRDA:138,0,jump to line 141,1
+BRDA:141,0,jump to line 143,1
+BRDA:141,0,jump to line 148,1
+BRDA:148,0,jump to line 150,1
+BRDA:148,0,jump to line 153,1
+BRDA:153,0,jump to line 154,1
+BRDA:153,0,jump to line 159,1
+BRDA:159,0,jump to line 160,1
+BRDA:159,0,jump to line 165,1
+BRDA:165,0,jump to line 166,0
+BRDA:165,0,jump to line 171,1
+BRDA:171,0,jump to line 172,0
+BRDA:171,0,jump to line 177,1
+BRDA:177,0,jump to line 178,1
+BRDA:177,0,jump to line 183,0
+BRDA:183,0,jump to line 184,-
+BRDA:183,0,jump to line 187,-
+BRDA:195,0,jump to line 196,1
+BRDA:195,0,jump to line 197,1
+BRDA:219,0,jump to line 220,1
+BRDA:219,0,jump to line 221,1
+BRF:34
+BRH:26
+end_of_record
+SF:src/repositories/department_repository.py
+DA:3,1
+DA:6,1
+DA:7,1
+DA:8,1
+DA:10,1
+DA:14,1
+DA:20,1
+DA:30,1
+DA:32,1
+DA:34,1
+DA:41,1
+DA:43,1
+LF:12
+LH:12
+FN:8,8,DepartmentRepository.__init__
+FNDA:1,DepartmentRepository.__init__
+FN:13,30,DepartmentRepository.fetch_warwick_reference_ids
+FNDA:1,DepartmentRepository.fetch_warwick_reference_ids
+FN:33,39,DepartmentRepository.fetch_departments
+FNDA:1,DepartmentRepository.fetch_departments
+FN:42,48,DepartmentRepository.fetch_courses
+FNDA:1,DepartmentRepository.fetch_courses
+FNF:4
+FNH:4
+end_of_record
+SF:src/repositories/resource_access_request_repository.py
+DA:3,1
+DA:4,1
+DA:7,1
+DA:8,1
+DA:9,1
+DA:11,1
+DA:12,1
+DA:13,1
+DA:27,1
+DA:30,1
+DA:51,1
+DA:53,1
+DA:54,1
+DA:65,1
+DA:66,1
+DA:73,1
+DA:75,1
+DA:76,1
+DA:78,1
+DA:79,1
+DA:81,1
+DA:84,1
+DA:88,1
+DA:90,1
+DA:91,1
+DA:100,1
+DA:101,1
+LF:27
+LH:27
+FN:9,9,ResourceAccessRequestRepository.__init__
+FNDA:1,ResourceAccessRequestRepository.__init__
+FN:13,25,ResourceAccessRequestRepository._request
+FNDA:1,ResourceAccessRequestRepository._request
+FN:30,51,ResourceAccessRequestRepository._fetch
+FNDA:1,ResourceAccessRequestRepository._fetch
+FN:54,63,ResourceAccessRequestRepository.find_pending
+FNDA:1,ResourceAccessRequestRepository.find_pending
+FN:66,73,ResourceAccessRequestRepository.create
+FNDA:1,ResourceAccessRequestRepository.create
+FN:76,76,ResourceAccessRequestRepository.fetch_for_user
+FNDA:1,ResourceAccessRequestRepository.fetch_for_user
+FN:79,79,ResourceAccessRequestRepository.fetch_pending
+FNDA:1,ResourceAccessRequestRepository.fetch_pending
+FN:84,88,ResourceAccessRequestRepository.fetch_pending_by_id
+FNDA:1,ResourceAccessRequestRepository.fetch_pending_by_id
+FN:91,98,ResourceAccessRequestRepository.set_decision
+FNDA:1,ResourceAccessRequestRepository.set_decision
+FN:101,101,ResourceAccessRequestRepository.fetch_by_id
+FNDA:1,ResourceAccessRequestRepository.fetch_by_id
+FNF:10
+FNH:10
+end_of_record
+SF:src/repositories/resource_repository.py
+DA:3,1
+DA:4,1
+DA:5,1
+DA:6,1
+DA:9,1
+DA:10,1
+DA:11,1
+DA:13,1
+DA:15,1
+DA:23,1
+DA:24,1
+DA:25,1
+DA:26,1
+DA:42,1
+DA:44,1
+DA:55,1
+DA:57,1
+DA:65,1
+DA:67,1
+DA:75,1
+DA:77,1
+DA:92,1
+DA:94,1
+DA:110,1
+DA:111,1
+DA:122,1
+DA:123,1
+DA:136,1
+DA:139,1
+DA:140,1
+DA:151,1
+DA:152,1
+DA:153,1
+DA:154,1
+DA:155,1
+DA:156,1
+DA:157,1
+DA:162,1
+DA:163,1
+DA:174,1
+DA:175,1
+DA:188,1
+DA:189,1
+LF:43
+LH:43
+FN:11,11,ResourceRepository.__init__
+FNDA:1,ResourceRepository.__init__
+FN:14,40,ResourceRepository.fetch_resources
+FNDA:1,ResourceRepository.fetch_resources
+FN:43,53,ResourceRepository.fetch_closures
+FNDA:1,ResourceRepository.fetch_closures
+FN:56,63,ResourceRepository.insert_special_resource_access
+FNDA:1,ResourceRepository.insert_special_resource_access
+FN:66,73,ResourceRepository.delete_special_resource_access
+FNDA:1,ResourceRepository.delete_special_resource_access
+FN:76,90,ResourceRepository.is_special_resource
+FNDA:1,ResourceRepository.is_special_resource
+FN:93,108,ResourceRepository.student_has_access
+FNDA:1,ResourceRepository.student_has_access
+FN:111,120,ResourceRepository.special_resource_department_names
+FNDA:1,ResourceRepository.special_resource_department_names
+FN:123,134,ResourceRepository.student_special_access_department_names
+FNDA:1,ResourceRepository.student_special_access_department_names
+FN:139,160,ResourceRepository.special_resource_access_options
+FNDA:1,ResourceRepository.special_resource_access_options
+FN:163,172,ResourceRepository.department_has_special_resources
+FNDA:1,ResourceRepository.department_has_special_resources
+FN:175,186,ResourceRepository.student_has_department_access
+FNDA:1,ResourceRepository.student_has_department_access
+FN:189,195,ResourceRepository.grant_special_resource_access
+FNDA:1,ResourceRepository.grant_special_resource_access
+FNF:13
+FNH:13
+BRDA:23,0,jump to line 24,1
+BRDA:23,0,jump to line 25,1
+BRDA:152,0,jump to line 153,1
+BRDA:152,0,jump to line 157,1
+BRDA:154,0,jump to line 155,1
+BRDA:154,0,jump to line 156,1
+BRF:6
+BRH:6
+end_of_record
+SF:src/repositories/retention_repository.py
+DA:5,1
+DA:6,1
+DA:8,1
+DA:9,1
+DA:10,1
+DA:12,1
+DA:13,1
+DA:14,1
+DA:15,1
+DA:18,1
+DA:19,1
+DA:20,1
+DA:22,1
+DA:23,1
+DA:24,1
+DA:25,1
+DA:27,1
+DA:42,1
+DA:44,1
+DA:59,1
+DA:61,1
+DA:62,1
+DA:66,1
+DA:68,1
+DA:69,1
+DA:74,1
+DA:75,1
+DA:78,1
+DA:80,1
+DA:81,1
+DA:84,1
+DA:85,1
+DA:86,1
+DA:88,1
+DA:89,1
+DA:92,1
+DA:94,1
+DA:95,0
+DA:98,0
+DA:100,1
+DA:102,1
+DA:112,1
+DA:123,1
+DA:126,1
+DA:128,1
+DA:129,1
+DA:134,1
+DA:138,1
+DA:149,1
+DA:150,1
+DA:158,1
+DA:160,1
+DA:162,1
+DA:163,1
+DA:165,1
+DA:167,1
+DA:168,1
+DA:169,1
+DA:171,1
+DA:177,1
+DA:181,1
+DA:185,1
+DA:186,1
+DA:190,1
+DA:192,1
+DA:193,1
+DA:198,1
+DA:200,1
+DA:202,1
+DA:206,1
+DA:209,1
+DA:210,0
+DA:211,1
+DA:212,1
+DA:229,1
+DA:231,1
+DA:234,1
+DA:243,1
+DA:244,1
+LF:79
+LH:76
+FN:20,20,RetentionRepository.__init__
+FNDA:1,RetentionRepository.__init__
+FN:24,38,RetentionRepository._to_notice
+FNDA:1,RetentionRepository._to_notice
+FN:25,25,RetentionRepository._to_notice.day
+FNDA:1,RetentionRepository._to_notice.day
+FN:43,59,RetentionRepository.fetch_users_with_due_bookings
+FNDA:1,RetentionRepository.fetch_users_with_due_bookings
+FN:62,66,RetentionRepository.insert_notice
+FNDA:1,RetentionRepository.insert_notice
+FN:69,72,RetentionRepository.count_due_bookings
+FNDA:1,RetentionRepository.count_due_bookings
+FN:75,78,RetentionRepository.fetch_notice
+FNDA:1,RetentionRepository.fetch_notice
+FN:81,86,RetentionRepository.fetch_open_notice
+FNDA:1,RetentionRepository.fetch_open_notice
+FN:89,92,RetentionRepository.fetch_open_notices
+FNDA:1,RetentionRepository.fetch_open_notices
+FN:95,98,RetentionRepository.fetch_closed_notices
+FNDA:0,RetentionRepository.fetch_closed_notices
+FN:101,126,RetentionRepository.fetch_status_counts
+FNDA:1,RetentionRepository.fetch_status_counts
+FN:129,132,RetentionRepository.record_response
+FNDA:1,RetentionRepository.record_response
+FN:137,145,RetentionRepository.close_notice
+FNDA:1,RetentionRepository.close_notice
+FN:150,158,RetentionRepository.fetch_due_booking_ids
+FNDA:1,RetentionRepository.fetch_due_booking_ids
+FN:161,165,RetentionRepository.set_override
+FNDA:1,RetentionRepository.set_override
+FN:168,169,RetentionRepository.delete_booking_and_audit
+FNDA:1,RetentionRepository.delete_booking_and_audit
+FN:172,181,RetentionRepository.purge_audit_rows_without_booking
+FNDA:1,RetentionRepository.purge_audit_rows_without_booking
+FN:186,190,RetentionRepository.fetch_booking_people
+FNDA:1,RetentionRepository.fetch_booking_people
+FN:193,198,RetentionRepository.fetch_audit_actor_ids
+FNDA:1,RetentionRepository.fetch_audit_actor_ids
+FN:201,229,RetentionRepository.insert_masked_user
+FNDA:1,RetentionRepository.insert_masked_user
+FN:234,241,RetentionRepository.relink_booking
+FNDA:1,RetentionRepository.relink_booking
+FN:244,247,RetentionRepository.relink_audit_actor
+FNDA:1,RetentionRepository.relink_audit_actor
+FNF:22
+FNH:21
+BRDA:84,0,jump to line 85,1
+BRDA:84,0,jump to line 86,1
+BRDA:162,0,jump to line 163,1
+BRDA:162,0,jump to line 165,1
+BRDA:209,0,jump to line 210,0
+BRDA:209,0,jump to line 211,1
+BRF:6
+BRH:5
+end_of_record
+SF:src/repositories/seeder.py
+DA:1,1
+DA:2,1
+DA:3,1
+DA:4,1
+DA:5,1
+DA:6,1
+DA:8,1
+DA:9,1
+DA:10,1
+DA:11,1
+DA:12,1
+DA:13,1
+DA:14,1
+DA:17,1
+DA:18,1
+DA:19,1
+DA:20,1
+DA:21,1
+DA:23,1
+DA:34,1
+DA:36,1
+DA:50,1
+DA:59,1
+DA:66,1
+DA:68,1
+DA:76,1
+DA:90,1
+DA:95,1
+DA:103,1
+DA:109,1
+DA:110,1
+DA:116,1
+DA:117,1
+DA:127,1
+DA:137,1
+DA:142,1
+DA:164,1
+DA:190,1
+DA:193,1
+DA:194,1
+DA:195,1
+DA:202,1
+DA:203,1
+DA:204,1
+DA:205,1
+DA:206,1
+DA:207,1
+DA:208,1
+DA:209,1
+DA:210,1
+DA:211,1
+DA:212,1
+DA:213,1
+DA:218,1
+DA:230,1
+DA:232,1
+DA:233,1
+DA:235,1
+DA:236,1
+DA:237,0
+DA:239,1
+DA:240,1
+DA:241,1
+DA:242,1
+DA:243,1
+DA:244,0
+DA:247,1
+DA:248,1
+DA:249,1
+DA:250,1
+DA:251,1
+DA:252,1
+DA:253,0
+DA:254,1
+DA:255,1
+DA:256,1
+DA:261,0
+DA:262,1
+DA:263,1
+DA:264,1
+DA:265,1
+DA:266,0
+DA:269,1
+DA:270,1
+DA:271,0
+DA:272,0
+DA:273,1
+DA:287,1
+DA:288,1
+DA:289,1
+DA:291,1
+DA:292,1
+DA:299,1
+DA:300,1
+DA:301,1
+DA:302,1
+DA:303,1
+DA:304,1
+DA:305,1
+DA:310,1
+DA:311,1
+DA:312,1
+DA:313,1
+DA:314,1
+DA:315,1
+DA:316,1
+DA:317,1
+DA:318,1
+DA:329,1
+DA:345,1
+DA:347,1
+DA:348,1
+DA:350,1
+DA:351,1
+DA:352,0
+DA:354,1
+DA:355,1
+DA:356,1
+DA:357,1
+DA:358,1
+DA:359,0
+DA:363,1
+DA:364,1
+DA:365,1
+DA:366,1
+DA:367,1
+DA:368,1
+DA:369,1
+DA:370,1
+DA:371,1
+DA:372,1
+DA:373,0
+DA:374,1
+DA:375,0
+DA:376,1
+DA:377,0
+DA:378,1
+DA:379,0
+DA:381,1
+DA:382,1
+DA:383,1
+DA:384,0
+DA:386,1
+DA:387,1
+DA:388,1
+DA:389,1
+DA:390,0
+DA:391,1
+DA:392,1
+DA:393,0
+DA:396,1
+DA:397,0
+DA:399,1
+DA:413,1
+DA:414,1
+DA:415,1
+DA:416,1
+DA:418,1
+DA:419,1
+DA:420,1
+DA:421,0
+DA:428,1
+DA:429,0
+DA:434,1
+DA:435,1
+DA:436,1
+DA:437,1
+DA:438,0
+DA:440,1
+DA:441,1
+DA:445,1
+DA:446,1
+DA:448,0
+DA:462,0
+DA:469,0
+DA:480,0
+DA:481,0
+DA:482,0
+DA:483,0
+DA:484,0
+DA:485,0
+DA:491,0
+DA:492,0
+DA:493,0
+DA:496,0
+DA:497,0
+DA:498,0
+DA:499,0
+DA:505,0
+DA:506,0
+DA:507,0
+DA:511,0
+DA:512,0
+DA:516,0
+DA:520,0
+DA:521,0
+DA:522,0
+DA:526,1
+DA:528,1
+DA:529,1
+DA:530,1
+DA:531,1
+DA:535,1
+DA:539,1
+DA:546,1
+DA:553,1
+DA:554,1
+DA:555,1
+DA:568,1
+DA:570,1
+DA:571,1
+DA:596,1
+DA:597,1
+DA:606,1
+DA:625,1
+DA:626,1
+DA:627,1
+DA:631,1
+DA:645,1
+DA:646,1
+DA:648,1
+DA:649,1
+DA:650,1
+DA:651,1
+DA:652,1
+DA:653,1
+DA:657,1
+DA:658,1
+DA:667,1
+DA:668,1
+DA:669,1
+DA:678,1
+DA:688,1
+DA:712,1
+DA:718,1
+DA:724,1
+DA:726,1
+DA:727,1
+DA:728,1
+DA:735,1
+DA:736,1
+DA:738,1
+DA:739,1
+DA:740,1
+DA:744,1
+DA:745,1
+DA:756,1
+DA:758,1
+DA:759,1
+DA:762,1
+DA:775,1
+DA:778,1
+DA:779,1
+DA:780,1
+DA:781,1
+DA:782,1
+DA:783,1
+DA:784,1
+DA:785,1
+DA:786,1
+DA:805,1
+DA:809,1
+DA:811,1
+DA:812,1
+DA:823,1
+DA:824,1
+DA:837,1
+DA:838,1
+DA:839,1
+DA:840,1
+DA:841,1
+DA:842,1
+DA:843,1
+DA:844,1
+DA:845,1
+DA:867,1
+DA:868,1
+DA:869,1
+DA:871,1
+DA:872,1
+DA:873,1
+DA:874,1
+DA:875,1
+DA:876,1
+DA:878,1
+DA:879,1
+DA:880,1
+DA:881,1
+DA:883,1
+DA:884,1
+DA:885,1
+DA:886,1
+DA:887,1
+DA:892,1
+DA:897,1
+DA:903,1
+DA:904,1
+DA:905,1
+DA:906,1
+DA:908,1
+DA:909,1
+DA:910,1
+DA:912,1
+DA:913,1
+DA:922,1
+DA:951,1
+DA:952,1
+DA:953,1
+DA:959,1
+DA:960,1
+DA:962,1
+DA:963,1
+DA:969,1
+DA:970,1
+DA:972,1
+DA:973,1
+DA:974,1
+DA:975,1
+DA:976,1
+DA:977,1
+DA:978,1
+DA:979,1
+DA:980,1
+DA:991,1
+DA:995,1
+DA:996,1
+DA:997,1
+DA:998,1
+DA:1006,1
+DA:1007,1
+DA:1018,1
+DA:1027,1
+DA:1030,1
+DA:1031,1
+DA:1032,1
+DA:1036,1
+DA:1037,1
+DA:1038,1
+DA:1039,1
+DA:1040,1
+DA:1046,1
+DA:1047,1
+DA:1048,1
+DA:1049,1
+DA:1052,1
+DA:1053,1
+DA:1054,1
+DA:1055,1
+DA:1058,1
+DA:1059,1
+DA:1066,1
+DA:1067,1
+DA:1068,1
+DA:1069,1
+DA:1070,1
+DA:1073,1
+DA:1075,0
+DA:1080,1
+DA:1081,1
+DA:1082,1
+DA:1083,1
+DA:1084,1
+DA:1085,1
+DA:1086,1
+DA:1087,1
+DA:1094,1
+DA:1095,1
+DA:1096,1
+DA:1097,1
+DA:1098,1
+DA:1100,1
+DA:1101,1
+DA:1102,1
+DA:1103,1
+DA:1104,1
+DA:1107,1
+DA:1108,0
+DA:1109,0
+DA:1111,0
+DA:1112,1
+DA:1114,1
+DA:1115,1
+DA:1116,1
+DA:1117,1
+DA:1119,1
+DA:1120,1
+DA:1121,1
+DA:1126,1
+DA:1127,1
+DA:1128,1
+DA:1129,1
+DA:1132,1
+DA:1134,1
+DA:1171,1
+DA:1179,1
+DA:1180,1
+DA:1181,1
+DA:1189,0
+DA:1190,0
+DA:1191,0
+DA:1193,1
+DA:1195,1
+DA:1196,1
+DA:1197,0
+DA:1198,0
+DA:1199,0
+DA:1200,0
+DA:1201,0
+DA:1203,0
+DA:1204,0
+DA:1210,1
+DA:1211,0
+LF:412
+LH:352
+FN:201,230,Seeder.generate_warwick_students_csv
+FNDA:1,Seeder.generate_warwick_students_csv
+FN:234,289,Seeder.load_warwick_students
+FNDA:1,Seeder.load_warwick_students
+FN:298,345,Seeder.generate_warwick_people_csv
+FNDA:1,Seeder.generate_warwick_people_csv
+FN:349,416,Seeder.load_warwick_people
+FNDA:1,Seeder.load_warwick_people
+FN:420,432,Seeder._insert_reference_data
+FNDA:1,Seeder._insert_reference_data
+FN:436,526,Seeder._prepare_database
+FNDA:1,Seeder._prepare_database
+FN:530,623,Seeder._insert_lookups_and_resources
+FNDA:1,Seeder._insert_lookups_and_resources
+FN:627,724,Seeder._insert_users
+FNDA:1,Seeder._insert_users
+FN:728,733,Seeder._booking_resource_ids
+FNDA:1,Seeder._booking_resource_ids
+FN:737,756,Seeder._insert_special_resource_access
+FNDA:1,Seeder._insert_special_resource_access
+FN:762,809,Seeder._insert_session_slots
+FNDA:1,Seeder._insert_session_slots
+FN:818,869,Seeder.add_upcoming_session_slots
+FNDA:1,Seeder.add_upcoming_session_slots
+FN:873,901,Seeder._choose_slot
+FNDA:1,Seeder._choose_slot
+FN:905,906,Seeder._minutes
+FNDA:1,Seeder._minutes
+FN:910,910,Seeder._format_time
+FNDA:1,Seeder._format_time
+FN:922,949,Seeder._has_active_conflict
+FNDA:1,Seeder._has_active_conflict
+FN:953,960,Seeder._booking_statuses
+FNDA:1,Seeder._booking_statuses
+FN:968,1193,Seeder.seed_database
+FNDA:1,Seeder.seed_database
+FN:1197,1207,Seeder.main
+FNDA:0,Seeder.main
+FNF:19
+FNH:18
+BRDA:208,0,jump to line 209,1
+BRDA:208,0,jump to line 230,1
+BRDA:236,0,jump to line 237,0
+BRDA:236,0,jump to line 239,1
+BRDA:243,0,jump to line 244,0
+BRDA:243,0,jump to line 247,1
+BRDA:247,0,jump to line 248,1
+BRDA:247,0,jump to line 287,1
+BRDA:252,0,jump to line 253,0
+BRDA:252,0,jump to line 254,1
+BRDA:256,0,jump to line 261,0
+BRDA:256,0,jump to line 262,1
+BRDA:265,0,jump to line 266,0
+BRDA:265,0,jump to line 269,1
+BRDA:313,0,jump to line 314,1
+BRDA:313,0,jump to line 345,1
+BRDA:314,0,jump to line 313,1
+BRDA:314,0,jump to line 315,1
+BRDA:351,0,jump to line 352,0
+BRDA:351,0,jump to line 354,1
+BRDA:358,0,jump to line 359,0
+BRDA:358,0,jump to line 363,1
+BRDA:363,0,jump to line 364,1
+BRDA:363,0,jump to line 413,1
+BRDA:372,0,jump to line 373,0
+BRDA:372,0,jump to line 374,1
+BRDA:374,0,jump to line 375,0
+BRDA:374,0,jump to line 376,1
+BRDA:376,0,jump to line 377,0
+BRDA:376,0,jump to line 378,1
+BRDA:378,0,jump to line 379,0
+BRDA:378,0,jump to line 381,1
+BRDA:383,0,jump to line 384,0
+BRDA:383,0,jump to line 386,1
+BRDA:387,0,jump to line 388,1
+BRDA:387,0,jump to line 396,1
+BRDA:389,0,jump to line 390,0
+BRDA:389,0,jump to line 391,1
+BRDA:392,0,jump to line 393,0
+BRDA:392,0,jump to line 399,1
+BRDA:396,0,jump to line 397,0
+BRDA:396,0,jump to line 399,1
+BRDA:420,0,jump to line 421,0
+BRDA:420,0,jump to line 428,1
+BRDA:428,0,jump to line 429,0
+BRDA:428,0,return from function '_insert_reference_data',1
+BRDA:437,0,jump to line 438,0
+BRDA:437,0,jump to line 440,1
+BRDA:445,0,jump to line 446,1
+BRDA:445,0,jump to line 448,0
+BRDA:480,0,jump to line 481,-
+BRDA:480,0,jump to line 482,-
+BRDA:482,0,jump to line 483,-
+BRDA:482,0,jump to line 496,-
+BRDA:483,0,jump to line 484,-
+BRDA:483,0,jump to line 485,-
+BRDA:491,0,jump to line 492,-
+BRDA:491,0,jump to line 516,-
+BRDA:496,0,jump to line 497,-
+BRDA:496,0,jump to line 511,-
+BRDA:497,0,jump to line 498,-
+BRDA:497,0,jump to line 499,-
+BRDA:505,0,jump to line 506,-
+BRDA:505,0,jump to line 516,-
+BRDA:520,0,jump to line 521,-
+BRDA:520,0,jump to line 526,-
+BRDA:554,0,jump to line 555,1
+BRDA:554,0,jump to line 570,1
+BRDA:596,0,jump to line 597,1
+BRDA:596,0,return from function '_insert_lookups_and_resources',1
+BRDA:648,0,jump to line 649,1
+BRDA:648,0,jump to line 667,1
+BRDA:649,0,jump to line 650,1
+BRDA:649,0,jump to line 651,1
+BRDA:651,0,jump to line 652,1
+BRDA:651,0,jump to line 657,1
+BRDA:667,0,jump to line 668,1
+BRDA:667,0,jump to line 678,1
+BRDA:739,0,jump to line 740,1
+BRDA:739,0,return from function '_insert_special_resource_access',1
+BRDA:745,0,jump to line 739,1
+BRDA:745,0,jump to line 756,1
+BRDA:778,0,jump to line 779,1
+BRDA:778,0,jump to line 809,1
+BRDA:779,0,jump to line 778,1
+BRDA:779,0,jump to line 780,1
+BRDA:781,0,jump to line 782,1
+BRDA:781,0,jump to line 783,1
+BRDA:783,0,jump to line 779,1
+BRDA:783,0,jump to line 784,1
+BRDA:838,0,jump to line 839,1
+BRDA:838,0,jump to line 868,1
+BRDA:840,0,jump to line 841,1
+BRDA:840,0,jump to line 842,1
+BRDA:843,0,jump to line 838,1
+BRDA:843,0,jump to line 844,1
+BRDA:844,0,jump to line 843,1
+BRDA:844,0,jump to line 845,1
+BRDA:874,0,jump to line 875,1
+BRDA:874,0,jump to line 878,1
+BRDA:998,0,jump to line 1006,1
+BRDA:998,0,jump to line 1007,1
+BRDA:1048,0,jump to line 1049,1
+BRDA:1048,0,jump to line 1179,1
+BRDA:1054,0,jump to line 1055,1
+BRDA:1054,0,jump to line 1075,0
+BRDA:1058,0,jump to line 1059,1
+BRDA:1058,0,jump to line 1066,1
+BRDA:1068,0,jump to line 1069,1
+BRDA:1068,0,jump to line 1070,1
+BRDA:1070,0,jump to line 1054,1
+BRDA:1070,0,jump to line 1073,1
+BRDA:1081,0,jump to line 1082,1
+BRDA:1081,0,jump to line 1085,1
+BRDA:1083,0,jump to line 1084,1
+BRDA:1083,0,jump to line 1085,1
+BRDA:1087,0,jump to line 1094,1
+BRDA:1087,0,jump to line 1097,1
+BRDA:1097,0,jump to line 1098,1
+BRDA:1097,0,jump to line 1100,1
+BRDA:1100,0,jump to line 1101,1
+BRDA:1100,0,jump to line 1114,1
+BRDA:1102,0,jump to line 1103,1
+BRDA:1102,0,jump to line 1107,1
+BRDA:1107,0,jump to line 1108,0
+BRDA:1107,0,jump to line 1112,1
+BRDA:1108,0,jump to line 1109,-
+BRDA:1108,0,jump to line 1111,-
+BRDA:1115,0,jump to line 1116,1
+BRDA:1115,0,jump to line 1117,1
+BRDA:1127,0,jump to line 1128,1
+BRDA:1127,0,jump to line 1134,1
+BRDA:1210,0,jump to line 1211,0
+BRDA:1210,0,exit the module,1
+BRF:134
+BRH:94
+end_of_record
+SF:src/repositories/session_slot_repository.py
+DA:5,1
+DA:7,1
+DA:8,1
+DA:9,1
+DA:11,1
+DA:14,1
+DA:37,1
+DA:38,1
+DA:39,1
+DA:41,1
+DA:42,1
+DA:43,1
+DA:44,1
+DA:45,1
+DA:46,1
+DA:47,1
+DA:52,1
+DA:60,1
+DA:61,1
+DA:62,1
+DA:63,1
+DA:64,1
+DA:65,1
+DA:66,1
+DA:67,1
+DA:68,1
+DA:69,1
+DA:70,1
+DA:71,1
+DA:73,1
+DA:75,1
+DA:76,1
+DA:78,1
+DA:80,1
+DA:93,1
+LF:35
+LH:35
+FN:39,39,SessionSlotRepository.__init__
+FNDA:1,SessionSlotRepository.__init__
+FN:42,50,SessionSlotRepository._fetch
+FNDA:1,SessionSlotRepository._fetch
+FN:59,71,SessionSlotRepository.fetch_session_slots
+FNDA:1,SessionSlotRepository.fetch_session_slots
+FN:74,76,SessionSlotRepository.fetch_session_slot
+FNDA:1,SessionSlotRepository.fetch_session_slot
+FN:79,93,SessionSlotRepository.has_active_slot_place
+FNDA:1,SessionSlotRepository.has_active_slot_place
+FNF:5
+FNH:5
+BRDA:43,0,jump to line 44,1
+BRDA:43,0,jump to line 45,1
+BRDA:62,0,jump to line 63,1
+BRDA:62,0,jump to line 65,1
+BRDA:65,0,jump to line 66,1
+BRDA:65,0,jump to line 68,1
+BRDA:68,0,jump to line 69,1
+BRDA:68,0,jump to line 71,1
+BRF:8
+BRH:8
+end_of_record
+SF:src/repositories/user_repository.py
+DA:3,1
+DA:5,1
+DA:6,1
+DA:8,1
+DA:17,1
+DA:18,1
+DA:19,1
+DA:21,1
+DA:22,1
+DA:23,1
+DA:32,1
+DA:34,1
+DA:38,1
+DA:40,1
+DA:42,1
+DA:43,1
+DA:45,1
+DA:47,1
+DA:48,1
+DA:52,1
+DA:57,1
+DA:59,1
+DA:61,1
+DA:86,1
+DA:87,0
+DA:89,1
+DA:90,1
+DA:98,1
+DA:100,1
+DA:102,1
+DA:137,1
+DA:138,1
+DA:140,1
+DA:141,1
+DA:145,1
+DA:146,1
+DA:154,1
+DA:155,1
+DA:156,1
+DA:157,1
+DA:158,1
+DA:160,1
+DA:161,0
+DA:169,1
+DA:174,1
+DA:175,1
+DA:195,1
+DA:197,1
+DA:198,1
+DA:209,1
+DA:210,1
+DA:211,1
+DA:213,1
+DA:214,0
+DA:221,1
+DA:226,0
+DA:244,0
+DA:246,1
+DA:247,0
+DA:258,0
+DA:259,0
+DA:260,0
+DA:262,1
+DA:263,1
+DA:270,1
+DA:272,1
+DA:278,1
+DA:289,1
+DA:290,1
+DA:294,1
+DA:303,1
+DA:322,1
+DA:327,1
+DA:331,1
+DA:333,1
+DA:334,1
+DA:342,1
+DA:343,1
+DA:344,1
+DA:345,1
+DA:346,1
+DA:348,1
+DA:350,1
+DA:358,1
+DA:359,1
+DA:362,1
+DA:364,1
+DA:366,1
+DA:373,1
+DA:375,1
+DA:376,1
+DA:379,1
+DA:381,1
+DA:382,1
+DA:390,1
+DA:391,1
+DA:394,1
+DA:396,1
+DA:398,1
+DA:409,1
+DA:411,1
+DA:417,1
+DA:419,1
+DA:421,1
+DA:426,1
+LF:105
+LH:96
+FN:19,19,UserRepository.__init__
+FNDA:1,UserRepository.__init__
+FN:23,30,UserRepository._to_user
+FNDA:1,UserRepository._to_user
+FN:33,38,UserRepository.fetch_user_by_institutional_id
+FNDA:1,UserRepository.fetch_user_by_institutional_id
+FN:41,43,UserRepository.fetch_user
+FNDA:1,UserRepository.fetch_user
+FN:46,57,UserRepository.fetch_users
+FNDA:1,UserRepository.fetch_users
+FN:60,84,UserRepository.insert_warwick_students
+FNDA:1,UserRepository.insert_warwick_students
+FN:87,87,UserRepository.count_warwick_students
+FNDA:0,UserRepository.count_warwick_students
+FN:90,98,UserRepository.fetch_warwick_student
+FNDA:1,UserRepository.fetch_warwick_student
+FN:101,135,UserRepository.insert_warwick_people
+FNDA:1,UserRepository.insert_warwick_people
+FN:138,138,UserRepository.count_warwick_people
+FNDA:1,UserRepository.count_warwick_people
+FN:141,143,UserRepository.count_warwick_nonstudents
+FNDA:1,UserRepository.count_warwick_nonstudents
+FN:146,158,UserRepository.fetch_warwick_person
+FNDA:1,UserRepository.fetch_warwick_person
+FN:161,167,UserRepository.registered_person_exists
+FNDA:0,UserRepository.registered_person_exists
+FN:174,195,UserRepository.insert_registered_person
+FNDA:1,UserRepository.insert_registered_person
+FN:198,211,UserRepository.fetch_registered_person
+FNDA:1,UserRepository.fetch_registered_person
+FN:214,219,UserRepository.registered_student_exists
+FNDA:0,UserRepository.registered_student_exists
+FN:226,244,UserRepository.insert_registered_student
+FNDA:0,UserRepository.insert_registered_student
+FN:247,260,UserRepository.fetch_registered_student
+FNDA:0,UserRepository.fetch_registered_student
+FN:263,270,UserRepository.fetch_login_attempt
+FNDA:1,UserRepository.fetch_login_attempt
+FN:278,287,UserRepository.set_login_attempt
+FNDA:1,UserRepository.set_login_attempt
+FN:290,292,UserRepository.clear_login_attempt
+FNDA:1,UserRepository.clear_login_attempt
+FN:303,318,UserRepository.insert_auth_audit
+FNDA:1,UserRepository.insert_auth_audit
+FN:323,331,UserRepository.fetch_session_user
+FNDA:1,UserRepository.fetch_session_user
+FN:334,346,UserRepository.fetch_warwick_person_by_email
+FNDA:1,UserRepository.fetch_warwick_person_by_email
+FN:349,356,UserRepository.max_warwick_person_id
+FNDA:1,UserRepository.max_warwick_person_id
+FN:359,362,UserRepository.fetch_registered_user_for_person
+FNDA:1,UserRepository.fetch_registered_user_for_person
+FN:365,373,UserRepository.fetch_user_contact
+FNDA:1,UserRepository.fetch_user_contact
+FN:376,379,UserRepository.fetch_user_directory_id
+FNDA:1,UserRepository.fetch_user_directory_id
+FN:382,388,UserRepository.set_email_verified
+FNDA:1,UserRepository.set_email_verified
+FN:391,394,UserRepository.fetch_email_verified_at
+FNDA:1,UserRepository.fetch_email_verified_at
+FN:397,407,UserRepository.email_in_use
+FNDA:1,UserRepository.email_in_use
+FN:410,417,UserRepository.fetch_demo_user
+FNDA:1,UserRepository.fetch_demo_user
+FN:420,426,UserRepository.fetch_demo_users
+FNDA:1,UserRepository.fetch_demo_users
+FNF:33
+FNH:28
+BRDA:47,0,jump to line 48,1
+BRDA:47,0,jump to line 52,1
+BRDA:154,0,jump to line 155,1
+BRDA:154,0,jump to line 156,1
+BRDA:209,0,jump to line 210,1
+BRDA:209,0,jump to line 211,1
+BRDA:258,0,jump to line 259,-
+BRDA:258,0,jump to line 260,-
+BRDA:342,0,jump to line 343,1
+BRDA:342,0,jump to line 344,1
+BRF:10
+BRH:8
+end_of_record
