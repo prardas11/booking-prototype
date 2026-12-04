@@ -1,5 +1,6 @@
 import sqlite3
 
+from conftest import authenticated_page_app
 from features.resource_access.access_request_service import AccessRequestService
 from repositories.resource_repository import ResourceRepository
 
@@ -104,3 +105,43 @@ api.close()
             )
             """
         ).fetchone()[0] == 1
+
+
+def test_student_submits_access_request_and_sees_pending_status(
+    app_db, users, tmp_path
+):
+    ResourceRepository(app_db).insert_special_resource_access(1, users["other_student"].user_id)
+    app_db.execute("UPDATE resources SET department_id = NULL WHERE resource_id = 1")
+    app_db.commit()
+    db_path = tmp_path / "student-access-page.db"
+    _copy_database(app_db, db_path)
+    app = authenticated_page_app(
+        db_path, "resource_access_page", "ResourceAccessPage", "STU000001"
+    ).run()
+
+    assert not app.exception, [error.value for error in app.exception]
+    request = next(button for button in app.button if button.label == "Request access")
+    request.click().run()
+
+    assert not app.exception, [error.value for error in app.exception]
+    assert any(button.label == "Request pending" for button in app.button)
+    with sqlite3.connect(db_path) as connection:
+        assert connection.execute(
+            "SELECT status FROM special_resource_access_requests"
+        ).fetchone()[0] == "Pending"
+
+
+def test_student_access_page_reports_no_requests_when_all_resources_are_available(
+    app_db, tmp_path
+):
+    db_path = tmp_path / "available-access.db"
+    _copy_database(app_db, db_path)
+    app = authenticated_page_app(
+        db_path, "resource_access_page", "ResourceAccessPage", "STU000001"
+    ).run()
+
+    assert not app.exception, [error.value for error in app.exception]
+    assert any(
+        "access to all special-resource departments" in item.value
+        for item in app.info
+    )

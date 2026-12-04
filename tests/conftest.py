@@ -185,6 +185,32 @@ def auth_page_app(module: str, cls: str, db_path):
     )
 
 
+def authenticated_page_app(
+    db_path: Path,
+    module: str,
+    cls: str,
+    institutional_id: str,
+    setup_code: str = "",
+    *,
+    render_with_api: bool = True,
+):
+    from streamlit.testing.v1 import AppTest
+
+    render_call = f"{cls}.render(api, user)" if render_with_api else f"{cls}.render(user)"
+    app_code = f"""
+from pathlib import Path
+from endpoints.endpoints import Endpoints
+from features.auth.auth_service import AuthService
+from frontend.pages.{module} import {cls}
+api = Endpoints(Path({str(db_path)!r}))
+user = AuthService(api._connection).find_user({institutional_id!r})
+{setup_code}
+{render_call}
+api.close()
+"""
+    return AppTest.from_string(app_code, default_timeout=20)
+
+
 def widget_input(app, label: str):
     return next(widget for widget in app.text_input if widget.label == label)
 

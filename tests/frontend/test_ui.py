@@ -1,8 +1,16 @@
-from dataclasses import replace
 from datetime import date, timedelta
+from dataclasses import replace
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
+
+import frontend.ui as ui_module
 from features.bookings.booking_service import BookingService
 from frontend.ui import Ui
 from models.booking_requests import BookingInput
+from models.date_range import DateRange
+from models.errors import BookingError, PermissionDenied, ValidationError
 
 
 def _booking(app_db, users, day, start="10:00", resource_id=1):
@@ -120,3 +128,122 @@ def test_busiest_window_picks_the_densest_30_days():
 
 def test_busiest_window_without_bookings():
     assert Ui._busiest_window({}, 30) is None
+
+
+def test_status_fallbacks_date_tile_and_empty_initials():
+    assert "Custom" in Ui.status_badge("Custom")
+    assert "color: #2B2630" in Ui.status_cell_style("Custom")
+    assert "10" in Ui.date_tile(date(2026, 12, 10))
+    assert Ui.initials("") == "?"
+
+
+def test_user_card_and_style_injection_render_html(monkeypatch, users):
+    html = Mock()
+    monkeypatch.setattr(ui_module.st, "html", html)
+
+    Ui.inject_styles()
+    Ui.user_card(users["student"])
+
+    assert html.call_count == 2
+    assert "Synthetic Student 001" in html.call_args.args[0]
+    assert "SS" in html.call_args.args[0]
+
+
+def test_period_options_choose_distant_peak_and_default_to_it():
+    today = date.today()
+    peak_day = today - timedelta(days=120)
+    api = Mock()
+    api.daily_booking_counts.return_value = {peak_day: 20, today: 1}
+
+    options, default = Ui.period_options(api)
+
+    assert default == 1
+    assert any(label.startswith("Most active") for label in options)
+    assert any(label.startswith("All bookings") for label in options)
+    assert Ui.default_period(api) == list(options.values())[default]
+
+
+def test_period_picker_handles_custom_and_incomplete_ranges(monkeypatch):
+    start = date(2026, 11, 1)
+    end = date(2026, 11, 30)
+    monkeypatch.setattr(Ui, "period_options", Mock(return_value=({"Custom range": None}, 0)))
+    monkeypatch.setattr(ui_module.st, "selectbox", Mock(return_value="Custom range"))
+    date_input = Mock(return_value=(start, end))
+    monkeypatch.setattr(ui_module.st, "date_input", date_input)
+    caption = Mock()
+    info = Mock()
+    monkeypatch.setattr(ui_module.st, "caption", caption)
+    monkeypatch.setattr(ui_module.st, "info", info)
+    api = Mock()
+    api.booking_date_bounds.return_value = (start, end)
+
+    assert Ui.period_picker(api, "analytics") == DateRange(start, end)
+    caption.assert_called_once()
+
+    date_input.return_value = start
+    assert Ui.period_picker(api, "analytics") is None
+    info.assert_called_once()
+
+
+def test_navigation_helpers_store_state_and_render_headers(monkeypatch):
+    state = {"_pages": {"manage": "manage-page"}}
+    switch_page = Mock()
+    columns = [Mock(), Mock()]
+    monkeypatch.setattr(ui_module.st, "session_state", state)
+    monkeypatch.setattr(ui_module.st, "switch_page", switch_page)
+    monkeypatch.setattr(ui_module.st, "columns", Mock(return_value=columns))
+
+    Ui.navigate_to_booking(42, mode="modify", tab="Past bookings", confirm_cancel=True)
+    Ui.booking_table_header(["Date", "Resource"], [1, 2])
+
+    assert state["selected_booking_id"] == 42
+    assert state["selected_booking_mode"] == "modify"
+    assert state["manage_default_tab"] == "Past bookings"
+    assert state["pending_cancel_booking_id"] == 42
+    switch_page.assert_called_once_with("manage-page")
+    assert all(column.markdown.called for column in columns)
+
+
+def test_flash_and_theme_helpers_cover_supported_states(monkeypatch):
+    state = {}
+    success, info, error = Mock(), Mock(), Mock()
+    monkeypatch.setattr(ui_module.st, "session_state", state)
+    monkeypatch.setattr(ui_module.st, "success", success)
+    monkeypatch.setattr(ui_module.st, "info", info)
+    monkeypatch.setattr(ui_module.st, "error", error)
+    monkeypatch.setattr(
+        ui_module.st, "context", SimpleNamespace(theme=SimpleNamespace(type="dark"))
+    )
+
+    assert Ui.is_dark()
+    Ui.flash("Saved")
+    Ui.show_flash()
+    Ui.flash("Note", "info")
+    Ui.show_flash()
+    Ui.flash("Failed", "error")
+    Ui.show_flash()
+
+    success.assert_called_once()
+    info.assert_called_once()
+    error.assert_called_once()
+    assert state == {}
+    monkeypatch.setattr(ui_module.st, "context", SimpleNamespace())
+    assert not Ui.is_dark()
+
+
+def test_show_error_formats_supported_errors_and_reraises_unknown(monkeypatch):
+    error = Mock()
+    monkeypatch.setattr(ui_module.st, "error", error)
+    monkeypatch.setattr(
+        ui_module.st, "session_state", {"time_display_format": "12-hour"}
+    )
+
+    Ui.show_error(ValidationError(["Invalid date 2026-02-31"]))
+    Ui.show_error(PermissionDenied("Not allowed at 13:15"))
+    Ui.show_error(BookingError("Unavailable on 2026-02-28 at 09:00"))
+
+    assert error.call_count == 3
+    assert "2026-02-31" in error.call_args_list[0].args[0]
+    assert "1:15 PM" in error.call_args_list[1].args[0]
+    with pytest.raises(RuntimeError, match="unexpected"):
+        Ui.show_error(RuntimeError("unexpected"))

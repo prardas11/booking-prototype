@@ -15,6 +15,7 @@ venv/
 .pytest_cache/
 .coverage
 htmlcov/
+coverage.lcov
 
 # Editor and OS files
 .vscode/
