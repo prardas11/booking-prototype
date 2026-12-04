@@ -174,3 +174,35 @@ also identifies untested conditional paths. The `coverage.lcov` file can be
 used by a VS Code coverage gutter extension to show the results beside the
 source. Coverage indicates what the tests execute; it does not guarantee that
 the behavior is correct.
+
+## Sanity checks before merging
+
+**Functional smoke tests.** `tests/smoke/test_end_to_end.py` seeds a real database exactly as the app does on first start, then runs real journeys through the same `Endpoints` facade the UI uses:
+- booking and clash rejection, including two sessions racing for one slot
+- staff and manager permissions
+- password and email-code sign-in
+- privacy of the analytics exports
+- the retention command
+- the 2-second analytics target (NFR-05)
+- the whole Streamlit app booting and signing a demo user in
+
+They take a few seconds:
+
+```text
+python -m pytest -m smoke
+```
+
+**Before each commit (local).** `.pre-commit-config.yaml` scans staged changes for secrets, lints for real errors, and runs the smoke tests. Set it up once per clone, with the virtual environment active:
+
+```text
+python -m pip install pre-commit
+pre-commit install
+```
+
+**On every pull request (GitHub Actions).** `.github/workflows/ci.yml` runs four checks on every push and pull request:
+- the smoke tests
+- the full suite on Python 3.11, 3.12 (with coverage) and 3.13
+- lint plus `pip-audit`
+- a gitleaks secret scan
+
+To block merging until they pass, add a branch rule for `main` (Settings → Branches) that requires those checks.

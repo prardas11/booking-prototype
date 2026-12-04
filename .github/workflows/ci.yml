@@ -3,26 +3,98 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Run in campus time, as the app assumes.
+  TZ: Europe/London
+  # The smoke tests sign in with the seeded demo accounts.
+  MOCK_LOGIN_ENABLED: "1"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
 jobs:
-  test:
+  functional:
+    name: Functional smoke tests
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: pyproject.toml
-
       - name: Install project and development dependencies
         run: python -m pip install -e ".[dev]"
+      - name: Run end-to-end smoke tests
+        run: python -m pytest -m smoke -v -ra -p no:cacheprovider
 
+  test:
+    name: Full test suite (Python ${{ matrix.python }})
+    needs: functional
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install project and development dependencies
+        run: python -m pip install -e ".[dev]"
       - name: Run tests with coverage
-        run: python -m pytest --cov=frontend.app --cov-report=term-missing
+        if: matrix.python == '3.12'
+        run: python -m pytest -ra -p no:cacheprovider --cov=frontend.app --cov-report=term-missing
+      - name: Run tests
+        if: matrix.python != '3.12'
+        run: python -m pytest -q -ra -p no:cacheprovider
+
+  quality:
+    name: Lint errors and dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install project and tools
+        run: python -m pip install -e ".[dev]" ruff pip-audit
+      - name: Lint for real errors only
+        run: ruff check src tests --select E9,F63,F7,F82,F401 --output-format github
+      - name: Audit installed dependencies for known vulnerabilities
+        run: pip-audit --skip-editable --progress-spinner off
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Scan for committed secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

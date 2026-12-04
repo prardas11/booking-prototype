@@ -1,7 +1,7 @@
 """Special-resource access requests and Staff/Manager review."""
 
 from features.auth.permission_policy import PermissionPolicy
-from models.errors import BookingError, PermissionDenied
+from models.errors import BookingError
 from models.resource_access import SpecialResourceAccessRequest
 from models.user import User
 from repositories.database import Connection, Database

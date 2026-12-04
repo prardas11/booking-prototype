@@ -1,0 +1,27 @@
+# Checks that run on your machine before each commit.
+# One-time setup per clone (with the project's virtual environment active):
+#   python -m pip install pre-commit
+#   pre-commit install
+# Run on demand:  pre-commit run --all-files
+# Skip once in an emergency:  git commit --no-verify   (CI still runs everything)
+
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.21.2
+    hooks:
+      - id: gitleaks
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.8.4
+    hooks:
+      - id: ruff
+        args: [--select, "E9,F63,F7,F82,F401"]
+
+  - repo: local
+    hooks:
+      - id: smoke-tests
+        name: Functional smoke tests (pytest -m smoke)
+        entry: python -m pytest -m smoke -q -x -p no:cacheprovider
+        language: system
+        pass_filenames: false
+        files: \.(py|sql|toml)$

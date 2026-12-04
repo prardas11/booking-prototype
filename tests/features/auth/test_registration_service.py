@@ -8,7 +8,7 @@ from features.auth.registration_service import RegistrationService
 from models.errors import RegistrationError
 from features.bookings.booking_service import BookingService
 from models.booking_requests import BookingInput
-from models.user import WarwickPerson, WarwickStudent
+from models.user import WarwickPerson
 from repositories.booking_repository import BookingRepository
 from repositories.user_repository import UserRepository
 
