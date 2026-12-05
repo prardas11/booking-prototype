@@ -1,6 +1,6 @@
 import runpy
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 from pathlib import Path
 
 import pytest
@@ -40,19 +40,57 @@ def test_manager_navigation_is_read_only_with_analytics_and_reports(app_db, user
     }
 
 
-def test_ensure_database_prepares_paths(monkeypatch, tmp_path):
-    prepare = Mock()
-    monkeypatch.setattr(app_module.Endpoints, "ensure_database", prepare)
-    App.ensure_database.clear()
+def _fake_connection():
+    """Stands in for st.connection(...): ``with conn.session as s`` yields ``session``."""
+    session = MagicMock(name="session")
+    conn = MagicMock(name="conn")
+    conn.session.__enter__.return_value = session
+    return conn, session
 
-    db_path = str(tmp_path / "bookings.db")
-    dataset_path = str(tmp_path / "people.csv")
+
+def test_init_db_initialises_through_st_connection_and_commits(monkeypatch, tmp_path):
+    conn, session = _fake_connection()
+    init = Mock()
+    monkeypatch.setattr(App, "db_connection", Mock(return_value=conn))
+    monkeypatch.setattr(app_module.Endpoints, "init_db", init)
+    App.init_db.clear()
+
     try:
-        assert App.ensure_database(db_path, dataset_path) == db_path
+        assert App.init_db("sqlite://", str(tmp_path / "people.csv")) == "sqlite://"
     finally:
-        App.ensure_database.clear()
+        App.init_db.clear()
 
-    prepare.assert_called_once_with(tmp_path / "bookings.db", tmp_path / "people.csv")
+    init.assert_called_once_with(session, tmp_path / "people.csv")
+    session.commit.assert_called_once_with()
+
+
+def test_database_url_comes_from_connections_secrets(monkeypatch):
+    monkeypatch.setattr(
+        app_module.st, "secrets", {"connections": {"app_db": {"url": "sqlite:///x.db"}}}
+    )
+    assert App.database_url() == "sqlite:///x.db"
+
+    monkeypatch.setattr(app_module.st, "secrets", {})
+    assert App.database_url() == f"sqlite:///{app_module.config.DB_PATH}"
+
+
+@pytest.mark.parametrize(
+    ("secrets", "expected"),
+    [({"ENV": "dev"}, True), ({"ENV": "prod"}, False), ({}, False)],
+)
+def test_dev_tools_are_gated_on_env_dev(monkeypatch, secrets, expected):
+    monkeypatch.setattr(app_module.st, "secrets", secrets)
+    assert App.is_dev() is expected
+
+
+def test_purge_button_is_not_rendered_outside_dev(monkeypatch):
+    monkeypatch.setattr(app_module.st, "secrets", {"ENV": "prod"})
+    button = Mock()
+    monkeypatch.setattr(app_module.st, "button", button)
+
+    App.render_dev_tools(Mock())
+
+    button.assert_not_called()
 
 
 def test_current_user_resolves_session_id(monkeypatch, users):
@@ -367,8 +405,13 @@ def _patch_app_run(monkeypatch, *, user, public_pages=None, private_pages=None):
     ))
     monkeypatch.setattr(app_module.st, "set_page_config", Mock())
     monkeypatch.setattr(app_module.Ui, "inject_styles", Mock())
-    monkeypatch.setattr(App, "ensure_database", Mock(return_value="bookings.db"))
-    monkeypatch.setattr(app_module, "Endpoints", Mock(return_value=api))
+    conn, session = _fake_connection()
+    monkeypatch.setattr(App, "db_connection", Mock(return_value=conn))
+    monkeypatch.setattr(App, "database_url", Mock(return_value="sqlite://"))
+    monkeypatch.setattr(App, "init_db", Mock(return_value="sqlite://"))
+    monkeypatch.setattr(App, "render_dev_tools", Mock())
+    endpoint_factory = Mock(return_value=api)
+    monkeypatch.setattr(app_module, "Endpoints", endpoint_factory)
     monkeypatch.setattr(App, "_handle_email_link", Mock())
     monkeypatch.setattr(App, "_handle_oidc_return", Mock())
     monkeypatch.setattr(App, "current_user", Mock(return_value=user))
@@ -399,9 +442,12 @@ def test_run_routes_signed_out_user_to_public_navigation(monkeypatch):
         initial_sidebar_state="expanded",
     )
     app_module.Ui.inject_styles.assert_called_once_with()
-    App.ensure_database.assert_called_once_with(
-        str(app_module.config.DB_PATH), str(app_module.config.WARWICK_DATASET_PATH)
+    App.init_db.assert_called_once_with(
+        "sqlite://", str(app_module.config.WARWICK_DATASET_PATH)
     )
+    session = App.db_connection.return_value.session.__enter__.return_value
+    app_module.Endpoints.assert_called_once_with(session=session)
+    App.render_dev_tools.assert_called_once_with(App.db_connection.return_value)
     app_module.st.navigation.assert_called_once_with(list(pages.values()), position="hidden")
     navigation.run.assert_called_once_with()
     api.close.assert_called_once_with()
@@ -437,12 +483,17 @@ def test_run_closes_api_when_navigation_raises(monkeypatch):
     api.close.assert_called_once_with()
 
 
-def test_module_entrypoint_runs_app(monkeypatch):
+def test_module_entrypoint_runs_app(monkeypatch, tmp_path):
     api = Mock()
     endpoint_factory = Mock(return_value=api)
-    endpoint_factory.ensure_database = Mock()
+    endpoint_factory.init_db = Mock()
+    conn, session = _fake_connection()
     navigation = Mock()
     monkeypatch.setattr(endpoints_module, "Endpoints", endpoint_factory)
+    monkeypatch.setattr(
+        app_module.st, "secrets", {"connections": {"app_db": {"url": "sqlite://"}}}
+    )
+    monkeypatch.setattr(app_module.st, "connection", Mock(return_value=conn))
     monkeypatch.setattr(app_module.st, "session_state", {})
     monkeypatch.setattr(app_module.st, "query_params", {})
     monkeypatch.setattr(app_module.st, "user", {"is_logged_in": False})
@@ -456,8 +507,10 @@ def test_module_entrypoint_runs_app(monkeypatch):
 
     runpy.run_path(app_module.__file__, run_name="__main__")
 
-    endpoint_factory.ensure_database.assert_called_once_with(
-        Path(app_module.config.DB_PATH), Path(app_module.config.WARWICK_DATASET_PATH)
+    app_module.st.connection.assert_called_with("app_db", type="sql", url="sqlite://")
+    endpoint_factory.init_db.assert_called_once_with(
+        session, Path(app_module.config.WARWICK_DATASET_PATH)
     )
+    endpoint_factory.assert_called_once_with(session=session)
     navigation.run.assert_called_once_with()
     api.close.assert_called_once_with()

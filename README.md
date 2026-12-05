@@ -40,6 +40,17 @@ $env:PYTHONPATH = "src"
 streamlit run src/frontend/app.py
 ```
 
+### Database (SQLite through st.connection)
+
+The app opens its SQLite database with `st.connection("app_db", type="sql")`. By default that is `data/bookings.db`; set `[connections.app_db] url` in `.streamlit/secrets.toml` to use another file (template: [.streamlit/secrets.toml.example](.streamlit/secrets.toml.example)). No secrets are needed to run it locally.
+
+- **Start-up:** `init_db` runs once per server process. It creates any missing tables, triggers and lookup rows (`CREATE ... IF NOT EXISTS`), and when the database has no data (new or purged) it seeds the demo semester and the directory.
+- **Consistency:** every page run opens its own SQLAlchemy session, writes commit immediately (`session.commit()`), and reads are never cached (`conn.query()` calls use `ttl=0`), so everyone using the same app sees each other's changes on their next interaction.
+- **Purge (dev only):** with `ENV = "dev"` in secrets, the sidebar shows **Purge Database**. After you type `PURGE` to confirm, it deletes every row from every app table, clears `st.cache_data`, and re-seeds the demo data. It is not shown, and refuses to run, in any other environment.
+- **Streamlit Community Cloud:** deploy from the repo with main file `src/frontend/app.py`. The SQLite file lives on the app's server, so everyone using the hosted app shares it, but Streamlit Cloud's disk is not permanent: the database is reset to fresh demo data whenever the app redeploys (every push), restarts or wakes from sleep. Paste `ENV = "prod"`, the SMTP settings and the `[auth]` sections into the app's **Settings → Secrets**.
+
+Command-line tools (`python -m repositories.seeder`, the retention job) and the test suite take a SQLite file path directly.
+
 The app uses a Warwick-purple design system: theme in `.streamlit/config.toml`, styles and shared components in `src/frontend/ui.py` (`Ui.inject_styles`).
 
 On first launch the application seeds synthetic departments, courses, resources and demo users, migrates the database to schema version 9, and loads the Warwick directory. Active Students, Staff and Managers can create accounts only when their seven-digit university ID and `@warwick.ac.uk` email match a directory record. The role is assigned from that trusted record, never selected by the registrant. Users set a new password of at least 12 characters; passwords are stored as salted `hashlib.scrypt` hashes. Five failed sign-ins for an ID trigger a five-minute lockout. Design and mapping notes: [docs/09_auth_oidc_email_otp_plan.md](docs/09_auth_oidc_email_otp_plan.md).

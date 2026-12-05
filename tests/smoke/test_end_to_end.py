@@ -284,12 +284,49 @@ def test_whole_app_boots_and_a_demo_user_reaches_the_dashboard(seeded_files, db_
 
     monkeypatch.setattr(config, "DB_PATH", db_path)
     monkeypatch.setattr(config, "WARWICK_DATASET_PATH", seeded_files[1])
-    app = AppTest.from_file(str(SRC / "frontend" / "app.py"), default_timeout=60).run()
+    app = AppTest.from_file(str(SRC / "frontend" / "app.py"), default_timeout=60)
+    app.secrets["connections"] = {"app_db": {"url": f"sqlite:///{db_path}"}}
+    app.run()
 
     assert not app.exception, app.exception
+    assert not [b for b in app.button if b.label == "Purge Database"]  # ENV is not "dev"
     sign_in = [b for b in app.button if b.label == "Sign in to demo account STU000001"]
     assert sign_in, "demo sign-in button missing"
     sign_in[0].click().run()
 
     assert not app.exception, app.exception
     assert app.session_state["user_id"] is not None
+
+
+def test_dev_app_initialises_an_empty_database_and_purges_it(seeded_files, tmp_path, monkeypatch):
+    from streamlit.testing.v1 import AppTest
+
+    db_path = tmp_path / "empty.db"
+    monkeypatch.setattr(config, "WARWICK_DATASET_PATH", seeded_files[1])
+    app = AppTest.from_file(str(SRC / "frontend" / "app.py"), default_timeout=120)
+    app.secrets["ENV"] = "dev"
+    app.secrets["connections"] = {"app_db": {"url": f"sqlite:///{db_path}"}}
+    app.run()
+
+    assert not app.exception, app.exception
+    with sqlite3.connect(db_path) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM bookings").fetchone()[0] > 0
+        connection.execute("INSERT INTO department (department_name) VALUES ('Purge marker')")
+
+    [purge] = [b for b in app.button if b.label == "Purge Database"]
+    purge.click().run()
+    assert not app.exception, app.exception
+    [delete] = [b for b in app.button if b.label == "Delete all data"]
+    assert delete.disabled
+    [confirm] = [t for t in app.text_input if t.label == "Type PURGE to confirm"]
+    confirm.input("PURGE").run()
+    [delete] = [b for b in app.button if b.label == "Delete all data"]
+    delete.click().run()
+
+    assert not app.exception, app.exception
+    with sqlite3.connect(db_path) as connection:
+        # Purged, then re-seeded by init_db on the rerun: the extra row is gone.
+        assert connection.execute("SELECT COUNT(*) FROM bookings").fetchone()[0] > 0
+        assert connection.execute(
+            "SELECT COUNT(*) FROM department WHERE department_name = 'Purge marker'"
+        ).fetchone()[0] == 0
