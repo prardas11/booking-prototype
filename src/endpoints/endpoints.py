@@ -4,7 +4,7 @@ The frontend imports only this module (and the shared ``models`` and ``config``)
 Business rules live in ``features``; nothing here talks to the database directly.
 """
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
@@ -66,8 +66,17 @@ class BookingAccess:
 class Endpoints:
     """One instance per unit of work (a Streamlit rerun or a modal dialog)."""
 
-    def __init__(self, db_path: Path | None = None, *, connection=None) -> None:
+    # Set by the app to ``lambda: st.connection(...).session``; used by ``Endpoints()``
+    # (e.g. modal dialogs) so every unit of work shares the configured database.
+    _session_factory: Callable[[], Any] | None = None
+
+    def __init__(self, db_path: Path | None = None, *, connection=None, session=None) -> None:
         self._setup = SetupService(Path(db_path or config.DB_PATH))
+        if session is None and connection is None and db_path is None:
+            factory = Endpoints._session_factory
+            session = factory() if factory is not None else None
+        if session is not None:
+            connection = SetupService.wrap_session(session)
         self._connection = connection if connection is not None else self._setup.connect()
         self._auth = AuthService(self._connection)
         self._registration = RegistrationService(self._connection)
@@ -95,8 +104,23 @@ class Endpoints:
 
     @staticmethod
     def ensure_database(db_path: Path, dataset_path: Path) -> None:
-        """Create, migrate and populate the database when needed."""
+        """Create, migrate and populate a local SQLite file when needed."""
         SetupService(Path(db_path)).ensure_database(Path(dataset_path))
+
+    @classmethod
+    def use_sessions(cls, factory: Callable[[], Any] | None) -> None:
+        """Make ``Endpoints()`` open its unit of work on ``factory()`` (a SQLAlchemy session)."""
+        cls._session_factory = factory
+
+    @staticmethod
+    def init_db(session, dataset_path: Path) -> None:
+        """Idempotently create the schema; seed a fresh or purged database."""
+        SetupService.init_db(SetupService.wrap_session(session), Path(dataset_path))
+
+    @staticmethod
+    def purge_database(session) -> int:
+        """Delete all rows from all app tables (development only; the caller checks)."""
+        return SetupService.purge(SetupService.wrap_session(session))
 
     # -------------------------------------------------------------- auth
 

@@ -9,6 +9,17 @@ from repositories.database import Database
 from repositories.user_repository import UserRepository
 
 
+@pytest.fixture(autouse=True)
+def _no_local_streamlit_secrets(monkeypatch):
+    """Never read the developer's .streamlit/secrets.toml (database URL, ENV, OIDC).
+
+    st.connection reads Streamlit's secrets singleton, not AppTest's ``at.secrets``.
+    """
+    from streamlit.runtime.secrets import secrets_singleton
+
+    monkeypatch.setattr(secrets_singleton, "_secrets", {})
+
+
 def next_weekday(weekday: int, after_days: int = 7) -> date:
     """A date at least ``after_days`` ahead that falls on ``weekday`` (0 = Monday)."""
     day = date.today() + timedelta(days=after_days)

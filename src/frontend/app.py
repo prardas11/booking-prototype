@@ -24,6 +24,10 @@ from frontend.viewmodels.auth_view_model import AuthViewModel
 
 _ROLE_LABELS = ROLE_LABELS
 _SESSION_KEY = "user_id"
+# st.connection name; its settings live in [connections.app_db] in .streamlit/secrets.toml.
+_DB_CONNECTION = "app_db"
+_PURGE_CONFIRM_WORD = "PURGE"
+_PURGE_OPEN_KEY = "_dev_purge_open"
 _SIDEBAR_NAVIGATION = (
     ("home", "Dashboard", ":material/space_dashboard:"),
     ("bookings", "Bookings", ":material/event:"),
@@ -40,11 +44,104 @@ _SIDEBAR_NAVIGATION = (
 
 class App:
     @staticmethod
-    @st.cache_resource
-    def ensure_database(db_path: str, student_dataset_path: str) -> str:
-        """Prepare the current schema and load the configured Warwick directory once."""
-        Endpoints.ensure_database(Path(db_path), Path(student_dataset_path))
-        return db_path
+    def database_url() -> str:
+        """``[connections.app_db] url`` from secrets; otherwise the local SQLite file."""
+        try:
+            return st.secrets["connections"][_DB_CONNECTION]["url"]
+        except Exception:  # no secrets file, or no [connections.app_db] url
+            return f"sqlite:///{config.DB_PATH}"
+
+    @staticmethod
+    def is_dev() -> bool:
+        """Development tools (Purge Database) only when secrets say ENV = "dev"."""
+        try:
+            return st.secrets.get("ENV") == "dev"
+        except Exception:
+            return False
+
+    @staticmethod
+    def db_connection():
+        """The shared SQLAlchemy connection to the app's SQLite file, via st.connection."""
+        Path(config.DB_PATH).parent.mkdir(parents=True, exist_ok=True)
+        return st.connection(_DB_CONNECTION, type="sql", url=App.database_url())
+
+    @staticmethod
+    @st.cache_resource(show_spinner="Preparing the database…")
+    def init_db(url: str, student_dataset_path: str) -> str:
+        """Run once per server process: create missing tables, seed an empty database.
+
+        Idempotent, so a fresh or purged database initialises itself on the next run.
+        """
+        conn = App.db_connection()
+        with conn.session as session:
+            Endpoints.init_db(session, Path(student_dataset_path))
+            session.commit()
+        return url
+
+    @staticmethod
+    def render_dev_tools(conn) -> None:
+        if not App.is_dev():
+            return
+        with st.sidebar:
+            st.divider()
+            st.caption("Development database")
+            if st.button(
+                "Purge Database",
+                key="dev_purge_database",
+                icon=":material/delete_forever:",
+                width="stretch",
+            ):
+                st.session_state[_PURGE_OPEN_KEY] = True
+        if st.session_state.get(_PURGE_OPEN_KEY):
+            App._purge_dialog(conn)
+
+    @staticmethod
+    def _close_purge_dialog() -> None:
+        st.session_state.pop(_PURGE_OPEN_KEY, None)
+
+    @staticmethod
+    @st.dialog("Purge database", on_dismiss=lambda: App._close_purge_dialog())
+    def _purge_dialog(conn) -> None:
+        if not App.is_dev():  # checked again: never purge outside ENV = "dev"
+            st.error("Purging is only available in the development environment.")
+            return
+        tables = conn.query(
+            "SELECT name FROM sqlite_master "
+            "WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+            ttl=0,
+        )["name"].tolist()
+        counts = conn.query(
+            " UNION ALL ".join(
+                f"SELECT '{table}' AS table_name, COUNT(*) AS row_count FROM \"{table}\""
+                for table in tables
+            ),
+            ttl=0,
+        ) if tables else None
+        total = int(counts["row_count"].sum()) if counts is not None else 0
+        st.warning(
+            f"This permanently deletes all {total:,} rows in {len(tables)} tables of the "
+            "development database. Tables are kept, and demo data is seeded again afterwards."
+        )
+        if counts is not None:
+            with st.expander("Rows per table"):
+                st.dataframe(counts, hide_index=True, width="stretch")
+        confirm = st.text_input(f"Type {_PURGE_CONFIRM_WORD} to confirm")
+        if st.button(
+            "Delete all data",
+            type="primary",
+            disabled=confirm.strip() != _PURGE_CONFIRM_WORD,
+        ):
+            with conn.session as session:
+                deleted = Endpoints.purge_database(session)
+                session.commit()
+            App._close_purge_dialog()
+            st.cache_data.clear()
+            App.init_db.clear()  # the next run re-initialises the empty database
+            for key in (_SESSION_KEY, PENDING_KEY, OIDC_ERROR_KEY):
+                st.session_state.pop(key, None)
+            App._clear_booking_state()
+            Ui.flash(f"Purged {deleted:,} rows. The database has been re-initialised.", "info")
+            st.rerun()
 
     @staticmethod
     def current_user(api) -> User | None:
@@ -245,30 +342,34 @@ class App:
             initial_sidebar_state="expanded",
         )
         Ui.inject_styles()
-        db_path = App.ensure_database(
-            str(config.DB_PATH),
-            str(config.WARWICK_DATASET_PATH),
-        )
-        api = Endpoints(Path(db_path))
-        try:
-            App._handle_email_link(api)
-            App._handle_oidc_return(api)
-            user = App.current_user(api)
-            if user is None:
-                st.session_state.pop(_SESSION_KEY, None)
-                pages = App._public_navigation_pages(api)
-                st.session_state["_public_pages"] = pages
-                st.navigation(list(pages.values()), position="hidden").run()
-                return
+        conn = App.db_connection()
+        App.init_db(App.database_url(), str(config.WARWICK_DATASET_PATH))
+        # Modal dialogs open their own unit of work on the same connection.
+        Endpoints.use_sessions(lambda: conn.session)
+        with conn.session as session:
+            api = Endpoints(session=session)
+            try:
+                App._handle_email_link(api)
+                App._handle_oidc_return(api)
+                user = App.current_user(api)
+                if user is None:
+                    st.session_state.pop(_SESSION_KEY, None)
+                    pages = App._public_navigation_pages(api)
+                    st.session_state["_public_pages"] = pages
+                    navigation = st.navigation(list(pages.values()), position="hidden")
+                    App.render_dev_tools(conn)
+                    navigation.run()
+                    return
 
-            pages = App._navigation_pages(api, user)
-            st.session_state["_pages"] = pages
-            navigation = st.navigation(list(pages.values()), position="hidden")
-            st.logo(str(LOGO), icon_image=str(ICON), size="large")
-            App.render_account_sidebar(user, pages, navigation)
-            navigation.run()
-        finally:
-            api.close()
+                pages = App._navigation_pages(api, user)
+                st.session_state["_pages"] = pages
+                navigation = st.navigation(list(pages.values()), position="hidden")
+                st.logo(str(LOGO), icon_image=str(ICON), size="large")
+                App.render_account_sidebar(user, pages, navigation)
+                App.render_dev_tools(conn)
+                navigation.run()
+            finally:
+                api.close()
 
 
 if __name__ == "__main__":

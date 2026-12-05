@@ -2,13 +2,14 @@ import argparse
 import csv
 import random
 import sqlite3
+import tempfile
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 import config
 from config import CLOSING_TIME, OPENING_TIME
 from models.user import Role, WarwickPerson, WarwickStudent
-from repositories.database import Database
+from repositories.database import Connection, Database
 from repositories.department_repository import DepartmentRepository
 from repositories.resource_repository import ResourceRepository
 from repositories.user_repository import UserRepository
@@ -1191,6 +1192,31 @@ class Seeder:
             raise
         finally:
             connection.close()
+
+    @staticmethod
+    def seed_into(
+        connection: Connection,
+        dataset_path: str | Path,
+        seed: int = DEFAULT_SEED,
+    ) -> int:
+        """Seed an empty database behind ``connection`` with demo data.
+
+        The demo semester, the directory and upcoming slots are built in a temporary
+        SQLite file, then copied into the app's database in one transaction, so the
+        tables and triggers ``init_db`` created are kept. Returns the rows copied.
+        """
+        with tempfile.TemporaryDirectory() as folder:
+            seed_path = Path(folder) / "seed.db"
+            Seeder.seed_database(seed_path, seed=seed)
+            database = Database(seed_path)
+            source = database.connect()
+            try:
+                database.migrate_to_current(source)
+                Seeder.load_warwick_people(source, dataset_path)
+                Seeder.add_upcoming_session_slots(source)
+                return Database.copy_rows(source, connection)
+            finally:
+                source.close()
 
     @staticmethod
     def main() -> None:

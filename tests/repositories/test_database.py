@@ -2411,3 +2411,67 @@ def test_every_branch_shape_migrates_to_the_current_schema(connection, version, 
         assert connection.execute("SELECT summary FROM auth_events").fetchone()[0] == "kept"
     assert database.migrate(connection) is False
     Database.check_foreign_keys(connection)
+
+
+# ------------------------------------------------------- SQLAlchemy adapter
+
+def _adapter(tmp_path):
+    connection = Database(tmp_path / "adapter.db").connect()
+    connection.execute("CREATE TABLE parent (id INTEGER PRIMARY KEY, name TEXT UNIQUE)")
+    connection.execute(
+        "CREATE TABLE child (id INTEGER PRIMARY KEY, parent_id INTEGER NOT NULL "
+        "REFERENCES parent (id))"
+    )
+    connection.commit()
+    return connection
+
+
+def test_adapter_rows_read_by_name_and_position(tmp_path):
+    connection = _adapter(tmp_path)
+    try:
+        cursor = connection.execute("INSERT INTO parent (name) VALUES (?)", ["a"])
+        row = connection.execute(
+            "SELECT id, name FROM parent WHERE id = ?", (cursor.lastrowid,)
+        ).fetchone()
+    finally:
+        connection.close()
+
+    assert row["name"] == row["NAME"] == row[1] == "a"
+    assert dict(zip(row.keys(), row)) == {"id": cursor.lastrowid, "name": "a"}
+
+
+def test_adapter_raises_sqlite_errors_and_enforces_foreign_keys(tmp_path):
+    connection = _adapter(tmp_path)
+    try:
+        connection.execute("INSERT INTO parent (name) VALUES ('a')")
+        with pytest.raises(sqlite3.IntegrityError):
+            connection.execute("INSERT INTO parent (name) VALUES ('a')")
+        connection.rollback()
+        with pytest.raises(sqlite3.IntegrityError):
+            connection.execute("INSERT INTO child (parent_id) VALUES (999)")
+    finally:
+        connection.close()
+
+
+def test_copy_rows_inserts_parents_first_in_batches(tmp_path):
+    source = _adapter(tmp_path)
+    target = Database(tmp_path / "target.db").connect()
+    try:
+        source.executemany("INSERT INTO parent (name) VALUES (?)", [(str(n),) for n in range(7)])
+        source.executemany(
+            "INSERT INTO child (parent_id) VALUES (?)", [(n % 7 + 1,) for n in range(20)]
+        )
+        source.commit()
+        for statement in (
+            "CREATE TABLE child (id INTEGER PRIMARY KEY, parent_id INTEGER NOT NULL "
+            "REFERENCES parent (id))",
+            "CREATE TABLE parent (id INTEGER PRIMARY KEY, name TEXT UNIQUE)",
+        ):
+            target.execute(statement)
+        target.commit()
+
+        assert Database.copy_rows(source, target, batch_rows=3) == 27
+        assert target.execute("SELECT COUNT(*) FROM child").fetchone()[0] == 20
+    finally:
+        source.close()
+        target.close()

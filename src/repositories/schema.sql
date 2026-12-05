@@ -1,11 +1,11 @@
 PRAGMA foreign_keys = ON;
 
-CREATE TABLE department (
+CREATE TABLE IF NOT EXISTS department (
     department_id INTEGER PRIMARY KEY,
     department_name TEXT NOT NULL UNIQUE
 );
 
-CREATE TABLE course (
+CREATE TABLE IF NOT EXISTS course (
     course_id INTEGER PRIMARY KEY,
     course_name TEXT NOT NULL,
     department_id INTEGER NOT NULL,
@@ -13,7 +13,7 @@ CREATE TABLE course (
         REFERENCES department (department_id) ON DELETE RESTRICT
 );
 
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
     user_id INTEGER PRIMARY KEY,
     department_id INTEGER NOT NULL,
     user_institutional_id TEXT NOT NULL UNIQUE CHECK (
@@ -67,7 +67,7 @@ CREATE TABLE users (
         REFERENCES warwick_people (institutional_id) ON DELETE RESTRICT
 );
 
-CREATE TABLE locations (
+CREATE TABLE IF NOT EXISTS locations (
     location_id INTEGER PRIMARY KEY,
     location_name TEXT NOT NULL,
     location_type TEXT NOT NULL,
@@ -76,7 +76,7 @@ CREATE TABLE locations (
     step_free_access INTEGER NOT NULL DEFAULT 0 CHECK (step_free_access IN (0, 1))
 );
 
-CREATE TABLE resource_type (
+CREATE TABLE IF NOT EXISTS resource_type (
     resource_type_id INTEGER PRIMARY KEY,
     resource_type_name TEXT NOT NULL UNIQUE
         CHECK (resource_type_name IN (
@@ -89,7 +89,7 @@ CREATE TABLE resource_type (
     resource_max_capacity INTEGER NOT NULL CHECK (resource_max_capacity > 0)
 );
 
-CREATE TABLE resources (
+CREATE TABLE IF NOT EXISTS resources (
     resource_id INTEGER PRIMARY KEY,
     location_id INTEGER NOT NULL,
     resource_type_id INTEGER NOT NULL,
@@ -117,7 +117,7 @@ CREATE TABLE resources (
         REFERENCES department (department_id) ON DELETE RESTRICT
 );
 
-CREATE TABLE session_slot (
+CREATE TABLE IF NOT EXISTS session_slot (
     slot_id INTEGER PRIMARY KEY,
     resource_id INTEGER NOT NULL,
     session_date TEXT NOT NULL CHECK (
@@ -140,7 +140,7 @@ CREATE TABLE session_slot (
         REFERENCES resources (resource_id) ON DELETE RESTRICT
 );
 
-CREATE TABLE resource_closure (
+CREATE TABLE IF NOT EXISTS resource_closure (
     closure_id INTEGER PRIMARY KEY,
     closure_date TEXT NOT NULL CHECK (
         closure_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
@@ -154,17 +154,17 @@ CREATE TABLE resource_closure (
         REFERENCES resources (resource_id) ON DELETE CASCADE
 );
 
-CREATE UNIQUE INDEX idx_resource_closure_all_resources
+CREATE UNIQUE INDEX IF NOT EXISTS idx_resource_closure_all_resources
     ON resource_closure (closure_date)
     WHERE resource_id IS NULL;
 
-CREATE TABLE booking_statuses (
+CREATE TABLE IF NOT EXISTS booking_statuses (
     booking_status_id INTEGER PRIMARY KEY,
     booking_status_text TEXT NOT NULL UNIQUE
         CHECK (booking_status_text IN ('Booked', 'Cancelled', 'Attended', 'No-show'))
 );
 
-CREATE TABLE bookings (
+CREATE TABLE IF NOT EXISTS bookings (
     booking_id INTEGER PRIMARY KEY,
     user_id INTEGER NOT NULL,
     booking_date TEXT NOT NULL CHECK (
@@ -207,7 +207,7 @@ CREATE TABLE bookings (
         REFERENCES session_slot (slot_id) ON DELETE RESTRICT
 );
 
-CREATE TABLE booking_resource (
+CREATE TABLE IF NOT EXISTS booking_resource (
     booking_id INTEGER NOT NULL,
     resource_id INTEGER NOT NULL,
     quantity INTEGER NOT NULL CHECK (quantity > 0),
@@ -218,13 +218,13 @@ CREATE TABLE booking_resource (
         REFERENCES resources (resource_id) ON DELETE RESTRICT
 );
 
-CREATE TABLE special_resource_access (
+CREATE TABLE IF NOT EXISTS special_resource_access (
     department_id INTEGER NOT NULL REFERENCES department (department_id),
     user_id INTEGER NOT NULL REFERENCES users (user_id),
     PRIMARY KEY (department_id, user_id)
 );
 
-CREATE TABLE special_resource_access_requests (
+CREATE TABLE IF NOT EXISTS special_resource_access_requests (
     request_id INTEGER PRIMARY KEY,
     department_id INTEGER NOT NULL REFERENCES department (department_id) ON DELETE RESTRICT,
     user_id INTEGER NOT NULL REFERENCES users (user_id) ON DELETE RESTRICT,
@@ -240,11 +240,11 @@ CREATE TABLE special_resource_access_requests (
     )
 );
 
-CREATE UNIQUE INDEX idx_special_access_requests_one_pending
+CREATE UNIQUE INDEX IF NOT EXISTS idx_special_access_requests_one_pending
     ON special_resource_access_requests (department_id, user_id)
     WHERE status = 'Pending';
 
-CREATE TABLE audit_log (
+CREATE TABLE IF NOT EXISTS audit_log (
     id INTEGER PRIMARY KEY,
     actor_user_id INTEGER,
     action TEXT NOT NULL CHECK (action IN (
@@ -261,7 +261,7 @@ CREATE TABLE audit_log (
         REFERENCES bookings (booking_id) ON DELETE SET NULL
 );
 
-CREATE TABLE retention_notice (
+CREATE TABLE IF NOT EXISTS retention_notice (
     notice_id INTEGER PRIMARY KEY,
     user_id INTEGER,
     cutoff_date TEXT NOT NULL CHECK (cutoff_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
@@ -279,14 +279,14 @@ CREATE TABLE retention_notice (
         REFERENCES users (user_id) ON DELETE RESTRICT
 );
 
-CREATE UNIQUE INDEX idx_retention_notice_open_user
+CREATE UNIQUE INDEX IF NOT EXISTS idx_retention_notice_open_user
     ON retention_notice (user_id) WHERE outcome IS NULL;
 
-CREATE TABLE retention_override (
+CREATE TABLE IF NOT EXISTS retention_override (
     flag INTEGER PRIMARY KEY CHECK (flag = 1)
 );
 
-CREATE TABLE warwick_students (
+CREATE TABLE IF NOT EXISTS warwick_students (
     student_id TEXT PRIMARY KEY CHECK (
         student_id GLOB '[0-9][0-9][0-9][0-9][0-9][0-9][0-9]'
     ),
@@ -305,7 +305,7 @@ CREATE TABLE warwick_students (
         REFERENCES course (course_id) ON DELETE RESTRICT
 );
 
-CREATE TABLE warwick_people (
+CREATE TABLE IF NOT EXISTS warwick_people (
     institutional_id TEXT PRIMARY KEY CHECK (
         institutional_id GLOB '[0-9][0-9][0-9][0-9][0-9][0-9][0-9]'
     ),
@@ -324,7 +324,7 @@ CREATE TABLE warwick_people (
         REFERENCES course (course_id) ON DELETE RESTRICT
 );
 
-CREATE TABLE auth_login_attempts (
+CREATE TABLE IF NOT EXISTS auth_login_attempts (
     institutional_id TEXT PRIMARY KEY CHECK (
         institutional_id GLOB '[0-9][0-9][0-9][0-9][0-9][0-9][0-9]'
     ),
@@ -332,7 +332,7 @@ CREATE TABLE auth_login_attempts (
     locked_until TEXT
 );
 
-CREATE TABLE auth_identities (
+CREATE TABLE IF NOT EXISTS auth_identities (
     identity_id INTEGER PRIMARY KEY,
     provider TEXT NOT NULL CHECK (provider IN ('google', 'microsoft')),
     subject TEXT NOT NULL CHECK (length(subject) > 0),
@@ -343,7 +343,7 @@ CREATE TABLE auth_identities (
     FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE
 );
 
-CREATE TABLE auth_challenges (
+CREATE TABLE IF NOT EXISTS auth_challenges (
     challenge_id TEXT PRIMARY KEY CHECK (length(challenge_id) >= 16),
     user_id INTEGER NOT NULL,
     purpose TEXT NOT NULL CHECK (purpose IN ('login', 'verify_email')),
@@ -356,8 +356,8 @@ CREATE TABLE auth_challenges (
     FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE
 );
 
-CREATE INDEX idx_auth_identities_user ON auth_identities (user_id);
-CREATE TABLE auth_events (
+CREATE INDEX IF NOT EXISTS idx_auth_identities_user ON auth_identities (user_id);
+CREATE TABLE IF NOT EXISTS auth_events (
     event_id INTEGER PRIMARY KEY,
     occurred_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     action TEXT NOT NULL CHECK (action IN (
@@ -370,30 +370,30 @@ CREATE TABLE auth_events (
     FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE SET NULL
 );
 
-CREATE INDEX idx_auth_challenges_user_created ON auth_challenges (user_id, created_at);
-CREATE INDEX idx_auth_events_user ON auth_events (user_id, occurred_at);
+CREATE INDEX IF NOT EXISTS idx_auth_challenges_user_created ON auth_challenges (user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_auth_events_user ON auth_events (user_id, occurred_at);
 
-CREATE INDEX idx_users_department ON users (department_id);
-CREATE INDEX idx_users_course ON users (course_id);
-CREATE INDEX idx_course_department ON course (department_id);
-CREATE INDEX idx_resources_location ON resources (location_id);
-CREATE INDEX idx_resources_type ON resources (resource_type_id);
-CREATE INDEX idx_resources_department ON resources (department_id);
-CREATE INDEX idx_session_slot_resource_date ON session_slot (resource_id, session_date);
-CREATE INDEX idx_bookings_user_date ON bookings (user_id, booking_date);
-CREATE INDEX idx_bookings_status ON bookings (booking_status_id);
-CREATE INDEX idx_bookings_slot ON bookings (slot_id);
-CREATE INDEX idx_bookings_booked_for ON bookings (booked_for_user_id);
-CREATE UNIQUE INDEX idx_bookings_booking_code ON bookings (booking_code);
-CREATE INDEX idx_bookings_date_time_status
+CREATE INDEX IF NOT EXISTS idx_users_department ON users (department_id);
+CREATE INDEX IF NOT EXISTS idx_users_course ON users (course_id);
+CREATE INDEX IF NOT EXISTS idx_course_department ON course (department_id);
+CREATE INDEX IF NOT EXISTS idx_resources_location ON resources (location_id);
+CREATE INDEX IF NOT EXISTS idx_resources_type ON resources (resource_type_id);
+CREATE INDEX IF NOT EXISTS idx_resources_department ON resources (department_id);
+CREATE INDEX IF NOT EXISTS idx_session_slot_resource_date ON session_slot (resource_id, session_date);
+CREATE INDEX IF NOT EXISTS idx_bookings_user_date ON bookings (user_id, booking_date);
+CREATE INDEX IF NOT EXISTS idx_bookings_status ON bookings (booking_status_id);
+CREATE INDEX IF NOT EXISTS idx_bookings_slot ON bookings (slot_id);
+CREATE INDEX IF NOT EXISTS idx_bookings_booked_for ON bookings (booked_for_user_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_bookings_booking_code ON bookings (booking_code);
+CREATE INDEX IF NOT EXISTS idx_bookings_date_time_status
     ON bookings (booking_date, start_time, end_time, booking_status_id);
-CREATE INDEX idx_booking_resource_resource ON booking_resource (resource_id);
-CREATE INDEX idx_booking_resource_resource_booking
+CREATE INDEX IF NOT EXISTS idx_booking_resource_resource ON booking_resource (resource_id);
+CREATE INDEX IF NOT EXISTS idx_booking_resource_resource_booking
     ON booking_resource (resource_id, booking_id);
-CREATE INDEX idx_audit_log_booking ON audit_log (booking_id);
-CREATE INDEX idx_audit_log_actor_changed ON audit_log (actor_user_id, changed_at);
+CREATE INDEX IF NOT EXISTS idx_audit_log_booking ON audit_log (booking_id);
+CREATE INDEX IF NOT EXISTS idx_audit_log_actor_changed ON audit_log (actor_user_id, changed_at);
 
-CREATE TRIGGER bookings_no_active_overlap_insert
+CREATE TRIGGER IF NOT EXISTS bookings_no_active_overlap_insert
 BEFORE INSERT ON booking_resource
 WHEN (
     SELECT status.booking_status_text
@@ -427,7 +427,7 @@ BEGIN
     SELECT RAISE(ABORT, 'booking_conflict');
 END;
 
-CREATE TRIGGER special_resource_access_requires_student
+CREATE TRIGGER IF NOT EXISTS special_resource_access_requires_student
 BEFORE INSERT ON booking_resource
 WHEN EXISTS (
     SELECT 1
@@ -455,7 +455,7 @@ BEGIN
     SELECT RAISE(ABORT, 'special_resource_access_required');
 END;
 
-CREATE TRIGGER special_resource_access_requires_student_update
+CREATE TRIGGER IF NOT EXISTS special_resource_access_requires_student_update
 BEFORE UPDATE OF booking_id, resource_id ON booking_resource
 WHEN EXISTS (
     SELECT 1
@@ -483,7 +483,7 @@ BEGIN
     SELECT RAISE(ABORT, 'special_resource_access_required');
 END;
 
-CREATE TRIGGER bookings_no_active_overlap_update
+CREATE TRIGGER IF NOT EXISTS bookings_no_active_overlap_update
 BEFORE UPDATE OF booking_date, start_time, end_time, booking_status_id, slot_id ON bookings
 WHEN (
     SELECT booking_status_text
@@ -515,7 +515,7 @@ BEGIN
     SELECT RAISE(ABORT, 'booking_conflict');
 END;
 
-CREATE TRIGGER bookings_slot_alignment_insert
+CREATE TRIGGER IF NOT EXISTS bookings_slot_alignment_insert
 BEFORE INSERT ON bookings
 WHEN NEW.slot_id IS NOT NULL
  AND NOT EXISTS (
@@ -530,7 +530,7 @@ BEGIN
     SELECT RAISE(ABORT, 'slot_mismatch');
 END;
 
-CREATE TRIGGER bookings_slot_alignment_update
+CREATE TRIGGER IF NOT EXISTS bookings_slot_alignment_update
 BEFORE UPDATE OF slot_id, booking_date, start_time, end_time ON bookings
 WHEN NEW.slot_id IS NOT NULL
  AND NOT EXISTS (
@@ -545,7 +545,7 @@ BEGIN
     SELECT RAISE(ABORT, 'slot_mismatch');
 END;
 
-CREATE TRIGGER booking_resource_slot_resource_insert
+CREATE TRIGGER IF NOT EXISTS booking_resource_slot_resource_insert
 BEFORE INSERT ON booking_resource
 WHEN EXISTS (
     SELECT 1
@@ -558,7 +558,7 @@ BEGIN
     SELECT RAISE(ABORT, 'slot_mismatch');
 END;
 
-CREATE TRIGGER booking_resource_slot_resource_update
+CREATE TRIGGER IF NOT EXISTS booking_resource_slot_resource_update
 BEFORE UPDATE OF booking_id, resource_id ON booking_resource
 WHEN EXISTS (
     SELECT 1
@@ -571,7 +571,7 @@ BEGIN
     SELECT RAISE(ABORT, 'slot_mismatch');
 END;
 
-CREATE TRIGGER bookings_slot_capacity_insert
+CREATE TRIGGER IF NOT EXISTS bookings_slot_capacity_insert
 BEFORE INSERT ON bookings
 WHEN NEW.slot_id IS NOT NULL
  AND (
@@ -616,7 +616,7 @@ BEGIN
     SELECT RAISE(ABORT, 'slot_full');
 END;
 
-CREATE TRIGGER bookings_slot_capacity_update
+CREATE TRIGGER IF NOT EXISTS bookings_slot_capacity_update
 BEFORE UPDATE OF slot_id, booking_status_id, course_id ON bookings
 WHEN NEW.slot_id IS NOT NULL
  AND (
@@ -664,7 +664,7 @@ BEGIN
     SELECT RAISE(ABORT, 'slot_full');
 END;
 
-CREATE TRIGGER bookings_slot_duplicate_attendee_insert
+CREATE TRIGGER IF NOT EXISTS bookings_slot_duplicate_attendee_insert
 BEFORE INSERT ON bookings
 WHEN NEW.slot_id IS NOT NULL
  AND (
@@ -686,7 +686,7 @@ BEGIN
     SELECT RAISE(ABORT, 'slot_duplicate_attendee');
 END;
 
-CREATE TRIGGER bookings_slot_duplicate_attendee_update
+CREATE TRIGGER IF NOT EXISTS bookings_slot_duplicate_attendee_update
 BEFORE UPDATE OF user_id, booked_for_user_id, slot_id, booking_status_id ON bookings
 WHEN NEW.slot_id IS NOT NULL
  AND (
@@ -709,7 +709,7 @@ BEGIN
     SELECT RAISE(ABORT, 'slot_duplicate_attendee');
 END;
 
-CREATE TRIGGER bookings_booked_for_requires_staff_insert
+CREATE TRIGGER IF NOT EXISTS bookings_booked_for_requires_staff_insert
 BEFORE INSERT ON bookings
 WHEN NEW.booked_for_user_id IS NOT NULL
  AND NEW.booked_for_user_id <> NEW.user_id
@@ -718,7 +718,7 @@ BEGIN
     SELECT RAISE(ABORT, 'booked_for_requires_staff');
 END;
 
-CREATE TRIGGER bookings_booked_for_requires_staff_update
+CREATE TRIGGER IF NOT EXISTS bookings_booked_for_requires_staff_update
 BEFORE UPDATE OF user_id, booked_for_user_id ON bookings
 WHEN NEW.booked_for_user_id IS NOT NULL
  AND NEW.booked_for_user_id <> NEW.user_id
@@ -727,7 +727,7 @@ BEGIN
     SELECT RAISE(ABORT, 'booked_for_requires_staff');
 END;
 
-CREATE TRIGGER users_proxy_booking_requires_staff_update
+CREATE TRIGGER IF NOT EXISTS users_proxy_booking_requires_staff_update
 BEFORE UPDATE OF user_type ON users
 WHEN NEW.user_type <> 'Staff'
  AND EXISTS (
@@ -741,7 +741,7 @@ BEGIN
     SELECT RAISE(ABORT, 'user_has_proxy_bookings');
 END;
 
-CREATE TRIGGER booking_resource_no_active_overlap_update
+CREATE TRIGGER IF NOT EXISTS booking_resource_no_active_overlap_update
 BEFORE UPDATE OF booking_id, resource_id ON booking_resource
 WHEN (
     SELECT status.booking_status_text
@@ -779,7 +779,7 @@ BEGIN
     SELECT RAISE(ABORT, 'booking_conflict');
 END;
 
-CREATE TRIGGER bookings_status_transition
+CREATE TRIGGER IF NOT EXISTS bookings_status_transition
 BEFORE UPDATE OF booking_status_id ON bookings
 WHEN NEW.booking_status_id <> OLD.booking_status_id
  AND (
@@ -801,7 +801,7 @@ BEGIN
     SELECT RAISE(ABORT, 'invalid_status_transition');
 END;
 
-CREATE TRIGGER bookings_delete_requires_cancelled
+CREATE TRIGGER IF NOT EXISTS bookings_delete_requires_cancelled
 BEFORE DELETE ON bookings
 WHEN (
     SELECT booking_status_text
@@ -813,7 +813,7 @@ BEGIN
     SELECT RAISE(ABORT, 'delete_requires_cancelled');
 END;
 
-CREATE TRIGGER booking_resource_open_hours_insert
+CREATE TRIGGER IF NOT EXISTS booking_resource_open_hours_insert
 BEFORE INSERT ON booking_resource
 WHEN EXISTS (
     SELECT 1
@@ -848,7 +848,7 @@ BEGIN
     SELECT RAISE(ABORT, 'resource_closed');
 END;
 
-CREATE TRIGGER booking_resource_open_hours_update
+CREATE TRIGGER IF NOT EXISTS booking_resource_open_hours_update
 BEFORE UPDATE OF booking_id, resource_id ON booking_resource
 WHEN EXISTS (
     SELECT 1
@@ -883,7 +883,7 @@ BEGIN
     SELECT RAISE(ABORT, 'resource_closed');
 END;
 
-CREATE TRIGGER bookings_open_hours_update
+CREATE TRIGGER IF NOT EXISTS bookings_open_hours_update
 BEFORE UPDATE OF booking_date, start_time, end_time ON bookings
 WHEN (
     SELECT booking_status_text
@@ -920,7 +920,7 @@ BEGIN
     SELECT RAISE(ABORT, 'resource_closed');
 END;
 
-CREATE TRIGGER booking_resource_keeps_last_resource
+CREATE TRIGGER IF NOT EXISTS booking_resource_keeps_last_resource
 BEFORE DELETE ON booking_resource
 WHEN EXISTS (SELECT 1 FROM bookings WHERE booking_id = OLD.booking_id)
  AND NOT EXISTS (
@@ -933,7 +933,7 @@ BEGIN
     SELECT RAISE(ABORT, 'booking_requires_resource');
 END;
 
-CREATE TRIGGER booking_resource_keeps_last_resource_update
+CREATE TRIGGER IF NOT EXISTS booking_resource_keeps_last_resource_update
 BEFORE UPDATE OF booking_id ON booking_resource
 WHEN NEW.booking_id <> OLD.booking_id
  AND EXISTS (SELECT 1 FROM bookings WHERE booking_id = OLD.booking_id)
@@ -947,7 +947,7 @@ BEGIN
     SELECT RAISE(ABORT, 'booking_requires_resource');
 END;
 
-CREATE TRIGGER resources_capacity_within_type_insert
+CREATE TRIGGER IF NOT EXISTS resources_capacity_within_type_insert
 BEFORE INSERT ON resources
 WHEN NEW.capacity > (
     SELECT resource_max_capacity
@@ -958,7 +958,7 @@ BEGIN
     SELECT RAISE(ABORT, 'capacity_exceeds_type_maximum');
 END;
 
-CREATE TRIGGER resources_capacity_within_type_update
+CREATE TRIGGER IF NOT EXISTS resources_capacity_within_type_update
 BEFORE UPDATE OF capacity, resource_type_id ON resources
 WHEN NEW.capacity > (
     SELECT resource_max_capacity
@@ -969,21 +969,21 @@ BEGIN
     SELECT RAISE(ABORT, 'capacity_exceeds_type_maximum');
 END;
 
-CREATE TRIGGER booking_resource_quantity_within_capacity_insert
+CREATE TRIGGER IF NOT EXISTS booking_resource_quantity_within_capacity_insert
 BEFORE INSERT ON booking_resource
 WHEN NEW.quantity > (SELECT capacity FROM resources WHERE resource_id = NEW.resource_id)
 BEGIN
     SELECT RAISE(ABORT, 'quantity_exceeds_capacity');
 END;
 
-CREATE TRIGGER booking_resource_quantity_within_capacity_update
+CREATE TRIGGER IF NOT EXISTS booking_resource_quantity_within_capacity_update
 BEFORE UPDATE OF resource_id, quantity ON booking_resource
 WHEN NEW.quantity > (SELECT capacity FROM resources WHERE resource_id = NEW.resource_id)
 BEGIN
     SELECT RAISE(ABORT, 'quantity_exceeds_capacity');
 END;
 
-CREATE TRIGGER bookings_cancelled_at_insert
+CREATE TRIGGER IF NOT EXISTS bookings_cancelled_at_insert
 AFTER INSERT ON bookings
 WHEN NEW.cancelled_at IS NULL
  AND (
@@ -995,7 +995,7 @@ BEGIN
     UPDATE bookings SET cancelled_at = datetime('now', 'localtime') WHERE booking_id = NEW.booking_id;
 END;
 
-CREATE TRIGGER bookings_cancelled_at_update
+CREATE TRIGGER IF NOT EXISTS bookings_cancelled_at_update
 AFTER UPDATE OF booking_status_id ON bookings
 WHEN NEW.cancelled_at IS NULL
  AND (
@@ -1007,7 +1007,7 @@ BEGIN
     UPDATE bookings SET cancelled_at = datetime('now', 'localtime') WHERE booking_id = NEW.booking_id;
 END;
 
-CREATE TRIGGER bookings_cancelled_at_requires_cancelled_insert
+CREATE TRIGGER IF NOT EXISTS bookings_cancelled_at_requires_cancelled_insert
 BEFORE INSERT ON bookings
 WHEN NEW.cancelled_at IS NOT NULL
  AND (
@@ -1019,7 +1019,7 @@ BEGIN
     SELECT RAISE(ABORT, 'cancelled_at_requires_cancelled');
 END;
 
-CREATE TRIGGER bookings_cancelled_at_requires_cancelled_update
+CREATE TRIGGER IF NOT EXISTS bookings_cancelled_at_requires_cancelled_update
 BEFORE UPDATE OF cancelled_at, booking_status_id ON bookings
 WHEN NEW.cancelled_at IS NOT NULL
  AND (
@@ -1031,7 +1031,7 @@ BEGIN
     SELECT RAISE(ABORT, 'cancelled_at_requires_cancelled');
 END;
 
-CREATE TRIGGER bookings_touch_updated_at
+CREATE TRIGGER IF NOT EXISTS bookings_touch_updated_at
 AFTER UPDATE OF
     user_id, booking_date, start_time, end_time, booking_status_id,
     booking_reason, approved_by, course_id, slot_id
@@ -1041,7 +1041,7 @@ BEGIN
     UPDATE bookings SET updated_at = datetime('now', 'localtime') WHERE booking_id = NEW.booking_id;
 END;
 
-CREATE TRIGGER session_slot_reschedule_attendees
+CREATE TRIGGER IF NOT EXISTS session_slot_reschedule_attendees
 AFTER UPDATE OF session_date, start_time, end_time ON session_slot
 BEGIN
     UPDATE bookings
@@ -1051,7 +1051,7 @@ BEGIN
     WHERE slot_id = NEW.slot_id;
 END;
 
-CREATE TRIGGER session_slot_resource_locked_update
+CREATE TRIGGER IF NOT EXISTS session_slot_resource_locked_update
 BEFORE UPDATE OF resource_id ON session_slot
 WHEN NEW.resource_id <> OLD.resource_id
  AND EXISTS (SELECT 1 FROM bookings WHERE slot_id = OLD.slot_id)
@@ -1059,7 +1059,7 @@ BEGIN
     SELECT RAISE(ABORT, 'slot_has_bookings');
 END;
 
-CREATE TRIGGER session_slot_capacity_not_below_attendees_update
+CREATE TRIGGER IF NOT EXISTS session_slot_capacity_not_below_attendees_update
 BEFORE UPDATE OF max_attendees ON session_slot
 WHEN NEW.max_attendees < (
     SELECT COUNT(*)
@@ -1073,7 +1073,7 @@ BEGIN
     SELECT RAISE(ABORT, 'slot_full');
 END;
 
-CREATE TRIGGER bookings_course_booking_requires_staff_insert
+CREATE TRIGGER IF NOT EXISTS bookings_course_booking_requires_staff_insert
 BEFORE INSERT ON bookings
 WHEN NEW.course_id IS NOT NULL
  AND COALESCE(
@@ -1084,7 +1084,7 @@ BEGIN
     SELECT RAISE(ABORT, 'course_booking_requires_staff');
 END;
 
-CREATE TRIGGER bookings_course_booking_requires_staff_update
+CREATE TRIGGER IF NOT EXISTS bookings_course_booking_requires_staff_update
 BEFORE UPDATE OF user_id, course_id ON bookings
 WHEN NEW.course_id IS NOT NULL
  AND COALESCE(
@@ -1095,7 +1095,7 @@ BEGIN
     SELECT RAISE(ABORT, 'course_booking_requires_staff');
 END;
 
-CREATE TRIGGER users_course_booking_requires_staff_update
+CREATE TRIGGER IF NOT EXISTS users_course_booking_requires_staff_update
 BEFORE UPDATE OF user_type ON users
 WHEN NEW.user_type <> 'Staff'
  AND EXISTS (
@@ -1108,7 +1108,7 @@ BEGIN
     SELECT RAISE(ABORT, 'user_has_course_bookings');
 END;
 
-CREATE VIEW booking_report AS
+CREATE VIEW IF NOT EXISTS booking_report AS
 SELECT
     b.booking_id,
     b.booking_date,
@@ -1133,7 +1133,7 @@ JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id
 LEFT JOIN course c ON c.course_id = b.course_id
 LEFT JOIN users bf ON bf.user_id = b.booked_for_user_id;
 
-CREATE VIEW seminar_analytics_report AS
+CREATE VIEW IF NOT EXISTS seminar_analytics_report AS
 WITH course_booking AS (
     SELECT
         b.booking_id,
@@ -1177,7 +1177,7 @@ GROUP BY
     d.department_name,
     cb.week_start;
 
-CREATE VIEW seminar_analytics_masked AS
+CREATE VIEW IF NOT EXISTS seminar_analytics_masked AS
 WITH RECURSIVE week_range AS (
     SELECT MIN(week_start) AS first_week, MAX(week_start) AS last_week
     FROM seminar_analytics_report
@@ -1210,7 +1210,7 @@ LEFT JOIN seminar_analytics_report r
     ON r.course_id = c.course_id
    AND r.week_start = week.week_start;
 
-CREATE VIEW booking_export AS
+CREATE VIEW IF NOT EXISTS booking_export AS
 SELECT
     b.booking_id,
     b.booking_date,
@@ -1228,7 +1228,7 @@ SELECT
 FROM bookings b
 JOIN booking_statuses s ON s.booking_status_id = b.booking_status_id;
 
-CREATE VIEW bookings_needing_attention AS
+CREATE VIEW IF NOT EXISTS bookings_needing_attention AS
 SELECT
     b.booking_id,
     br.resource_id,
@@ -1260,7 +1260,7 @@ JOIN resource_closure rc
 WHERE s.booking_status_text = 'Booked'
   AND b.booking_date >= date('now', 'localtime');
 
-CREATE VIEW bookings_without_resource AS
+CREATE VIEW IF NOT EXISTS bookings_without_resource AS
 SELECT b.booking_id, b.booking_date, b.start_time, b.end_time, b.booking_status_id
 FROM bookings b
 WHERE NOT EXISTS (
