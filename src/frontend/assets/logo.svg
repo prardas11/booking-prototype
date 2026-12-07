@@ -1,10 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="240" height="48" viewBox="0 0 240 48">
-  <rect x="2" y="4" width="40" height="40" rx="10" fill="#552D62"/>
-  <rect x="11" y="15" width="22" height="19" rx="3" fill="none" stroke="#ffffff" stroke-width="2.5"/>
-  <line x1="11" y1="21" x2="33" y2="21" stroke="#ffffff" stroke-width="2.5"/>
-  <line x1="16" y1="11" x2="16" y2="17" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/>
-  <line x1="28" y1="11" x2="28" y2="17" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/>
-  <path d="M16.5 27.5l3.5 3 7-6.5" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="52" y="22" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#2B2630">Learning Resource</text>
-  <text x="52" y="40" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#665E6B" letter-spacing="1.5">BOOKING</text>
+<rect x="2" y="6" width="36" height="36" rx="8" fill="#0E7C6B"/>
+<path d="M11 15h8v18h-8zM21 15h8v8h-8z" fill="#fff"/><rect x="21" y="25" width="8" height="8" fill="#C8892B"/>
+<text x="48" y="22" font-family="Inter Tight, Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="-0.2" fill="#FFFFFF">Learning Resource</text>
+<text x="48" y="39" font-family="Segoe UI, sans-serif" font-size="11" letter-spacing="2.5" fill="#7FD8C6">BOOKING</text>
 </svg>

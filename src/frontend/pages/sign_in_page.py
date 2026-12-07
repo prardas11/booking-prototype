@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 import streamlit as st
 
-from frontend.ui import APP_NAME, LOGO, Ui
+from frontend.ui import APP_NAME, LOGO_LIGHT, Ui
 from models.user import User
 from frontend.viewmodels.auth_view_model import AuthViewModel
 
@@ -110,7 +110,7 @@ class SignInPage:
             )
         with right:
             with st.container(border=True, key="auth_card"):
-                st.image(str(LOGO), width=220)
+                st.image(str(LOGO_LIGHT), width=220)
                 pending = st.session_state.get(PENDING_KEY)
                 if pending is not None:
                     SignInPage.render_code_step(api, pending, on_sign_in)

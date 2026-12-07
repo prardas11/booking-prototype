@@ -6,6 +6,7 @@ import streamlit as st
 
 from models.user import User
 from frontend.pages.analytics_page import AnalyticsPage
+from frontend.pages.assistant_page import AssistantPage
 from frontend.pages.bookings_page import BookingsPage
 from frontend.pages.booking_create_page import BookingCreatePage
 from frontend.pages.booking_manage_page import BookingManagePage
@@ -28,18 +29,28 @@ _SESSION_KEY = "user_id"
 _DB_CONNECTION = "app_db"
 _PURGE_CONFIRM_WORD = "PURGE"
 _PURGE_OPEN_KEY = "_dev_purge_open"
-_SIDEBAR_NAVIGATION = (
-    ("home", "Dashboard", ":material/space_dashboard:"),
-    ("bookings", "Bookings", ":material/event:"),
-    ("search", "Find bookings", ":material/search:"),
-    ("create", "New booking", ":material/add_circle:"),
-    ("sessions", "Sessions", ":material/groups:"),
-    ("manage", "Manage booking", ":material/edit_calendar:"),
-    ("access_requests", "Request access", ":material/lock_open:"),
-    ("analytics", "Analytics", ":material/insights:"),
-    ("reports", "Reports", ":material/description:"),
-    ("retention", "Data retention", ":material/inventory_2:"),
+# Sidebar: "New booking" is a separate primary action; the rest is grouped.
+_SIDEBAR_GROUPS = (
+    ("Overview", (
+        ("home", "Dashboard", ":material/space_dashboard:"),
+        ("assistant", "Assistant", ":material/smart_toy:"),
+    )),
+    ("Bookings", (
+        ("bookings", "My bookings", ":material/event:"),
+        ("search", "Find bookings", ":material/search:"),
+        ("sessions", "Sessions", ":material/groups:"),
+        ("manage", "Manage booking", ":material/edit_calendar:"),
+    )),
+    ("Access & insight", (
+        ("access_requests", "Request access", ":material/lock_open:"),
+        ("analytics", "Analytics", ":material/insights:"),
+        ("reports", "Reports", ":material/description:"),
+        ("retention", "Data retention", ":material/inventory_2:"),
+    )),
 )
+# Sidebar links add ?nav=1 so the next run knows to reset per-page booking state
+# (page links navigate in a single run and have no on_click).
+_NAV_PARAM = "nav"
 
 
 class App:
@@ -223,34 +234,78 @@ class App:
         return pages
 
     @staticmethod
-    def render_account_sidebar(
-        user: User, pages: dict[str, object], current: object | None = None
-    ) -> None:
-        with st.sidebar:
-            access = AuthViewModel.access_for(user)
-            for key, label, icon in _SIDEBAR_NAVIGATION:
+    def _is_current(page: object, current: object | None) -> bool:
+        if current is None:
+            return False
+        path = getattr(page, "url_path", None)
+        return page == current or (path is not None and path == getattr(current, "url_path", None))
+
+    @staticmethod
+    def _reset_after_sidebar_navigation() -> None:
+        """A sidebar link was followed: drop leftover selections, as switching pages
+        from the old sidebar buttons did."""
+        if st.query_params.get(_NAV_PARAM):
+            Ui.clear_booking_navigation_state()
+            del st.query_params[_NAV_PARAM]
+
+    @staticmethod
+    def _sidebar_link(page: object, label: str, icon: str, key: str, active: bool) -> None:
+        with st.container(key=f"{key}_on" if active else key):
+            st.page_link(
+                page, label=label, icon=icon, width="stretch", query_params={_NAV_PARAM: "1"}
+            )
+
+    @staticmethod
+    def sidebar_labels(user: User, pages: dict[str, object]) -> list[tuple[str, list]]:
+        """(group, [(key, label, icon)]) for the pages this user can open."""
+        access = AuthViewModel.access_for(user)
+        groups = []
+        for group, items in _SIDEBAR_GROUPS:
+            visible = []
+            for key, label, icon in items:
                 if key not in pages:
                     continue
                 if key == "manage" and user.role == "Manager":
                     label = "Booking details"
+                if key == "bookings" and user.role == "Manager":
+                    label = "All bookings"
                 if key == "access_requests" and access.can_review_special_resource_access:
                     label = "Review access requests"
-                active = current is not None and pages[key] == current
+                visible.append((key, label, icon))
+            if visible:
+                groups.append((group, visible))
+        return groups
+
+    @staticmethod
+    def render_account_sidebar(
+        user: User, pages: dict[str, object], current: object | None = None
+    ) -> None:
+        App._reset_after_sidebar_navigation()
+        with st.sidebar:
+            Ui.sidebar_profile(user)
+            if "create" in pages:
+                App._sidebar_link(
+                    pages["create"], "New booking", ":material/add:", "navcta",
+                    App._is_current(pages["create"], current),
+                )
+            for group, items in App.sidebar_labels(user, pages):
+                Ui.sidebar_group(group)
+                for key, label, icon in items:
+                    App._sidebar_link(
+                        pages[key], label, icon, f"nav_{key}", App._is_current(pages[key], current)
+                    )
+            # Load the table and tab components' code in the background, so the first
+            # page that shows one opens without a pause. Hidden.
+            with st.container(key="navwarm"):
+                st.dataframe({"_": []}, height=40, hide_index=True)
+                st.tabs(["·"])
+            with st.container(key="navfoot"):
+                Ui.render_time_preference()
                 if st.button(
-                    label,
-                    key=f"sidebar_{key}",
-                    icon=icon,
-                    type="primary" if active else "tertiary",
-                    width="stretch",
-                    on_click=Ui.clear_booking_navigation_state,
+                    "Log out", key="navlogout", icon=":material/logout:", width="stretch"
                 ):
-                    st.switch_page(pages[key])
-            st.divider()
-            Ui.user_card(user)
-            Ui.render_time_preference()
-            if st.button("Log out", icon=":material/logout:", width="stretch"):
-                App._log_out()
-            st.caption("Prototype · synthetic data")
+                    App._log_out()
+                st.caption("Prototype · synthetic data")
 
     @staticmethod
     def _navigation_pages(api, user: User) -> dict[str, object]:
@@ -262,6 +317,12 @@ class App:
                 icon=":material/space_dashboard:",
                 url_path="home",
                 default=True,
+            ),
+            "assistant": st.Page(
+                lambda: AssistantPage.render(api, user),
+                title="Assistant",
+                icon=":material/smart_toy:",
+                url_path="assistant",
             ),
             "bookings": st.Page(
                 lambda: BookingsPage.render(user),

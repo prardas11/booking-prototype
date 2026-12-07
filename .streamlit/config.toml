@@ -1,20 +1,29 @@
 [theme]
 base = "light"
-primaryColor = "#552D62"
-backgroundColor = "#F8F6FA"
-secondaryBackgroundColor = "#F4F0F6"
-textColor = "#2B2630"
-borderColor = "#E4DCE8"
+primaryColor = "#0E7C6B"
+backgroundColor = "#F6F4EF"
+secondaryBackgroundColor = "#EFEBE3"
+textColor = "#1B2430"
+borderColor = "#E2DDD2"
 showWidgetBorder = true
-baseRadius = "0.6rem"
-font = "sans serif"
+baseRadius = "0.45rem"
+# Fonts load once with the page (not on every rerun), so text never flickers.
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "Inter Tight:https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&display=swap"
 
 [theme.sidebar]
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F4F0F6"
+backgroundColor = "#0F1E2E"
+secondaryBackgroundColor = "#17293D"
+textColor = "#DCE3EA"
+borderColor = "#24384D"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "Inter Tight:https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&display=swap"
 
 [client]
 toolbarMode = "minimal"
+# The app draws its own sidebar (st.navigation is hidden); without this, Streamlit
+# briefly lists the files in src/frontend/pages while the first run starts.
+showSidebarNavigation = false
 
 [browser]
 gatherUsageStats = false

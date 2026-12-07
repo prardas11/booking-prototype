@@ -5,7 +5,7 @@ from collections.abc import Callable
 import streamlit as st
 
 from frontend.pages.sign_in_page import PENDING_KEY, SignInPage
-from frontend.ui import APP_NAME, LOGO, Ui
+from frontend.ui import APP_NAME, LOGO_LIGHT, Ui
 from frontend.viewmodels.auth_view_model import AuthViewModel
 from models.user import User
 
@@ -21,7 +21,7 @@ class RegistrationPage:
                 "university in a few clicks.",
             )
         with right, st.container(border=True, key="auth_card"):
-            st.image(str(LOGO), width=220)
+            st.image(str(LOGO_LIGHT), width=220)
             pending = st.session_state.get(PENDING_KEY)
             if pending is not None and pending.purpose == "verify_email":
                 SignInPage.render_code_step(api, pending, on_sign_in)

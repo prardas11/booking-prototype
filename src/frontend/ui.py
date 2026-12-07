@@ -21,6 +21,7 @@ _CREATED_SORT = "Created on"
 ASSETS = Path(__file__).resolve().parent / "assets"
 LOGO = ASSETS / "logo.svg"
 ICON = ASSETS / "icon.svg"
+LOGO_LIGHT = ASSETS / "logo-light.svg"  # dark text, for white cards
 APP_NAME = "Learning Resource Booking"
 ROLE_LABELS = {
     "Student": "Student",
@@ -30,10 +31,10 @@ ROLE_LABELS = {
 
 # Status colours: text + tinted background, always shown with the status word.
 _STATUS_STYLES = {
-    "Booked": ("#552D62", "#F1EAF4"),
-    "Attended": ("#1F7A4D", "#E4F4EA"),
-    "No-show": ("#9A5B00", "#FDF0DC"),
-    "Cancelled": ("#665E6B", "#EFECF1"),
+    "Booked": ("#0A5F52", "#E2F0EC"),
+    "Attended": ("#2F5D1E", "#E7F0DF"),
+    "No-show": ("#8A5A12", "#F8ECD6"),
+    "Cancelled": ("#5B6573", "#ECEAE5"),
 }
 
 _CSS = """
@@ -60,12 +61,6 @@ _CSS = """
 footer {visibility: hidden;}
 h1, h2, h3 {letter-spacing: -0.01em;}
 [data-testid="stSidebar"] {border-right: 1px solid #E4DCE8;}
-[data-testid="stSidebar"] [class*="st-key-sidebar_"] {margin-bottom: -0.7rem;}
-[data-testid="stSidebar"] [class*="st-key-sidebar_"] button {justify-content: flex-start;
-  padding: .45rem .8rem; min-height: 2.3rem; border-radius: 8px;}
-[data-testid="stSidebar"] [class*="st-key-sidebar_"] button[kind="tertiary"]:hover {background: #F4F0F6;}
-[data-testid="stSidebar"] [class*="st-key-sidebar_"] button > div {width: 100%; justify-content: flex-start;}
-[data-testid="stSidebar"] [class*="st-key-sidebar_"] button > div > span {gap: .55rem;}
 
 .lrb-header {display:flex; gap:1rem; align-items:center; margin-bottom: 1.5rem;
   padding: 1.25rem 1.5rem; border-radius: 16px; border: 1px solid #E4DCE8;
@@ -163,6 +158,189 @@ h1, h2, h3 {letter-spacing: -0.01em;}
 </style>
 """
 
+# "Ink & Paper" theme (navy frame, paper canvas, teal actions, amber accents) and the
+# grouped sidebar. Fonts and base colours live in .streamlit/config.toml [theme].
+_THEME_CSS = """
+<style>
+/* ---------- seamless reruns ----------
+   Streamlit dims ("stale") the old page while a click reruns the script, and fades
+   new elements in. Keep everything fully visible and still, so clicks feel instant. */
+[data-stale="true"], .stale-element, [data-stale="true"] * {opacity: 1 !important;
+  filter: none !important; transition: none !important;}
+.element-container, [data-testid="stElementContainer"], [data-testid="stVerticalBlock"] > div {
+  animation: none !important; transition: opacity 0s !important;}
+[data-testid="stStatusWidget"], [data-testid="stSkeleton"] {visibility: hidden !important;}
+
+.stApp, .stApp button, .stApp input, .stApp textarea {
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-feature-settings: "ss03", "cv05"; -webkit-font-smoothing: antialiased;}
+.stApp p, .stApp li {letter-spacing: -0.006em; line-height: 1.6;}
+[data-testid="stIconMaterial"], .lrb-msym {font-family: "Material Symbols Rounded" !important;}
+
+/* Headings: tight grotesk, semibold, negative tracking (product-site style). */
+h1, h2, h3, .lrb-title, .lrb-auth-title, .lrb-hero h1, .lrb-kpi-value, .lrb-tile-title,
+.lrb-section, .lrbx-name {font-family: "Inter Tight", "Inter", "Segoe UI", sans-serif !important;
+  font-weight: 650 !important; letter-spacing: -0.015em;}
+.lrb-title {font-size: 2.1rem !important; line-height: 1.15 !important;}
+.lrb-hero h1 {font-size: 2.2rem !important; line-height: 1.15 !important;}
+.lrb-auth-title {font-size: 1.9rem !important;}
+.lrb-kpi-value {font-size: 2rem !important; line-height: 1.1 !important; font-weight: 700 !important;
+  font-variant-numeric: tabular-nums;}
+.lrb-tile-title {font-size: 1.1rem !important;}
+.lrb-section {font-size: 1.15rem !important; margin-top: 1.4rem !important;}
+.lrbx-name {font-size: 1rem !important; line-height: 1.2 !important;}
+
+/* Labels: small, medium-tracked capitals. */
+.lrb-eyebrow, .lrb-kpi-label, [data-testid="stMetricLabel"] p, .lrb-chip {
+  font-family: "Inter", sans-serif; font-weight: 600; letter-spacing: .08em !important;
+  font-size: .7rem !important; text-transform: uppercase;}
+.stApp label p {font-weight: 600; letter-spacing: .01em;}
+code, .lrb-code-value {font-family: "JetBrains Mono", ui-monospace, Consolas, monospace !important;}
+
+/* ---------- canvas & layout ---------- */
+.stApp {background:
+  radial-gradient(1200px 400px at 100% -10%, rgba(14,124,107,.06), transparent 60%),
+  #F6F4EF;}
+.block-container {max-width: 1180px; padding-top: 4.25rem;}
+[data-testid="stHeader"] {background: rgba(246,244,239,.85); backdrop-filter: blur(8px);
+  border-bottom: 1px solid #E2DDD2;}
+
+/* Cards: flat paper sheets with a hairline edge, no purple glow. */
+.stMainBlockContainer [data-testid="stVerticalBlock"][overflow="visible"] {background: #FFFFFF;
+  border-radius: 10px; box-shadow: 0 1px 0 rgba(15,30,46,.04);}
+[data-testid="stVerticalBlockBorderWrapper"] {border-color: #E2DDD2 !important;}
+
+/* ---------- sidebar: ink rail ---------- */
+[data-testid="stSidebar"] {border-right: none; box-shadow: 4px 0 24px rgba(15,30,46,.12);}
+[data-testid="stSidebar"] hr {border-color: #24384D;}
+[data-testid="stSidebar"] .stCaption, [data-testid="stSidebar"] small {color: #8696A7 !important;}
+.lrb-user {background: #17293D; border-color: #24384D;}
+.lrb-user-name {color: #fff;}
+.lrb-user-meta {color: #93A3B4;}
+.lrb-avatar {background: #C8892B; color: #0F1E2E;}
+
+/* ---------- page header: editorial, no boxed gradient ---------- */
+.lrb-header {background: transparent; border: none; box-shadow: none; padding: .25rem 0 1.1rem;
+  border-bottom: 1px solid #E2DDD2; border-radius: 0; margin-bottom: 1.6rem;}
+.lrb-header-icon {flex-basis: 46px; height: 46px; border-radius: 10px; background: #0F1E2E;
+  color: #7FD8C6; box-shadow: none;}
+.lrb-eyebrow {color: #0E7C6B; letter-spacing: .14em;}
+.lrb-title {color: #0F1E2E; font-size: 2.05rem;}
+.lrb-subtitle {color: #5B6573;}
+
+/* ---------- hero bands ---------- */
+.lrb-hero {background-color: #0F1E2E;
+  background-image:
+    linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px),
+    linear-gradient(120deg, #0F1E2E 0%, #17293D 70%, #12403A 100%);
+  background-size: 28px 28px, 28px 28px, 100% 100%;
+  border-radius: 12px; box-shadow: 0 18px 40px rgba(15,30,46,.18);
+  border-top: 3px solid #C8892B;}
+.lrb-hero p {color: rgba(226,233,240,.85);}
+.lrb-chip {background: rgba(200,137,43,.16); border-color: rgba(200,137,43,.5); color: #F2CE92;
+  letter-spacing: .04em;}
+.lrb-feature-icon {background: rgba(63,191,168,.14); border-color: rgba(63,191,168,.3); color: #7FD8C6;}
+.lrb-trust {border-top-color: rgba(255,255,255,.12);}
+
+/* ---------- tiles, KPIs, metrics ---------- */
+.lrb-tile-icon {background: #E2F0EC; color: #0A5F52; border-radius: 8px;}
+.lrb-tile.primary .lrb-tile-icon {background: #0F1E2E; color: #7FD8C6;}
+.lrb-tile-title {color: #0F1E2E;}
+.lrb-tile-text, .lrb-kpi-hint, .lrb-kpi-label {color: #5B6573;}
+.lrb-kpi {border-color: #E2DDD2; border-radius: 10px; border-top: 3px solid #0E7C6B;
+  box-shadow: none;}
+.lrb-kpi:nth-child(2) {border-top-color: #C8892B;}
+.lrb-kpi:nth-child(3) {border-top-color: #0F1E2E;}
+.lrb-kpi-value {color: #0F1E2E; font-size: 1.9rem;}
+[data-testid="stMetric"] {background: #FFFFFF; border: 1px solid #E2DDD2; border-radius: 10px;
+  border-left: 3px solid #0E7C6B;}
+[data-testid="stMetricLabel"] p {color: #5B6573;}
+[data-testid="stMetricValue"] {color: #0F1E2E; font-family: "Inter Tight", "Inter", sans-serif; font-weight: 700;}
+
+/* ---------- tabs, dates, codes, sections ---------- */
+.stMainBlockContainer [data-baseweb="tab-list"] {border-bottom-color: #E2DDD2;}
+.stMainBlockContainer [data-baseweb="tab"][aria-selected="true"] {background: transparent;
+  color: #0A5F52;}
+.stMainBlockContainer [data-baseweb="tab-highlight"] {background-color: #0E7C6B;}
+.lrb-date {background: #0F1E2E; color: #fff; border-radius: 8px;}
+.lrb-date .m {color: #F2CE92;}
+.lrb-code {background: #0F1E2E; border-left: 4px solid #C8892B; border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(15,30,46,.18);}
+.lrb-section {color: #0F1E2E; padding-left: .7rem; border-left: 3px solid #C8892B;}
+
+/* ---------- auth ---------- */
+.st-key-auth_card {border-radius: 12px !important;
+  box-shadow: 0 20px 44px rgba(15,30,46,.10), 0 2px 6px rgba(15,30,46,.05);}
+.lrb-auth-title {color: #0F1E2E;}
+
+/* ---------- buttons & inputs ---------- */
+.stMainBlockContainer button[kind="primary"], [data-testid="stFormSubmitButton"] button[kind="primaryFormSubmit"] {
+  background: #0E7C6B; border-color: #0E7C6B; font-weight: 600;}
+.stMainBlockContainer button[kind="primary"]:hover {background: #0A5F52; border-color: #0A5F52;}
+.stMainBlockContainer button[kind="secondary"] {background: #FFFFFF;}
+[data-baseweb="input"]:focus-within, [data-baseweb="select"] > div:focus-within {
+  box-shadow: 0 0 0 3px rgba(14,124,107,.15);}
+
+/* ---------- tables & chat ---------- */
+.stMainBlockContainer table thead th {background: #EFEBE3; color: #0F1E2E; font-weight: 600;}
+[data-testid="stChatMessage"] {background: #FFFFFF; border: 1px solid #E2DDD2; border-radius: 10px;}
+[data-testid="stChatMessageAvatarAssistant"] {background: #0F1E2E; color: #7FD8C6;}
+[data-testid="stChatMessageAvatarUser"] {background: #C8892B; color: #0F1E2E;}
+
+/* ---------- grouped sidebar ---------- */
+[data-testid="stSidebarUserContent"] {padding-top: .5rem;}
+.lrbx-profile {display:flex; align-items:center; gap:.75rem; padding:.85rem .9rem;
+  border-radius:12px; background:linear-gradient(135deg,#17293D 0%,#12403A 140%);
+  border:1px solid #24384D; margin-bottom:.9rem;}
+.lrbx-avatar {flex:0 0 42px; height:42px; border-radius:11px; background:#C8892B; color:#0F1E2E;
+  display:flex; align-items:center; justify-content:center; font-weight:800; font-size:1rem;
+  font-family:"Inter Tight", "Inter", sans-serif; font-size:.95rem; font-weight:700;}
+.lrbx-name {color:#fff; font-weight:600; font-size:.95rem; line-height:1.2;}
+.lrbx-role {display:inline-block; margin-top:.3rem; font-size:.66rem; font-weight:700;
+  letter-spacing:.08em; text-transform:uppercase; color:#7FD8C6; background:rgba(63,191,168,.14);
+  border:1px solid rgba(63,191,168,.3); border-radius:999px; padding:.05rem .5rem;}
+.lrbx-meta {color:#8696A7; font-size:.72rem; margin-top:.25rem;}
+.lrbx-group {font-size:.66rem; font-weight:700; letter-spacing:.16em; text-transform:uppercase;
+  color:#6F8193; margin:1.05rem 0 .35rem .35rem; display:flex; align-items:center; gap:.5rem;}
+.lrbx-group::after {content:""; flex:1; height:1px; background:#24384D;}
+
+/* primary action */
+[class*="st-key-navcta"] a {background:#0E7C6B !important; justify-content:center !important;
+  min-height:2.7rem; border-radius:10px !important; box-shadow:0 6px 16px rgba(14,124,107,.35);
+  transition: background .12s ease;}
+[class*="st-key-navcta"] a:hover {background:#11937F !important;}
+[class*="st-key-navcta"] a *, [class*="st-key-navcta"] a p {color:#fff !important; font-weight:600 !important;}
+.st-key-navcta_on a {outline:2px solid #F2CE92; outline-offset:1px;}
+
+/* group links (page links: one script run per click) */
+[data-testid="stSidebar"] [class*="st-key-nav_"] {margin-bottom:-0.95rem;}
+[data-testid="stSidebar"] [class*="st-key-nav_"] a {padding:.45rem .7rem; min-height:2.2rem;
+  border-radius:8px; background:transparent; gap:.65rem; transition: background .12s ease;}
+[data-testid="stSidebar"] [class*="st-key-nav_"] a p, [data-testid="stSidebar"] [class*="st-key-nav_"] a span
+  {color:#C5CFD9; font-weight:500;}
+[data-testid="stSidebar"] [class*="st-key-nav_"] a:hover {background:#17293D;}
+[data-testid="stSidebar"] [class*="st-key-nav_"] a:hover p {color:#fff;}
+[data-testid="stSidebar"] [class*="_on"][class*="st-key-nav_"] a {background:#F6F4EF !important;
+  box-shadow:0 2px 0 #C8892B;}
+[data-testid="stSidebar"] [class*="_on"][class*="st-key-nav_"] a p {color:#0F1E2E !important;
+  font-weight:650 !important;}
+[data-testid="stSidebar"] [class*="_on"][class*="st-key-nav_"] a [data-testid="stIconMaterial"]
+  {color:#0E7C6B !important;}
+
+.st-key-navwarm {position:absolute !important; width:1px !important; height:1px !important;
+  overflow:hidden !important; opacity:0 !important; pointer-events:none; margin:0 !important;}
+
+/* footer */
+.st-key-navfoot {margin-top:1.2rem; padding-top:.9rem; border-top:1px solid #24384D;}
+.st-key-navfoot [data-testid="stSelectbox"] label {display:none;}
+.st-key-navlogout button {background:transparent !important; border:1px solid #24384D !important;
+  color:#C5CFD9 !important;}
+.st-key-navlogout button:hover {border-color:#C8892B !important; color:#F2CE92 !important;}
+.lrbx-note {color:#6F8193; font-size:.7rem; text-align:center; margin-top:.6rem;}
+</style>
+"""
+
 def _svg(body: str, size: int = 18, color: str = "#fff", stroke: float = 2) -> str:
     """A line icon as an <i> element painted with a data-URI SVG (st.html strips inline SVG)."""
     svg = (
@@ -205,7 +383,7 @@ _TRUST_POINTS = ("Role-based access", "Privacy-safe reporting", "Live availabili
 class Ui:
     @staticmethod
     def inject_styles() -> None:
-        st.html(_CSS)
+        st.html(_CSS + _THEME_CSS)
 
     @staticmethod
     def hide_sidebar() -> None:
@@ -298,6 +476,22 @@ class Ui:
     @staticmethod
     def initials(name: str) -> str:
         return "".join(part[0] for part in name.split()[:2]).upper() or "?"
+
+    @staticmethod
+    def sidebar_profile(user) -> None:
+        """Profile card at the top of the sidebar: initials, name, ID, role tag."""
+        st.html(
+            '<div class="lrbx-profile">'
+            f'<div class="lrbx-avatar">{escape(Ui.initials(user.display_name))}</div>'
+            f'<div><div class="lrbx-name">{escape(user.display_name)}</div>'
+            f'<div class="lrbx-meta">{escape(user.institutional_id)} · {escape(user.department)}</div>'
+            f'<span class="lrbx-role">{escape(ROLE_LABELS.get(user.role, user.role))}</span>'
+            "</div></div>"
+        )
+
+    @staticmethod
+    def sidebar_group(title: str) -> None:
+        st.html(f'<div class="lrbx-group">{escape(title)}</div>')
 
     @staticmethod
     def user_card(user) -> None:
