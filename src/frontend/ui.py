@@ -208,6 +208,14 @@ class Ui:
         st.html(_CSS)
 
     @staticmethod
+    def hide_sidebar() -> None:
+        """Remove the sidebar and its open/close control (signed-out pages)."""
+        st.html(
+            "<style>[data-testid='stSidebar'], [data-testid='stSidebarCollapsedControl'],"
+            " [data-testid='stExpandSidebarButton'] {display: none !important;}</style>"
+        )
+
+    @staticmethod
     def hero(title: str, text: str, chip: str = "") -> None:
         st.html(
             '<div class="lrb-hero">'

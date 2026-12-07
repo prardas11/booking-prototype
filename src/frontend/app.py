@@ -357,6 +357,10 @@ class App:
                     pages = App._public_navigation_pages(api)
                     st.session_state["_public_pages"] = pages
                     navigation = st.navigation(list(pages.values()), position="hidden")
+                    if not App.is_dev():
+                        # Signed out, the sidebar is empty; without this it stays open
+                        # after logging out (its expanded state carries over).
+                        Ui.hide_sidebar()
                     App.render_dev_tools(conn)
                     navigation.run()
                     return
