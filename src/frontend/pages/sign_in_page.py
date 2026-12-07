@@ -99,8 +99,9 @@ class SignInPage:
         pages: dict[str, object],
         on_sign_in: Callable[[User], None],
     ) -> None:
-        st.html('<div style="height: 1.5rem"></div>')
-        left, right = st.columns([1.15, 1], gap="large", vertical_alignment="center")
+        # Top-aligned: centring re-centres the product panel whenever the form column
+        # grows (e.g. opening Demo accounts), which made the panel slide down the page.
+        left, right = st.columns([1.15, 1], gap="large", vertical_alignment="top")
         with left:
             Ui.product_panel(
                 APP_NAME,

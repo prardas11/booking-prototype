@@ -13,8 +13,7 @@ from models.user import User
 class RegistrationPage:
     @staticmethod
     def render(api, pages: dict[str, object], on_sign_in: Callable[[User], None]) -> None:
-        st.html('<div style="height: 1.5rem"></div>')
-        left, right = st.columns([1.15, 1], gap="large", vertical_alignment="center")
+        left, right = st.columns([1.15, 1], gap="large", vertical_alignment="top")
         with left:
             Ui.product_panel(
                 APP_NAME,

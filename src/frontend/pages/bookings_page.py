@@ -54,12 +54,14 @@ class BookingsPage:
             )
         )
 
-        columns = st.columns(len(actions))
-        for column, (key, title, description, icon) in zip(columns, actions):
-            with column:
-                with st.container(border=True):
-                    st.markdown(f"### {icon} {title}")
-                    st.caption(description)
+        # Three cards per row: five side by side squeezed titles and buttons onto 2–3 lines.
+        per_row = 3
+        for start in range(0, len(actions), per_row):
+            row = actions[start : start + per_row]
+            columns = st.columns(per_row, gap="medium")
+            for column, (key, title, description, icon) in zip(columns, row):
+                with column, st.container(border=True, height="stretch"):
+                    Ui.action_tile(title, description, icon, primary=key == "create")
                     if st.button(
                         f"Open {title}",
                         key=f"bookings_open_{key}",

@@ -38,7 +38,24 @@ _STATUS_STYLES = {
 
 _CSS = """
 <style>
-.block-container {padding-top: 2.2rem; padding-bottom: 3rem; max-width: 1240px;}
+/* Top padding clears the fixed app header (60px). Locally it is empty and transparent,
+   but on Streamlit Community Cloud it carries Fork / GitHub and covers anything above it. */
+.block-container {padding-top: 4.75rem; padding-bottom: 3rem; max-width: 1240px;}
+[data-testid="stHeader"] {background: rgba(248, 246, 250, .92); backdrop-filter: blur(6px);}
+
+/* Bordered containers read as raised white cards rather than flat outlines. */
+.stMainBlockContainer [data-testid="stVerticalBlock"][overflow="visible"] {background: #fff;
+  border-radius: 14px; box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 4px 14px rgba(59,31,69,.05);}
+[data-testid="stMetric"] {background: #FAF8FB; border: 1px solid #EEE7F1; border-radius: 12px;
+  padding: .8rem 1rem;}
+[data-testid="stMetricLabel"] p {font-size: .78rem; font-weight: 600; color: #665E6B;
+  text-transform: uppercase; letter-spacing: .04em;}
+[data-testid="stMetricValue"] {font-weight: 700; color: #2B2630;}
+.stMainBlockContainer [data-baseweb="tab-list"] {gap: .35rem; border-bottom: 1px solid #E4DCE8;}
+.stMainBlockContainer [data-baseweb="tab"] {padding: .5rem .9rem; border-radius: 8px 8px 0 0;
+  font-weight: 600;}
+.stMainBlockContainer [data-baseweb="tab"][aria-selected="true"] {background: #F1EAF4;}
+[data-testid="stAlert"] > div {border-radius: 12px;}
 [data-testid="stDecoration"] {display: none;}
 footer {visibility: hidden;}
 h1, h2, h3 {letter-spacing: -0.01em;}
@@ -50,7 +67,25 @@ h1, h2, h3 {letter-spacing: -0.01em;}
 [data-testid="stSidebar"] [class*="st-key-sidebar_"] button > div {width: 100%; justify-content: flex-start;}
 [data-testid="stSidebar"] [class*="st-key-sidebar_"] button > div > span {gap: .55rem;}
 
-.lrb-header {margin-bottom: 1.25rem; padding-bottom: 1rem; border-bottom: 1px solid #E4DCE8;}
+.lrb-header {display:flex; gap:1rem; align-items:center; margin-bottom: 1.5rem;
+  padding: 1.25rem 1.5rem; border-radius: 16px; border: 1px solid #E4DCE8;
+  background: linear-gradient(120deg, #FFFFFF 0%, #FFFFFF 55%, #F1EAF4 100%);
+  box-shadow: 0 1px 2px rgba(16,24,40,.04);}
+.lrb-header-icon {flex: 0 0 52px; height: 52px; border-radius: 14px; display:flex;
+  align-items:center; justify-content:center; color:#fff;
+  background: linear-gradient(135deg, #3B1F45 0%, #552D62 60%, #6E3D7E 100%);
+  box-shadow: 0 6px 16px rgba(85,45,98,.25);}
+.lrb-msym {font-family: "Material Symbols Rounded"; font-weight: normal; font-style: normal;
+  line-height: 1; letter-spacing: normal; text-transform: none; white-space: nowrap;
+  font-feature-settings: "liga"; -webkit-font-smoothing: antialiased; font-size: 28px;}
+
+.lrb-tile {display:flex; flex-direction:column; gap:.55rem; padding:.25rem .1rem .35rem;}
+.lrb-tile-icon {width:44px; height:44px; border-radius:12px; display:flex; align-items:center;
+  justify-content:center; background:#F1EAF4; color:#552D62;}
+.lrb-tile-icon .lrb-msym {font-size: 24px;}
+.lrb-tile.primary .lrb-tile-icon {background: linear-gradient(135deg, #3B1F45, #6E3D7E); color:#fff;}
+.lrb-tile-title {font-size:1.12rem; font-weight:700; color:#2B2630; line-height:1.25;}
+.lrb-tile-text {font-size:.9rem; color:#665E6B; line-height:1.45; min-height: 2.6rem;}
 .lrb-eyebrow {font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
   color: #552D62; margin-bottom: .25rem;}
 .lrb-title {font-size: 1.85rem; font-weight: 700; color: #2B2630; line-height: 1.2; margin: 0;}
@@ -431,13 +466,39 @@ class Ui:
 
     @staticmethod
     def page_header(title: str, description: str, *, icon: str = "", eyebrow: str = "") -> None:
-        """Page title block. ``icon`` is kept for callers; the header itself is text-only."""
+        """Page title card, with the page's Material icon in a branded tile."""
+        symbol = Ui.material_symbol(icon)
         st.html(
             '<div class="lrb-header">'
+            + (
+                f'<div class="lrb-header-icon"><span class="lrb-msym" aria-hidden="true">'
+                f"{escape(symbol)}</span></div>"
+                if symbol
+                else ""
+            )
+            + "<div>"
             + (f'<div class="lrb-eyebrow">{escape(eyebrow)}</div>' if eyebrow else "")
             + f'<div class="lrb-title">{escape(title)}</div>'
             + (f'<div class="lrb-subtitle">{escape(description)}</div>' if description else "")
-            + "</div>"
+            + "</div></div>"
+        )
+
+    @staticmethod
+    def material_symbol(icon: str) -> str:
+        """``":material/search:"`` -> ``"search"`` (the ligature name); anything else -> ``""``."""
+        match = re.fullmatch(r":material/([a-z0-9_]+):", icon or "")
+        return match.group(1) if match else ""
+
+    @staticmethod
+    def action_tile(title: str, description: str, icon: str, *, primary: bool = False) -> None:
+        """Icon, title and description for a navigation card (the button goes underneath)."""
+        symbol = Ui.material_symbol(icon)
+        st.html(
+            f'<div class="lrb-tile{" primary" if primary else ""}">'
+            f'<div class="lrb-tile-icon"><span class="lrb-msym" aria-hidden="true">'
+            f"{escape(symbol)}</span></div>"
+            f'<div class="lrb-tile-title">{escape(title)}</div>'
+            f'<div class="lrb-tile-text">{escape(description)}</div></div>'
         )
 
     @staticmethod
