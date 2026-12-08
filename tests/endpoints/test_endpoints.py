@@ -139,3 +139,26 @@ def test_session_slots_through_endpoints(api, app_db, users, future_weekday):
     assert [s.slot_id for s in api.upcoming_session_slots()] == [slot_id, later]
     assert api.session_slot(slot_id).seats_left == 1
     assert [s.slot_id for s in api.session_slots(end_date=future_weekday)] == [slot_id]
+
+
+def test_unavailable_resource_alerts_through_endpoints(api, app_db, users, future_weekday):
+    from conftest import add_resource
+
+    add_resource(app_db, 3, "Study Room 2", "Study Room", 6)
+    booking = api.create_booking(users["student"], booking_input(future_weekday))
+
+    assert api.access_for(users["staff"]).can_manage_availability
+    assert not api.access_for(users["student"]).can_manage_availability
+    assert api.close_resource_for_day(users["staff"], 1, future_weekday, "Maintenance") == 1
+    [alert] = api.booking_alerts(users["student"])
+    assert len(api.all_booking_alerts(users["staff"])) == 1
+    assert [item.kind for item in api.resource_unavailability(users["staff"])] == ["closed_date"]
+
+    moved = api.switch_booking_resource(users["student"], booking.booking_id, alert.suggestions[0])
+
+    assert moved.resource_name == "Study Room 2"
+    assert api.booking_alerts(users["student"]) == []
+    api.reopen_resource_day(users["staff"], 1, future_weekday)
+    assert api.take_resource_out_of_service(users["staff"], 2) == 0
+    api.return_resource_to_service(users["staff"], 2)
+    assert api.resource_unavailability(users["staff"]) == []

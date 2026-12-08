@@ -25,9 +25,11 @@ from features.bookings.slot_calendar import SlotCalendar
 from features.retention.retention_service import RetentionService
 from features.setup.setup_service import SetupService
 from features.suggestions.availability_finder import AvailabilityFinder
+from features.suggestions.disruption_service import DisruptionService
 from features.suggestions.suggestion_service import SuggestionService
 from models.analytics_report import AnalyticsReport
 from models.booking import Booking
+from models.booking_alert import BookingAlert, ResourceSuggestion, UnavailableResource
 from models.booking_requests import BookingFilters, BookingInput, BookingUpdate
 from models.date_range import DateRange
 from models.resource import Resource
@@ -53,6 +55,7 @@ class AuthAccess:
     can_view_retention: bool
     can_request_special_resource_access: bool
     can_review_special_resource_access: bool
+    can_manage_availability: bool
 
 
 @dataclass(frozen=True)
@@ -90,6 +93,7 @@ class Endpoints:
         self._availability = AvailabilityFinder(self._connection)
         self._analytics = AnalyticsService(self._connection)
         self._retention = RetentionService(self._connection)
+        self._disruption = DisruptionService(self._connection)
 
     def __enter__(self) -> "Endpoints":
         return self
@@ -194,6 +198,7 @@ class Endpoints:
             can_export=PermissionPolicy.can_export(user),
             can_record_attendance=PermissionPolicy.can_record_attendance(user),
             can_view_retention=PermissionPolicy.can_view_retention(user),
+            can_manage_availability=PermissionPolicy.can_manage_availability(user),
             can_request_special_resource_access=(
                 PermissionPolicy.can_request_special_resource_access(user)
             ),
@@ -326,6 +331,41 @@ class Endpoints:
     @staticmethod
     def available_end_times(start: str, busy: list[tuple[str, str]]) -> list[str]:
         return AvailabilityFinder.free_end_times(start, busy)
+
+    # ------------------------------------- unavailable resources (T2-05)
+
+    def booking_alerts(self, user: User) -> list[BookingAlert]:
+        """The user's own upcoming bookings whose resource is now unavailable."""
+        return self._disruption.my_alerts(user)
+
+    def all_booking_alerts(self, user: User) -> list[BookingAlert]:
+        return self._disruption.all_alerts(user)
+
+    def switch_booking_resource(
+        self, user: User, booking_id: int, suggestion: ResourceSuggestion
+    ) -> Booking:
+        return self._disruption.switch_resource(user, booking_id, suggestion)
+
+    def close_resource_for_day(
+        self, user: User, resource_id: int, day: date, reason: str | None
+    ) -> int:
+        return self._disruption.close_for_day(user, resource_id, day, reason)
+
+    def take_resource_out_of_service(self, user: User, resource_id: int) -> int:
+        return self._disruption.take_out_of_service(user, resource_id)
+
+    def reopen_resource_day(self, user: User, resource_id: int, day: date) -> None:
+        self._disruption.reopen_day(user, resource_id, day)
+
+    def return_resource_to_service(self, user: User, resource_id: int) -> None:
+        self._disruption.return_to_service(user, resource_id)
+
+    def resource_unavailability(self, user: User) -> list[UnavailableResource]:
+        return self._disruption.unavailability(user)
+
+    def closure_reason(self, resource_id: int, day: date) -> str | None:
+        """None if the resource is open that date; else the closure reason ("" if none)."""
+        return self._disruption.closure_reason(resource_id, day)
 
     # ---------------------------------------------------------- calendar
 

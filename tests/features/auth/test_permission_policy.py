@@ -83,3 +83,8 @@ def test_reason_rules():
 def test_slot_times_cover_opening_hours():
     times = SlotCalendar.slot_times()
     assert times[0] == "08:00" and times[-1] == "20:00" and len(times) == 25
+
+
+@pytest.mark.parametrize("role, allowed", [("student", False), ("staff", True), ("manager", False)])
+def test_only_staff_manage_resource_availability(users, role, allowed):
+    assert PermissionPolicy.can_manage_availability(users[role]) is allowed

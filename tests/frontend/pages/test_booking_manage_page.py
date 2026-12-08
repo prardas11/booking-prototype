@@ -411,3 +411,34 @@ def test_staff_history_cards_record_attendance_and_offer_delete(
         assert past.status == "Attended"
     finally:
         connection.close()
+
+
+def test_moving_a_booking_to_a_closed_day_says_why(app_db, users, future_weekday, tmp_path):
+    from conftest import close_resource
+
+    booking = _booking(app_db, users, future_weekday)
+    closed_day = future_weekday + timedelta(days=7)
+    close_resource(app_db, 1, closed_day, "Maintenance")
+    db_path = tmp_path / "edit-closed.db"
+    with sqlite3.connect(db_path) as disk_connection:
+        app_db.backup(disk_connection)
+    setup_code = f"""
+import streamlit as st
+if "selected_booking_id" not in st.session_state:
+    st.session_state["selected_booking_id"] = {booking.booking_id}
+    st.session_state["selected_booking_mode"] = "modify"
+"""
+    app = authenticated_page_app(
+        db_path, "booking_manage_page", "BookingManagePage", "STU000001", setup_code
+    ).run()
+    app.date_input[0].set_value(closed_day)
+    next(button for button in app.button if button.label == "Save changes").click().run()
+
+    assert not app.exception, [error.value for error in app.exception]
+    assert any("is closed on" in e.value and "(Maintenance)" in e.value for e in app.error)
+    connection = Database(db_path).connect()
+    try:
+        unchanged = SuggestionService(connection).get_booking(users["student"], booking.booking_id)
+        assert unchanged.booking_date == future_weekday.isoformat()
+    finally:
+        connection.close()
