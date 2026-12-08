@@ -163,11 +163,6 @@ class SignInPage:
     def _render_mock_login(api, on_sign_in: Callable[[User], None]) -> None:
         """Demo accounts (as before) plus mock login with any registry ID. No password."""
         with st.expander("Demo accounts", icon=":material/science:"):
-            st.info(
-                "Demo accounts are synthetic seeded accounts, not real Warwick "
-                "directory accounts. They do not use passwords.",
-                icon=":material/info:",
-            )
             demo_users = AuthViewModel(api).demo_accounts()
             role = st.radio(
                 "Choose a demo role",

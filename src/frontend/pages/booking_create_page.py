@@ -75,7 +75,7 @@ class BookingCreatePage:
         view_model = BookingViewModel(api)
         slots = view_model.upcoming_session_slots()
         if not slots:
-            st.info("There are no upcoming timetabled sessions to book.", icon=":material/info:")
+            Ui.note("There are no upcoming timetabled sessions to book.", icon=":material/info:")
             return
         by_id = {slot.slot_id: slot for slot in slots}
         with st.container(border=True):
@@ -109,7 +109,7 @@ class BookingCreatePage:
                 "Places", f"{slot.seats_left} left of {slot.max_attendees}", disabled=True
             )
             if slot.is_full:
-                st.warning(
+                Ui.note(
                     "This session is full. Choose another date or time; a place may free "
                     "up if someone cancels.",
                     icon=":material/event_busy:",
@@ -201,7 +201,7 @@ class BookingCreatePage:
             )
             return
 
-        st.warning(
+        Ui.note(
             f"**{resource_name} has booked times on {Ui.format_date(day)}.**",
             icon=":material/event_busy:",
         )
@@ -252,7 +252,7 @@ class BookingCreatePage:
 
         if user.role == "Student":
             for start, end in BookingCreatePage._unowned_intervals(busy, owned_intervals):
-                st.info(f"Booked by another user · {Ui.format_time(start)}–{Ui.format_time(end)}")
+                Ui.note(f"Booked by another user · {Ui.format_time(start)}–{Ui.format_time(end)}")
 
     @staticmethod
     def _render_summary(resource, booking_date: date, busy, start=None, end=None) -> None:
@@ -316,7 +316,7 @@ class BookingCreatePage:
                 "Submit an access request for review by Staff or a Learning Resources Manager."
             )
             if pending:
-                st.info(
+                Ui.note(
                     f"Your request for {department_option.department_name} is pending review.",
                     icon=":material/hourglass_top:",
                 )

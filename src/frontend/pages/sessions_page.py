@@ -38,10 +38,10 @@ class SessionsPage:
         if user.role == "Student":
             st.caption("Other attendees are private, so you can see your own place only.")
             if not places:
-                st.info("You don't have a place in this session.", icon=":material/info:")
+                Ui.note("You don't have a place in this session.", icon=":material/info:")
                 return
         elif not places:
-            st.info("Nobody has booked this session yet.", icon=":material/info:")
+            Ui.note("Nobody has booked this session yet.", icon=":material/info:")
             return
         st.dataframe(
             pd.DataFrame(
@@ -82,7 +82,7 @@ class SessionsPage:
                 if slot.slot_id not in upcoming_ids
             ][::-1]  # most recent first
         if not slots:
-            st.info("There are no sessions to show.", icon=":material/info:")
+            Ui.note("There are no sessions to show.", icon=":material/info:")
             return
 
         by_id = {slot.slot_id: slot for slot in slots}

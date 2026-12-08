@@ -37,7 +37,7 @@ def _prepare(app_db, users, tmp_path, monkeypatch):
 
 def _text(app):
     return " ".join(
-        [*(e.value for e in app.markdown), *(e.value for e in app.error), *(e.value for e in app.info)]
+        [*(e.value for e in app.markdown), *(e.value for e in app.error), *(e.value for e in app.caption)]
     )
 
 
@@ -51,7 +51,7 @@ def test_manager_sees_counts_but_no_buttons_or_people(app_db, users, tmp_path, m
 
     assert not app.exception
     assert len(app.button) == 0
-    assert "read-only" in _text(app)
+    assert "retention_service" not in _text(app)  # no admin command note on the page
     for name in ("STU000001", "Synthetic Student 001"):
         assert name not in _text(app)
 

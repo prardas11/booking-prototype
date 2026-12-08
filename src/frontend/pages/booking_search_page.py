@@ -50,7 +50,7 @@ class BookingSearchPage:
     @staticmethod
     def _render_bookings(bookings: list[Booking], user: User) -> None:
         if not bookings:
-            st.info("No bookings match these filters.", icon=":material/search_off:")
+            Ui.note("No bookings match these filters.", icon=":material/search_off:")
             return
         head, hint = st.columns([1, 2], vertical_alignment="bottom")
         head.markdown(f"**{len(bookings):,} booking{'s' if len(bookings) != 1 else ''}**")
@@ -85,7 +85,7 @@ class BookingSearchPage:
             icon=":material/search:",
         )
         if user.role == "Student":
-            st.info("Your results are limited to your own bookings.", icon=":material/lock:")
+            Ui.note("Your results are limited to your own bookings.", icon=":material/lock:")
 
         access = AuthViewModel.access_for(user)
         resources = BookingViewModel(api).resources()
@@ -127,7 +127,7 @@ class BookingSearchPage:
         )
         results = BookingViewModel(api).search_bookings(user, filters)
         if not results:
-            st.info("No bookings match these filters.")
+            Ui.note("No bookings match these filters.")
             return
 
         if len(results) > _RESULT_LIMIT:

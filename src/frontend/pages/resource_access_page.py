@@ -72,7 +72,7 @@ class ResourceAccessPage:
                             )
                             st.rerun()
         else:
-            st.info(
+            Ui.note(
                 "You currently have access to all special-resource departments.",
                 icon=":material/check_circle:",
             )
@@ -105,7 +105,7 @@ class ResourceAccessPage:
         Ui.show_flash()
         requests = ResourceAccessViewModel(api).pending_requests(user)
         if not requests:
-            st.info("There are no pending special-resource access requests.", icon=":material/inbox:")
+            Ui.note("There are no pending special-resource access requests.", icon=":material/inbox:")
             return
 
         for request in requests:

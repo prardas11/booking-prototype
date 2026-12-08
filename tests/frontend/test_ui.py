@@ -182,7 +182,8 @@ def test_period_picker_handles_custom_and_incomplete_ranges(monkeypatch):
 
     date_input.return_value = start
     assert Ui.period_picker(api, "analytics") is None
-    info.assert_called_once()
+    assert caption.call_args.args == ("Choose both a start and an end date.",)
+    info.assert_not_called()
 
 
 def test_navigation_helpers_store_state_and_render_headers(monkeypatch):

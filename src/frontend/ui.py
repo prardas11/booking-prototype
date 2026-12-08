@@ -708,6 +708,11 @@ class Ui:
             return False
 
     @staticmethod
+    def note(text: str, icon: str = "") -> None:
+        """A quiet grey status line (empty states, "session is full"), not a coloured box."""
+        st.caption(f"{icon} {text}" if icon else text)
+
+    @staticmethod
     def flash(message: str, kind: str = "success") -> None:
         """Show a message after the next rerun."""
         st.session_state[_FLASH_KEY] = (kind, message)
@@ -775,7 +780,7 @@ class Ui:
         if isinstance(picked, tuple) and len(picked) == 2:
             st.caption(f"Selected range: {Ui.format_date(picked[0])} – {Ui.format_date(picked[1])}")
         if not isinstance(picked, tuple) or len(picked) != 2:
-            st.info("Choose both a start and an end date.")
+            Ui.note("Choose both a start and an end date.")
             return None
         return DateRange(picked[0], picked[1])
 

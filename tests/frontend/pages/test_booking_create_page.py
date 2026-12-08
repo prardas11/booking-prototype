@@ -64,7 +64,7 @@ api.close()
     app.date_input(key="create_date").set_value(future_weekday).run()
 
     assert not app.exception, [e.value for e in app.exception]
-    assert any("has booked times" in w.value for w in app.warning)
+    assert any("has booked times" in c.value for c in app.caption)
     assert "10:00" not in app.selectbox(key="create_start").options
 
 
@@ -145,7 +145,7 @@ def test_full_session_is_flagged_and_rejected_with_a_clear_message(
     app, _ = _session_app(app_db, tmp_path, monkeypatch, "STU000001")
 
     assert _shown_slot(app).endswith("Full")
-    assert any("This session is full" in w.value for w in app.warning)
+    assert any("This session is full" in c.value for c in app.caption)
 
     app.button(key="session_submit").click().run()
 

@@ -338,7 +338,7 @@ def test_manage_page_shows_empty_states(app_db, disk_db):
     ).run()
 
     assert not app.exception
-    messages = [item.value for item in app.info]
+    messages = [item.value for item in app.caption]
     assert "No active bookings." in messages
     assert messages.count("No bookings in this section.") == 2
 

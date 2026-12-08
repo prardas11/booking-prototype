@@ -54,7 +54,7 @@ class AnalyticsPage:
             "Active = Booked, Attended or No-show. No individual IDs are shown."
         )
         if s["total_bookings"] == 0:
-            st.info(
+            Ui.note(
                 "There are no bookings in this period. Choose another period above.",
                 icon=":material/info:",
             )
@@ -220,7 +220,7 @@ class AnalyticsPage:
             special = report.special_access
             if special.empty:
                 with AnalyticsPage._card("Special-access resources"):
-                    st.info(
+                    Ui.note(
                         "No department has a special-access list yet.", icon=":material/info:"
                     )
             else:
