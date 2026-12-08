@@ -16,7 +16,9 @@ _ANY = "Any"
 
 class BookingSearchPage:
     @staticmethod
-    def _results_table(bookings: list[Booking], user: User) -> pd.DataFrame:
+    def _results_table(
+        bookings: list[Booking], user: User, unavailable: set[int] | frozenset = frozenset()
+    ) -> pd.DataFrame:
         show_people = user.role != "Student"
         rows = []
         for booking in bookings:
@@ -27,7 +29,9 @@ class BookingSearchPage:
                 "Resource": booking.resource_name,
                 "Type": booking.resource_type,
                 "Kind": "Session place" if booking.slot_id else "Individual",
-                "Status": booking.status,
+                "Status": Ui.status_with_availability(
+                    booking.status, booking.booking_id in unavailable
+                ),
             }
             if show_people:
                 row["For"] = f"{booking.attendee_name} ({booking.attendee_id})"
@@ -48,7 +52,9 @@ class BookingSearchPage:
         )
 
     @staticmethod
-    def _render_bookings(bookings: list[Booking], user: User) -> None:
+    def _render_bookings(
+        bookings: list[Booking], user: User, unavailable: set[int] | frozenset = frozenset()
+    ) -> None:
         if not bookings:
             Ui.note("No bookings match these filters.", icon=":material/search_off:")
             return
@@ -58,7 +64,7 @@ class BookingSearchPage:
             ":material/touch_app: Click a booking to open it. "
             "Click a column heading to sort."
         )
-        table = BookingSearchPage._results_table(bookings, user)
+        table = BookingSearchPage._results_table(bookings, user, unavailable)
         styled = table.style.map(Ui.status_cell_style, subset=["Status"])
         event = st.dataframe(
             styled,
@@ -157,4 +163,5 @@ class BookingSearchPage:
             on_click=Ui.clear_booking_navigation_state,
         ):
             st.switch_page(st.session_state["_pages"]["create"])
-        BookingSearchPage._render_bookings(results, user)
+        unavailable = set(BookingViewModel(api).unavailable_alerts_by_booking(user))
+        BookingSearchPage._render_bookings(results, user, unavailable)

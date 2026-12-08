@@ -36,6 +36,8 @@ _STATUS_STYLES = {
     "Cancelled": ("#5B6573", "#ECEAE5"),
 }
 
+_UNAVAILABLE_SUFFIX = " · resource unavailable"
+
 _CSS = """
 <style>
 /* Top padding clears the fixed app header (60px). Locally it is empty and transparent,
@@ -460,8 +462,23 @@ class Ui:
         )
 
     @staticmethod
+    def status_with_availability(status: str, unavailable: bool) -> str:
+        """Plain-text status for tables and buttons, flagged when the resource is unavailable."""
+        return f"{status}{_UNAVAILABLE_SUFFIX}" if unavailable else status
+
+    @staticmethod
+    def unavailable_badge() -> str:
+        """Amber badge for a booking whose resource was closed or taken out of service."""
+        return (
+            '<span class="lrb-badge" style="color:#8A5A12;background:#F8ECD6">'
+            "Resource unavailable</span>"
+        )
+
+    @staticmethod
     def status_cell_style(status: str) -> str:
         """CSS for a status cell in a pandas Styler."""
+        if _UNAVAILABLE_SUFFIX in status:
+            status = "No-show"  # same amber as the "Resource unavailable" badge
         color, background = _STATUS_STYLES.get(status, ("#2B2630", "#EFECF1"))
         return f"color: {color}; background-color: {background}; font-weight: 600;"
 

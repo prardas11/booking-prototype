@@ -118,6 +118,12 @@ class BookingViewModel:
     def all_booking_alerts(self, user: User) -> list[BookingAlert]:
         return self.api.all_booking_alerts(user)
 
+    def unavailable_alerts_by_booking(self, user: User) -> dict[int, BookingAlert]:
+        """Booking ID -> alert, for the affected bookings this user may see."""
+        return {
+            alert.booking.booking_id: alert for alert in self.api.visible_booking_alerts(user)
+        }
+
     def switch_booking_resource(
         self, user: User, booking_id: int, suggestion: ResourceSuggestion
     ) -> Booking:

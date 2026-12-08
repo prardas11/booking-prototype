@@ -47,10 +47,12 @@ class BookingManagePage:
         return start, end
 
     @staticmethod
-    def _render_details(booking: Booking) -> None:
+    def _render_details(booking: Booking, unavailable_message: str | None = None) -> None:
         with st.container(border=True):
             col1, col2, col3 = st.columns(3)
             col1.markdown(f"**Booking #{booking.booking_id}**  \n{booking.status}")
+            if unavailable_message:
+                col1.html(Ui.unavailable_badge())
             col1.html(Ui.booking_code_badge(booking.booking_code))
             col2.markdown(
                 f"**{booking.resource_name}**  \n"
@@ -299,7 +301,9 @@ class BookingManagePage:
                     BookingManagePage._record_attendance(api, user, booking)
 
     @staticmethod
-    def _render_active_list(bookings: list[Booking], user: User) -> None:
+    def _render_active_list(
+        bookings: list[Booking], user: User, unavailable: set[int] | frozenset = frozenset()
+    ) -> None:
         _, find = st.columns([5, 1])
         if find.button(
             "Find bookings",
@@ -316,7 +320,8 @@ class BookingManagePage:
             row = st.columns([8, 1] if access.can_cancel else [1])
             if row[0].button(
                 f"{booking.resource_name} | {Ui.format_date(booking.booking_date)} | "
-                f"{Ui.format_time(booking.start_time)}–{Ui.format_time(booking.end_time)}",
+                f"{Ui.format_time(booking.start_time)}–{Ui.format_time(booking.end_time)}"
+                + (" | Resource unavailable" if booking.booking_id in unavailable else ""),
                 key=f"open_active_{booking.booking_id}",
                 help=(
                     "Click to modify this booking."
@@ -355,7 +360,13 @@ class BookingManagePage:
             key="back_to_booking_lists",
             on_click=BookingManagePage._clear_selection,
         )
-        BookingManagePage._render_details(booking)
+        alert = BookingViewModel(api).unavailable_alerts_by_booking(user).get(booking.booking_id)
+        BookingManagePage._render_details(booking, alert.message if alert else None)
+        if alert:
+            st.caption(
+                f":material/warning: {alert.message} Change the date or resource below, "
+                "or switch to a suggestion from the dashboard."
+            )
         if booking.slot_id:
             slot = BookingViewModel(api).session_slot(booking.slot_id)
             if slot is not None:
@@ -483,7 +494,11 @@ class BookingManagePage:
             key="manage_booking_tabs",
         )
         with tabs[0]:
-            BookingManagePage._render_active_list(categories["active"], user)
+            BookingManagePage._render_active_list(
+                categories["active"],
+                user,
+                set(BookingViewModel(api).unavailable_alerts_by_booking(user)),
+            )
         with tabs[1]:
             BookingManagePage._render_history_cards(
                 api, categories["cancelled"], user, allow_delete=True

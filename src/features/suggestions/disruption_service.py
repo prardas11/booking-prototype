@@ -66,6 +66,12 @@ class DisruptionService:
         now = now or datetime.now()
         return self._alerts(self.availability.fetch_attention(today=now.date()), now)
 
+    def visible_alerts(self, user: User, *, now: datetime | None = None) -> list[BookingAlert]:
+        """Every affected booking for Staff and the Manager; a user's own otherwise (BR-02)."""
+        if PermissionPolicy.can_read_all(user):
+            return self.all_alerts(user, now=now)
+        return self.my_alerts(user, now=now)
+
     def switch_resource(
         self, user: User, booking_id: int, suggestion: ResourceSuggestion
     ) -> Booking:
