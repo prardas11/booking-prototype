@@ -143,7 +143,7 @@ class HomePage:
             if upcoming:
                 HomePage._render_upcoming(user, upcoming)
             else:
-                st.info(
+                Ui.note(
                     "You have no upcoming bookings. Start one from New booking.",
                     icon=":material/event_available:",
                 )
@@ -189,7 +189,7 @@ class HomePage:
             Ui.section("Most booked resources")
             top = snap.top_resources
             if top.empty:
-                st.info("No bookings in this period.", icon=":material/info:")
+                Ui.note("No bookings in this period.", icon=":material/info:")
             else:
                 st.dataframe(
                     top,

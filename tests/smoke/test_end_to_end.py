@@ -290,6 +290,10 @@ def test_whole_app_boots_and_a_demo_user_reaches_the_dashboard(seeded_files, db_
 
     assert not app.exception, app.exception
     assert not [b for b in app.button if b.label == "Purge Database"]  # ENV is not "dev"
+    # The app opens on the landing page; its "Sign in" button leads to the sign-in form.
+    [to_sign_in] = [b for b in app.button if b.key == "lp_cta_sign_in"]
+    to_sign_in.click().run()
+    assert not app.exception, app.exception
     sign_in = [b for b in app.button if b.label == "Sign in to demo account STU000001"]
     assert sign_in, "demo sign-in button missing"
     sign_in[0].click().run()

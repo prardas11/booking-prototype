@@ -36,7 +36,7 @@ def test_student_search_renders_owned_results(app_db, users, future_weekday, dis
     ).run()
 
     assert not app.exception, [error.value for error in app.exception]
-    assert any("your own bookings" in item.value for item in app.info)
+    assert any("your own bookings" in item.value for item in app.caption)
     assert app.dataframe
 
 

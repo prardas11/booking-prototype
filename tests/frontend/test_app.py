@@ -14,14 +14,16 @@ from frontend.pages.sign_in_page import OIDC_ERROR_KEY, PENDING_KEY
 def test_student_navigation_excludes_manager_screens(app_db, users):
     pages = App._navigation_pages(app_db, users["student"])
     assert set(pages) == {
-        "home", "bookings", "search", "create", "sessions", "manage", "access_requests"
+        "home", "assistant", "bookings", "search", "create", "sessions", "manage",
+        "access_requests",
     }
 
 
 def test_staff_navigation_excludes_manager_screens(app_db, users):
     pages = App._navigation_pages(app_db, users["staff"])
     assert set(pages) == {
-        "home", "bookings", "search", "create", "sessions", "manage", "access_requests"
+        "home", "assistant", "bookings", "search", "create", "sessions", "manage",
+        "access_requests",
     }
 
 
@@ -29,6 +31,7 @@ def test_manager_navigation_is_read_only_with_analytics_and_reports(app_db, user
     pages = App._navigation_pages(app_db, users["manager"])
     assert set(pages) == {
         "home",
+        "assistant",
         "bookings",
         "search",
         "sessions",
@@ -268,23 +271,32 @@ def test_log_out_clears_auth_state_and_restarts(monkeypatch, oidc_logged_in):
     rerun.assert_called_once_with()
 
 
-def test_public_navigation_pages_create_sign_in_and_registration_pages(monkeypatch):
+def test_public_navigation_pages_create_landing_sign_in_and_registration_pages(monkeypatch):
     page_factory = Mock(side_effect=lambda render, **options: (render, options))
+    landing_render = Mock()
     sign_in_render = Mock()
     registration_render = Mock()
     monkeypatch.setattr(app_module.st, "Page", page_factory)
+    monkeypatch.setattr(app_module.LandingPage, "render", landing_render)
     monkeypatch.setattr(app_module.SignInPage, "render", sign_in_render)
     monkeypatch.setattr(app_module.RegistrationPage, "render", registration_render)
 
     pages = App._public_navigation_pages(object())
 
-    assert set(pages) == {"sign_in", "create_account"}
+    assert set(pages) == {"landing", "sign_in", "create_account"}
     assert [options["title"] for _, options in pages.values()] == [
+        "Welcome",
         "Sign in",
         "Create account",
     ]
+    assert [options.get("default", False) for _, options in pages.values()] == [
+        True,
+        False,
+        False,
+    ]
     for render, _options in pages.values():
         render()
+    landing_render.assert_called_once()
     sign_in_render.assert_called_once()
     registration_render.assert_called_once()
 
@@ -296,6 +308,7 @@ def test_navigation_page_callbacks_render_for_each_student_page(monkeypatch, app
     monkeypatch.setattr(app_module.st, "Page", page_factory)
     page_classes = (
         app_module.HomePage,
+        app_module.AssistantPage,
         app_module.BookingsPage,
         app_module.BookingSearchPage,
         app_module.BookingCreatePage,
@@ -346,39 +359,63 @@ def test_render_account_sidebar_uses_manager_labels_and_opens_selected_page(
 ):
     pages = {
         "home": object(),
+        "bookings": object(),
         "manage": object(),
         "access_requests": object(),
     }
-    clicked = []
-    switch_page = Mock()
-    sidebar = Mock()
-    sidebar.__enter__ = Mock(return_value=sidebar)
-    sidebar.__exit__ = Mock(return_value=False)
+    links = []
+    containers = []
+    groups = []
+    sidebar = MagicMock()
     monkeypatch.setattr(app_module.st, "sidebar", sidebar)
+    monkeypatch.setattr(app_module.st, "query_params", {})
 
-    def click_button(label, **options):
-        clicked.append((label, options))
-        return label == "Review access requests"
+    def container(key):
+        containers.append(key)
+        return MagicMock()
 
-    monkeypatch.setattr(app_module.st, "button", click_button)
-    monkeypatch.setattr(app_module.st, "switch_page", switch_page)
-    monkeypatch.setattr(app_module.st, "divider", Mock())
+    monkeypatch.setattr(app_module.st, "container", container)
+    monkeypatch.setattr(
+        app_module.st, "page_link", lambda page, **options: links.append((page, options))
+    )
+    monkeypatch.setattr(app_module.st, "button", Mock(return_value=False))
+    monkeypatch.setattr(app_module.st, "dataframe", Mock())
+    monkeypatch.setattr(app_module.st, "tabs", Mock())
     monkeypatch.setattr(app_module.st, "caption", Mock())
-    monkeypatch.setattr(app_module.Ui, "user_card", Mock())
+    monkeypatch.setattr(app_module.Ui, "sidebar_profile", Mock())
+    monkeypatch.setattr(app_module.Ui, "sidebar_group", groups.append)
     monkeypatch.setattr(app_module.Ui, "render_time_preference", Mock())
-    monkeypatch.setattr(app_module.Ui, "clear_booking_navigation_state", Mock())
 
     App.render_account_sidebar(users["manager"], pages, pages["home"])
 
-    assert [label for label, _ in clicked] == [
+    assert [options["label"] for _, options in links] == [
         "Dashboard",
+        "All bookings",
         "Booking details",
         "Review access requests",
-        "Log out",
     ]
-    assert clicked[0][1]["type"] == "primary"
-    assert clicked[1][1]["type"] == "tertiary"
-    switch_page.assert_called_once_with(pages["access_requests"])
+    assert [page for page, _ in links] == [
+        pages["home"], pages["bookings"], pages["manage"], pages["access_requests"]
+    ]
+    assert groups == ["Overview", "Bookings", "Access & insight"]
+    # The current page is marked active; every link carries the sidebar marker.
+    assert "nav_home_on" in containers and "nav_manage" in containers
+    assert all(options["query_params"] == {"nav": "1"} for _, options in links)
+    # Managers cannot create bookings, so there is no "New booking" action.
+    assert not any(key.startswith("navcta") for key in containers)
+
+
+def test_sidebar_link_resets_leftover_booking_state(monkeypatch):
+    params = {"nav": "1"}
+    clear = Mock()
+    monkeypatch.setattr(app_module.st, "query_params", params)
+    monkeypatch.setattr(app_module.Ui, "clear_booking_navigation_state", clear)
+
+    App._reset_after_sidebar_navigation()
+    App._reset_after_sidebar_navigation()  # app-driven switch_page: no marker, no reset
+
+    clear.assert_called_once_with()
+    assert params == {}
 
 
 def test_render_account_sidebar_logs_out_when_button_is_clicked(monkeypatch, users):

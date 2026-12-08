@@ -80,8 +80,3 @@ class RetentionPage:
                 "",
             ),
         ])
-        st.info(
-            "This page is read-only. A retention run is started by an administrator with "
-            "`python -m features.retention.retention_service`, because it deletes data.",
-            icon=":material/info:",
-        )

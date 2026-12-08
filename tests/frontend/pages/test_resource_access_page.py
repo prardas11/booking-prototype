@@ -54,7 +54,7 @@ api.close()
     assert "Confirm booking" not in [button.label for button in app.button]
     assert any(
         "unavailable" in message.value.lower()
-        for messages in (app.warning, app.info, app.error)
+        for messages in (app.warning, app.caption, app.error)
         for message in messages
     ) or any("Unavailable" in markdown.value for markdown in app.markdown)
 
@@ -143,5 +143,5 @@ def test_student_access_page_reports_no_requests_when_all_resources_are_availabl
     assert not app.exception, [error.value for error in app.exception]
     assert any(
         "access to all special-resource departments" in item.value
-        for item in app.info
+        for item in app.caption
     )

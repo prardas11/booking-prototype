@@ -260,7 +260,7 @@ class BookingManagePage:
         allow_delete: bool = False,
     ) -> None:
         if not bookings:
-            st.info("No bookings in this section.")
+            Ui.note("No bookings in this section.")
             return
         for booking in bookings:
             with st.container(border=True):
@@ -298,7 +298,7 @@ class BookingManagePage:
             st.switch_page(st.session_state["_pages"]["search"])
 
         if not bookings:
-            st.info("No active bookings.")
+            Ui.note("No active bookings.")
         for booking in bookings:
             access = AuthViewModel.booking_access_for(user, booking)
             row = st.columns([8, 1] if access.can_cancel else [1])
@@ -415,7 +415,7 @@ class BookingManagePage:
             if booking_id and st.button("Open booking", key="open_booking_lookup"):
                 booking = BookingViewModel(api).get_booking(user, int(booking_id))
                 if booking is None:
-                    st.warning(f"Booking {int(booking_id)} was not found.")
+                    Ui.note(f"Booking {int(booking_id)} was not found.")
                 else:
                     category = Ui.booking_category(booking)
                     tab = _TAB_LABELS[category]
@@ -449,7 +449,7 @@ class BookingManagePage:
         if selected_id is not None:
             booking = BookingViewModel(api).get_booking(user, int(selected_id))
             if booking is None:
-                st.warning("That booking was not found or is not available to your role.")
+                Ui.note("That booking was not found or is not available to your role.")
                 st.session_state.pop("selected_booking_id", None)
                 st.session_state.pop("selected_booking_mode", None)
                 return

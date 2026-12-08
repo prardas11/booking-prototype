@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="48" viewBox="0 0 240 48">
+<rect x="2" y="6" width="36" height="36" rx="8" fill="#0E7C6B"/>
+<path d="M11 15h8v18h-8zM21 15h8v8h-8z" fill="#fff"/><rect x="21" y="25" width="8" height="8" fill="#C8892B"/>
+<text x="48" y="22" font-family="Inter Tight, Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="-0.2" fill="#0F1E2E">Learning Resource</text>
+<text x="48" y="39" font-family="Segoe UI, sans-serif" font-size="11" letter-spacing="2.5" fill="#0E7C6B">BOOKING</text>
+</svg>

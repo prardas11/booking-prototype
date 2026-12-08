@@ -4,7 +4,6 @@ import re
 from datetime import date, datetime, timedelta
 from html import escape
 from pathlib import Path
-from urllib.parse import quote
 
 import streamlit as st
 
@@ -21,6 +20,7 @@ _CREATED_SORT = "Created on"
 ASSETS = Path(__file__).resolve().parent / "assets"
 LOGO = ASSETS / "logo.svg"
 ICON = ASSETS / "icon.svg"
+LOGO_LIGHT = ASSETS / "logo-light.svg"  # dark text, for white cards
 APP_NAME = "Learning Resource Booking"
 ROLE_LABELS = {
     "Student": "Student",
@@ -30,10 +30,10 @@ ROLE_LABELS = {
 
 # Status colours: text + tinted background, always shown with the status word.
 _STATUS_STYLES = {
-    "Booked": ("#552D62", "#F1EAF4"),
-    "Attended": ("#1F7A4D", "#E4F4EA"),
-    "No-show": ("#9A5B00", "#FDF0DC"),
-    "Cancelled": ("#665E6B", "#EFECF1"),
+    "Booked": ("#0A5F52", "#E2F0EC"),
+    "Attended": ("#2F5D1E", "#E7F0DF"),
+    "No-show": ("#8A5A12", "#F8ECD6"),
+    "Cancelled": ("#5B6573", "#ECEAE5"),
 }
 
 _CSS = """
@@ -60,12 +60,6 @@ _CSS = """
 footer {visibility: hidden;}
 h1, h2, h3 {letter-spacing: -0.01em;}
 [data-testid="stSidebar"] {border-right: 1px solid #E4DCE8;}
-[data-testid="stSidebar"] [class*="st-key-sidebar_"] {margin-bottom: -0.7rem;}
-[data-testid="stSidebar"] [class*="st-key-sidebar_"] button {justify-content: flex-start;
-  padding: .45rem .8rem; min-height: 2.3rem; border-radius: 8px;}
-[data-testid="stSidebar"] [class*="st-key-sidebar_"] button[kind="tertiary"]:hover {background: #F4F0F6;}
-[data-testid="stSidebar"] [class*="st-key-sidebar_"] button > div {width: 100%; justify-content: flex-start;}
-[data-testid="stSidebar"] [class*="st-key-sidebar_"] button > div > span {gap: .55rem;}
 
 .lrb-header {display:flex; gap:1rem; align-items:center; margin-bottom: 1.5rem;
   padding: 1.25rem 1.5rem; border-radius: 16px; border: 1px solid #E4DCE8;
@@ -116,28 +110,6 @@ h1, h2, h3 {letter-spacing: -0.01em;}
 .lrb-date .d {font-size:1.2rem; font-weight:700;}
 .lrb-date .m {font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em;}
 
-.lrb-auth-hero {position: relative; overflow: hidden; padding: 2.5rem 2.5rem 2rem;
-  min-height: 560px; display: flex; flex-direction: column;}
-.lrb-auth-hero::before, .lrb-auth-hero::after {content: ""; position: absolute; border-radius: 50%;
-  pointer-events: none;}
-.lrb-auth-hero::before {width: 420px; height: 420px; right: -160px; top: -170px;
-  background: radial-gradient(circle, rgba(255,255,255,.14) 0%, rgba(255,255,255,0) 70%);}
-.lrb-auth-hero::after {width: 320px; height: 320px; left: -140px; bottom: -150px;
-  background: radial-gradient(circle, rgba(255,255,255,.10) 0%, rgba(255,255,255,0) 70%);}
-.lrb-auth-hero > * {position: relative;}
-.lrb-auth-hero .lrb-chip {align-self: flex-start;}
-.lrb-auth-hero h1 {font-size: 2.1rem; line-height: 1.15; margin-bottom: .6rem;}
-.lrb-auth-hero p {max-width: 34rem; line-height: 1.55;}
-.lrb-features {display:grid; gap:1.1rem; margin-top:1.75rem; margin-bottom:1.6rem;}
-.lrb-feature {display:flex; gap:.9rem; align-items:flex-start;}
-.lrb-feature-icon {flex:0 0 38px; height:38px; border-radius:10px; background:rgba(255,255,255,.12);
-  border: 1px solid rgba(255,255,255,.18); display:flex; align-items:center; justify-content:center;}
-.lrb-feature-title {color:#fff; font-weight:700; font-size:.98rem; line-height:1.3;}
-.lrb-feature-text {color: rgba(255,255,255,.78); font-size:.88rem; line-height:1.45; margin-top:.15rem;}
-.lrb-trust {margin-top: auto; padding-top: 1.5rem; display:flex; flex-wrap: wrap; gap: .5rem 1.25rem;
-  border-top: 1px solid rgba(255,255,255,.16); color: rgba(255,255,255,.85); font-size: .8rem;
-  font-weight: 600;}
-.lrb-trust-item {display:inline-flex; align-items:center; gap:.35rem;}
 
 .st-key-auth_card {background: #fff; border-radius: 16px !important; padding: 1.5rem 1.6rem 1.25rem !important;
   box-shadow: 0 12px 32px rgba(59, 31, 69, .10), 0 2px 6px rgba(59, 31, 69, .05);}
@@ -163,49 +135,273 @@ h1, h2, h3 {letter-spacing: -0.01em;}
 </style>
 """
 
-def _svg(body: str, size: int = 18, color: str = "#fff", stroke: float = 2) -> str:
-    """A line icon as an <i> element painted with a data-URI SVG (st.html strips inline SVG)."""
-    svg = (
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" '
-        f'viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="{stroke}" '
-        f'stroke-linecap="round" stroke-linejoin="round">{body}</svg>'
-    )
-    uri = "data:image/svg+xml;charset=utf-8," + quote(svg)
-    return (
-        f'<i aria-hidden="true" style="display:inline-block;width:{size}px;height:{size}px;'
-        f"background:url('{uri}') center/contain no-repeat;flex:0 0 auto\"></i>"
-    )
+# "Ink & Paper" theme (navy frame, paper canvas, teal actions, amber accents) and the
+# grouped sidebar. Fonts and base colours live in .streamlit/config.toml [theme].
+_THEME_CSS = """
+<style>
+/* ---------- seamless reruns ----------
+   Streamlit dims ("stale") the old page while a click reruns the script, and fades
+   new elements in. Keep everything fully visible and still, so clicks feel instant. */
+[data-stale="true"], .stale-element, [data-stale="true"] * {opacity: 1 !important;
+  filter: none !important; transition: none !important;}
+.element-container, [data-testid="stElementContainer"], [data-testid="stVerticalBlock"] > div {
+  animation: none !important; transition: opacity 0s !important;}
+[data-testid="stStatusWidget"], [data-testid="stSkeleton"] {visibility: hidden !important;}
 
+.stApp, .stApp button, .stApp input, .stApp textarea {
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-feature-settings: "ss03", "cv05"; -webkit-font-smoothing: antialiased;}
+.stApp p, .stApp li {letter-spacing: -0.006em; line-height: 1.6;}
+[data-testid="stIconMaterial"], .lrb-msym {font-family: "Material Symbols Rounded" !important;}
 
-_ICON_CALENDAR = _svg(
-    '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'
-    '<path d="m9 16 2 2 4-4"/>'
-)
-_ICON_SHIELD = _svg('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>')
-_ICON_USERS = _svg(
-    '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>'
-    '<path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>'
-)
-_ICON_CHART = _svg('<path d="M3 3v18h18"/><path d="M7 16v-4M12 16V8M17 16v-7"/>')
-_ICON_CHECK = _svg('<path d="M20 6 9 17l-5-5"/>', size=14, color="#ffffff", stroke=2.5)
+/* Headings: tight grotesk, semibold, negative tracking (product-site style). */
+h1, h2, h3, .lrb-title, .lrb-auth-title, .lrb-hero h1, .lrb-kpi-value, .lrb-tile-title,
+.lrb-section, .lrbx-name {font-family: "Inter Tight", "Inter", "Segoe UI", sans-serif !important;
+  font-weight: 650 !important; letter-spacing: -0.015em;}
+.lrb-title {font-size: 2.1rem !important; line-height: 1.15 !important;}
+.lrb-hero h1 {font-size: 2.2rem !important; line-height: 1.15 !important;}
+.lrb-auth-title {font-size: 1.9rem !important;}
+.lrb-kpi-value {font-size: 2rem !important; line-height: 1.1 !important; font-weight: 700 !important;
+  font-variant-numeric: tabular-nums;}
+.lrb-tile-title {font-size: 1.1rem !important;}
+.lrb-section {font-size: 1.15rem !important; margin-top: 1.4rem !important;}
+.lrbx-name {font-size: 1rem !important; line-height: 1.2 !important;}
 
-_FEATURES = [
-    (_ICON_CALENDAR, "Book in seconds",
-     "Study rooms, computer labs, equipment, support sessions and group spaces."),
-    (_ICON_SHIELD, "No double bookings",
-     "Only free times are offered, and every booking is re-checked before it is saved."),
-    (_ICON_USERS, "Built for every role",
-     "Students, staff and the Learning Resources team each see what they need."),
-    (_ICON_CHART, "Insight for planning",
-     "Utilisation, peak times and pressure weeks, with privacy-safe exports."),
-]
-_TRUST_POINTS = ("Role-based access", "Privacy-safe reporting", "Live availability")
+/* Labels: small, medium-tracked capitals. */
+.lrb-eyebrow, .lrb-kpi-label, [data-testid="stMetricLabel"] p, .lrb-chip {
+  font-family: "Inter", sans-serif; font-weight: 600; letter-spacing: .08em !important;
+  font-size: .7rem !important; text-transform: uppercase;}
+.stApp label p {font-weight: 600; letter-spacing: .01em;}
+code, .lrb-code-value {font-family: "JetBrains Mono", ui-monospace, Consolas, monospace !important;}
+
+/* ---------- canvas & layout ---------- */
+.stApp {background:
+  radial-gradient(1200px 400px at 100% -10%, rgba(14,124,107,.06), transparent 60%),
+  #F6F4EF;}
+.block-container {max-width: 1180px; padding-top: 4.25rem;}
+[data-testid="stHeader"] {background: rgba(246,244,239,.85); backdrop-filter: blur(8px);
+  border-bottom: 1px solid #E2DDD2;}
+
+/* Cards: flat paper sheets with a hairline edge, no purple glow. */
+.stMainBlockContainer [data-testid="stVerticalBlock"][overflow="visible"] {background: #FFFFFF;
+  border-radius: 10px; box-shadow: 0 1px 0 rgba(15,30,46,.04);}
+[data-testid="stVerticalBlockBorderWrapper"] {border-color: #E2DDD2 !important;}
+
+/* ---------- sidebar: ink rail ---------- */
+[data-testid="stSidebar"] {border-right: none; box-shadow: 4px 0 24px rgba(15,30,46,.12);}
+[data-testid="stSidebar"] hr {border-color: #24384D;}
+[data-testid="stSidebar"] .stCaption, [data-testid="stSidebar"] small {color: #8696A7 !important;}
+.lrb-user {background: #17293D; border-color: #24384D;}
+.lrb-user-name {color: #fff;}
+.lrb-user-meta {color: #93A3B4;}
+.lrb-avatar {background: #C8892B; color: #0F1E2E;}
+
+/* ---------- page header: editorial, no boxed gradient ---------- */
+.lrb-header {background: transparent; border: none; box-shadow: none; padding: .25rem 0 1.1rem;
+  border-bottom: 1px solid #E2DDD2; border-radius: 0; margin-bottom: 1.6rem;}
+.lrb-header-icon {flex-basis: 46px; height: 46px; border-radius: 10px; background: #0F1E2E;
+  color: #7FD8C6; box-shadow: none;}
+.lrb-eyebrow {color: #0E7C6B; letter-spacing: .14em;}
+.lrb-title {color: #0F1E2E; font-size: 2.05rem;}
+.lrb-subtitle {color: #5B6573;}
+
+/* ---------- hero bands ---------- */
+.lrb-hero {background-color: #0F1E2E;
+  background-image:
+    linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px),
+    linear-gradient(120deg, #0F1E2E 0%, #17293D 70%, #12403A 100%);
+  background-size: 28px 28px, 28px 28px, 100% 100%;
+  border-radius: 12px; box-shadow: 0 18px 40px rgba(15,30,46,.18);
+  border-top: 3px solid #C8892B;}
+.lrb-hero p {color: rgba(226,233,240,.85);}
+.lrb-chip {background: rgba(200,137,43,.16); border-color: rgba(200,137,43,.5); color: #F2CE92;
+  letter-spacing: .04em;}
+
+/* ---------- tiles, KPIs, metrics ---------- */
+.lrb-tile-icon {background: #E2F0EC; color: #0A5F52; border-radius: 8px;}
+.lrb-tile.primary .lrb-tile-icon {background: #0F1E2E; color: #7FD8C6;}
+.lrb-tile-title {color: #0F1E2E;}
+.lrb-tile-text, .lrb-kpi-hint, .lrb-kpi-label {color: #5B6573;}
+.lrb-kpi {border-color: #E2DDD2; border-radius: 10px; border-top: 3px solid #0E7C6B;
+  box-shadow: none;}
+.lrb-kpi:nth-child(2) {border-top-color: #C8892B;}
+.lrb-kpi:nth-child(3) {border-top-color: #0F1E2E;}
+.lrb-kpi-value {color: #0F1E2E; font-size: 1.9rem;}
+[data-testid="stMetric"] {background: #FFFFFF; border: 1px solid #E2DDD2; border-radius: 10px;
+  border-left: 3px solid #0E7C6B;}
+[data-testid="stMetricLabel"] p {color: #5B6573;}
+[data-testid="stMetricValue"] {color: #0F1E2E; font-family: "Inter Tight", "Inter", sans-serif; font-weight: 700;}
+
+/* ---------- tabs, dates, codes, sections ---------- */
+.stMainBlockContainer [data-baseweb="tab-list"] {border-bottom-color: #E2DDD2;}
+.stMainBlockContainer [data-baseweb="tab"][aria-selected="true"] {background: transparent;
+  color: #0A5F52;}
+.stMainBlockContainer [data-baseweb="tab-highlight"] {background-color: #0E7C6B;}
+.lrb-date {background: #0F1E2E; color: #fff; border-radius: 8px;}
+.lrb-date .m {color: #F2CE92;}
+.lrb-code {background: #0F1E2E; border-left: 4px solid #C8892B; border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(15,30,46,.18);}
+.lrb-section {color: #0F1E2E; padding-left: .7rem; border-left: 3px solid #C8892B;}
+
+/* ---------- auth ---------- */
+.st-key-auth_card {border-radius: 12px !important;
+  box-shadow: 0 20px 44px rgba(15,30,46,.10), 0 2px 6px rgba(15,30,46,.05);}
+.lrb-auth-title {color: #0F1E2E;}
+
+/* ---------- buttons & inputs ---------- */
+.stMainBlockContainer button[kind="primary"], [data-testid="stFormSubmitButton"] button[kind="primaryFormSubmit"] {
+  background: #0E7C6B; border-color: #0E7C6B; font-weight: 600;}
+.stMainBlockContainer button[kind="primary"]:hover {background: #0A5F52; border-color: #0A5F52;}
+.stMainBlockContainer button[kind="secondary"] {background: #FFFFFF;}
+[data-baseweb="input"]:focus-within, [data-baseweb="select"] > div:focus-within {
+  box-shadow: 0 0 0 3px rgba(14,124,107,.15);}
+
+/* ---------- tables & chat ---------- */
+.stMainBlockContainer table thead th {background: #EFEBE3; color: #0F1E2E; font-weight: 600;}
+[data-testid="stChatMessage"] {background: #FFFFFF; border: 1px solid #E2DDD2; border-radius: 10px;}
+[data-testid="stChatMessageAvatarAssistant"] {background: #0F1E2E; color: #7FD8C6;}
+[data-testid="stChatMessageAvatarUser"] {background: #C8892B; color: #0F1E2E;}
+
+/* ---------- grouped sidebar ---------- */
+[data-testid="stSidebarUserContent"] {padding-top: .5rem;}
+.lrbx-profile {display:flex; align-items:center; gap:.75rem; padding:.85rem .9rem;
+  border-radius:12px; background:linear-gradient(135deg,#17293D 0%,#12403A 140%);
+  border:1px solid #24384D; margin-bottom:.9rem;}
+.lrbx-avatar {flex:0 0 42px; height:42px; border-radius:11px; background:#C8892B; color:#0F1E2E;
+  display:flex; align-items:center; justify-content:center; font-weight:800; font-size:1rem;
+  font-family:"Inter Tight", "Inter", sans-serif; font-size:.95rem; font-weight:700;}
+.lrbx-name {color:#fff; font-weight:600; font-size:.95rem; line-height:1.2;}
+.lrbx-role {display:inline-block; margin-top:.3rem; font-size:.66rem; font-weight:700;
+  letter-spacing:.08em; text-transform:uppercase; color:#7FD8C6; background:rgba(63,191,168,.14);
+  border:1px solid rgba(63,191,168,.3); border-radius:999px; padding:.05rem .5rem;}
+.lrbx-meta {color:#8696A7; font-size:.72rem; margin-top:.25rem;}
+.lrbx-group {font-size:.66rem; font-weight:700; letter-spacing:.16em; text-transform:uppercase;
+  color:#6F8193; margin:1.05rem 0 .35rem .35rem; display:flex; align-items:center; gap:.5rem;}
+.lrbx-group::after {content:""; flex:1; height:1px; background:#24384D;}
+
+/* primary action */
+[class*="st-key-navcta"] a {background:#0E7C6B !important; justify-content:center !important;
+  min-height:2.7rem; border-radius:10px !important; box-shadow:0 6px 16px rgba(14,124,107,.35);
+  transition: background .12s ease;}
+[class*="st-key-navcta"] a:hover {background:#11937F !important;}
+[class*="st-key-navcta"] a *, [class*="st-key-navcta"] a p {color:#fff !important; font-weight:600 !important;}
+.st-key-navcta_on a {outline:2px solid #F2CE92; outline-offset:1px;}
+
+/* group links (page links: one script run per click) */
+[data-testid="stSidebar"] [class*="st-key-nav_"] {margin-bottom:-0.95rem;}
+[data-testid="stSidebar"] [class*="st-key-nav_"] a {padding:.45rem .7rem; min-height:2.2rem;
+  border-radius:8px; background:transparent; gap:.65rem; transition: background .12s ease;}
+[data-testid="stSidebar"] [class*="st-key-nav_"] a p, [data-testid="stSidebar"] [class*="st-key-nav_"] a span
+  {color:#C5CFD9; font-weight:500;}
+[data-testid="stSidebar"] [class*="st-key-nav_"] a:hover {background:#17293D;}
+[data-testid="stSidebar"] [class*="st-key-nav_"] a:hover p {color:#fff;}
+[data-testid="stSidebar"] [class*="_on"][class*="st-key-nav_"] a {background:#F6F4EF !important;
+  box-shadow:0 2px 0 #C8892B;}
+[data-testid="stSidebar"] [class*="_on"][class*="st-key-nav_"] a p {color:#0F1E2E !important;
+  font-weight:650 !important;}
+[data-testid="stSidebar"] [class*="_on"][class*="st-key-nav_"] a [data-testid="stIconMaterial"]
+  {color:#0E7C6B !important;}
+
+.st-key-navwarm {position:absolute !important; width:1px !important; height:1px !important;
+  overflow:hidden !important; opacity:0 !important; pointer-events:none; margin:0 !important;}
+
+/* footer */
+.st-key-navfoot {margin-top:1.2rem; padding-top:.9rem; border-top:1px solid #24384D;}
+.st-key-navfoot [data-testid="stSelectbox"] label {display:none;}
+.st-key-navlogout button {background:transparent !important; border:1px solid #24384D !important;
+  color:#C5CFD9 !important;}
+.st-key-navlogout button:hover {border-color:#C8892B !important; color:#F2CE92 !important;}
+.lrbx-note {color:#6F8193; font-size:.7rem; text-align:center; margin-top:.6rem;}
+/* ---------- landing ---------- */
+.block-container:has(.st-key-landing) {padding-top: 4.4rem; padding-bottom: 1rem;}
+.stMainBlockContainer .st-key-landing, .stMainBlockContainer .st-key-auth_shell,
+.stMainBlockContainer .st-key-auth_shell_wide {background: transparent !important; box-shadow: none !important;}
+.st-key-lp_nav {gap: .4rem;}
+.st-key-lp_nav button {min-height: 2.4rem; padding: 0 1rem; font-weight: 600;}
+.lp-hero {padding: .5rem 0 0;}
+.lp-eyebrow {display: inline-flex; align-items: center; gap: .45rem; padding: .3rem .7rem;
+  border-radius: 999px; background: #E2F0EC; color: #0A5F52; font-size: .74rem; font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase;}
+.lp-hero h1 {font-family: "Inter Tight", "Inter", sans-serif; font-size: clamp(2.1rem, 3.4vw, 3rem);
+  line-height: 1.04; letter-spacing: -.035em; font-weight: 700; color: #0F1E2E;
+  margin: 1rem 0 .9rem; padding: 0;}
+.lp-hero h1 em {font-style: normal; color: #0E7C6B;}
+.lp-hero p {font-size: 1.06rem; line-height: 1.6; color: #4A5563; max-width: 33rem; margin: 0;}
+.st-key-lp_cta {gap: .6rem; margin-top: .35rem;}
+.st-key-lp_cta button {min-height: 2.9rem; padding: 0 1.3rem; font-weight: 600; font-size: .98rem;}
+.lp-proof {display: flex; align-items: center; gap: .4rem; color: #5B6573; font-size: .85rem;}
+.lp-proof .lrb-msym {font-size: 17px; color: #0E7C6B;}
+
+.lp-preview {background: #FFFFFF; border: 1px solid #E2DDD2; border-radius: 16px; overflow: hidden;
+  box-shadow: 0 30px 60px -20px rgba(15,30,46,.25), 0 2px 6px rgba(15,30,46,.06);
+  transform: rotate(-1deg);}
+.lp-preview-head {display: flex; justify-content: space-between; align-items: center;
+  padding: .85rem 1.2rem; background: #0F1E2E; color: #DCE3EA; font-size: .85rem; font-weight: 600;}
+.lp-live {display: inline-flex; align-items: center; gap: .4rem; color: #7FD8C6; font-size: .75rem;
+  text-transform: uppercase; letter-spacing: .08em;}
+.lp-live i {width: 7px; height: 7px; border-radius: 50%; background: #3FBFA8;
+  box-shadow: 0 0 0 4px rgba(63,191,168,.18);}
+.lp-row {display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+  padding: .8rem 1.2rem; border-bottom: 1px solid #EFEBE3;}
+.lp-res {font-weight: 600; color: #0F1E2E; font-size: .9rem;}
+.lp-kind {color: #8A93A0; font-size: .75rem; margin-top: .1rem;}
+.lp-slots {display: flex; gap: .3rem; flex-wrap: wrap; justify-content: flex-end;}
+.lp-slot {font-family: "JetBrains Mono", ui-monospace, monospace; font-size: .72rem; font-weight: 600;
+  padding: .28rem .45rem; border-radius: 6px; border: 1px solid #BFE0D8; color: #0A5F52;
+  background: #F2F9F7;}
+.lp-slot.busy {border-color: #E7E2D8; color: #A8ADB4; text-decoration: line-through;
+  background: repeating-linear-gradient(135deg, #F6F4EF 0 4px, #EFEBE3 4px 8px);}
+.lp-slot.picked {background: #0E7C6B; border-color: #0E7C6B; color: #fff;}
+.lp-ticket {display: flex; align-items: center; gap: .75rem; margin: .9rem 1.2rem 1.1rem;
+  padding: .75rem .9rem; border-radius: 10px; background: #F6F4EF; border-left: 4px solid #C8892B;}
+.lp-ticket .lrb-msym {font-size: 24px; color: #0E7C6B;}
+.lp-ticket-title {font-weight: 700; color: #0F1E2E; font-size: .88rem;}
+.lp-ticket-text {color: #5B6573; font-size: .78rem;}
+.lp-code {margin-left: auto; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: .72rem;
+  font-weight: 700; color: #0F1E2E; background: #fff; border: 1px solid #E2DDD2; border-radius: 6px;
+  padding: .25rem .45rem;}
+
+.lp-features {display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .9rem;
+  margin-top: 1.2rem;}
+.lp-feature {background: rgba(255,255,255,.7); border: 1px solid #E2DDD2; border-radius: 12px;
+  padding: 1rem 1.05rem;}
+.lp-feature .lrb-msym {font-size: 22px; color: #0E7C6B; display: block; margin-bottom: .45rem;}
+.lp-feature-title {font-weight: 700; color: #0F1E2E; font-size: .93rem;}
+.lp-feature-text {color: #5B6573; font-size: .82rem; line-height: 1.45; margin-top: .2rem;}
+.lp-foot {text-align: center; color: #8A93A0; font-size: .76rem; padding-top: .25rem;}
+@media (max-width: 900px) {
+  .lp-features {grid-template-columns: repeat(2, minmax(0, 1fr));}
+  .lp-preview {transform: none;}
+}
+@media (max-width: 640px) {
+  .st-key-lp_nav {display: none;}
+  .lp-eyebrow {font-size: .66rem; letter-spacing: .04em;}
+}
+@media (max-width: 520px) {
+  .lp-features {grid-template-columns: 1fr;}
+  .lp-row {flex-direction: column; align-items: flex-start;}
+  .lp-slots {justify-content: flex-start;}
+}
+
+/* ---------- sign-in / registration: one centred card ---------- */
+.st-key-auth_shell, .st-key-auth_shell_wide {width: 100%; max-width: 440px; margin: 0 auto;}
+.st-key-auth_shell_wide {max-width: 540px;}
+.block-container:has(.st-key-auth_shell), .block-container:has(.st-key-auth_shell_wide) {
+  padding-top: 3.9rem; padding-bottom: 1.5rem;}
+.st-key-auth_shell, .st-key-auth_shell_wide {gap: .5rem;}
+.st-key-auth_card [data-testid="stForm"] [data-testid="stVerticalBlock"] {gap: .7rem;}
+.st-key-auth_back button {color: #5B6573; padding-left: 0; font-weight: 600;}
+.st-key-auth_back button:hover {color: #0E7C6B;}
+</style>
+"""
+
 
 
 class Ui:
     @staticmethod
     def inject_styles() -> None:
-        st.html(_CSS)
+        st.html(_CSS + _THEME_CSS)
 
     @staticmethod
     def hide_sidebar() -> None:
@@ -221,27 +417,6 @@ class Ui:
             '<div class="lrb-hero">'
             + (f'<span class="lrb-chip">{escape(chip)}</span>' if chip else "")
             + f"<h1>{escape(title)}</h1><p>{escape(text)}</p></div>"
-        )
-
-    @staticmethod
-    def product_panel(title: str, text: str) -> None:
-        """The branded product panel shown beside the sign-in and registration forms."""
-        features = "".join(
-            f'<div class="lrb-feature"><div class="lrb-feature-icon">{icon}</div>'
-            f'<div><div class="lrb-feature-title">{escape(name)}</div>'
-            f'<div class="lrb-feature-text">{escape(body)}</div></div></div>'
-            for icon, name, body in _FEATURES
-        )
-        trust = "".join(
-            f'<span class="lrb-trust-item">{_ICON_CHECK}{escape(point)}</span>'
-            for point in _TRUST_POINTS
-        )
-        st.html(
-            '<div class="lrb-hero lrb-auth-hero">'
-            '<span class="lrb-chip">University of Warwick · learning resources</span>'
-            f"<h1>{escape(title)}</h1><p>{escape(text)}</p>"
-            f'<div class="lrb-features">{features}</div>'
-            f'<div class="lrb-trust">{trust}</div></div>'
         )
 
     @staticmethod
@@ -298,6 +473,22 @@ class Ui:
     @staticmethod
     def initials(name: str) -> str:
         return "".join(part[0] for part in name.split()[:2]).upper() or "?"
+
+    @staticmethod
+    def sidebar_profile(user) -> None:
+        """Profile card at the top of the sidebar: initials, name, ID, role tag."""
+        st.html(
+            '<div class="lrbx-profile">'
+            f'<div class="lrbx-avatar">{escape(Ui.initials(user.display_name))}</div>'
+            f'<div><div class="lrbx-name">{escape(user.display_name)}</div>'
+            f'<div class="lrbx-meta">{escape(user.institutional_id)} · {escape(user.department)}</div>'
+            f'<span class="lrbx-role">{escape(ROLE_LABELS.get(user.role, user.role))}</span>'
+            "</div></div>"
+        )
+
+    @staticmethod
+    def sidebar_group(title: str) -> None:
+        st.html(f'<div class="lrbx-group">{escape(title)}</div>')
 
     @staticmethod
     def user_card(user) -> None:
@@ -517,6 +708,11 @@ class Ui:
             return False
 
     @staticmethod
+    def note(text: str, icon: str = "") -> None:
+        """A quiet grey status line (empty states, "session is full"), not a coloured box."""
+        st.caption(f"{icon} {text}" if icon else text)
+
+    @staticmethod
     def flash(message: str, kind: str = "success") -> None:
         """Show a message after the next rerun."""
         st.session_state[_FLASH_KEY] = (kind, message)
@@ -584,7 +780,7 @@ class Ui:
         if isinstance(picked, tuple) and len(picked) == 2:
             st.caption(f"Selected range: {Ui.format_date(picked[0])} – {Ui.format_date(picked[1])}")
         if not isinstance(picked, tuple) or len(picked) != 2:
-            st.info("Choose both a start and an end date.")
+            Ui.note("Choose both a start and an end date.")
             return None
         return DateRange(picked[0], picked[1])
 

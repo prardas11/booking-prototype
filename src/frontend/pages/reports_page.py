@@ -91,7 +91,7 @@ class ReportsPage:
                 head, button = st.columns([3, 1], vertical_alignment="center")
                 head.markdown(f"{_ICONS[name]} **{_TITLES[name]}**")
                 if table.empty:
-                    st.info("No data for this period.", icon=":material/info:")
+                    Ui.note("No data for this period.", icon=":material/info:")
                     continue
                 button.download_button(
                     "CSV",
