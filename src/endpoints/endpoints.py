@@ -341,6 +341,10 @@ class Endpoints:
     def all_booking_alerts(self, user: User) -> list[BookingAlert]:
         return self._disruption.all_alerts(user)
 
+    def visible_booking_alerts(self, user: User) -> list[BookingAlert]:
+        """Affected bookings this user may see: all for Staff/Manager, own for students."""
+        return self._disruption.visible_alerts(user)
+
     def switch_booking_resource(
         self, user: User, booking_id: int, suggestion: ResourceSuggestion
     ) -> Booking:
