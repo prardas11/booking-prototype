@@ -121,6 +121,18 @@ class BookingManagePage:
             return
         changes = BookingUpdate(reason=reason)
         if reschedulable:
+            moved = (resource.resource_id, booking_date.isoformat()) != (
+                booking.resource_id, booking.booking_date
+            )
+            closure = BookingViewModel(api).closure_reason(resource.resource_id, booking_date)
+            if moved and closure is not None:
+                st.error(
+                    f"{resource.name} is closed on {Ui.format_date(booking_date)}"
+                    + (f" ({closure})" if closure else "")
+                    + ". Choose another date or resource.",
+                    icon=":material/event_busy:",
+                )
+                return
             changes = BookingUpdate(
                 resource_id=resource.resource_id,
                 booking_date=booking_date,

@@ -23,7 +23,7 @@ def test_staff_navigation_excludes_manager_screens(app_db, users):
     pages = App._navigation_pages(app_db, users["staff"])
     assert set(pages) == {
         "home", "assistant", "bookings", "search", "create", "sessions", "manage",
-        "access_requests",
+        "access_requests", "availability",
     }
 
 
@@ -340,6 +340,7 @@ def test_navigation_omits_access_page_when_user_has_no_access_capabilities(
         can_view_analytics=False,
         can_export=False,
         can_view_retention=False,
+        can_manage_availability=False,
     )
     monkeypatch.setattr(
         app_module.AuthViewModel, "access_for", Mock(return_value=access)

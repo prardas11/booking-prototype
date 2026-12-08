@@ -14,6 +14,7 @@ from frontend.pages.booking_search_page import BookingSearchPage
 from frontend.pages.home_page import HomePage
 from frontend.pages.landing_page import LandingPage
 from frontend.pages.reports_page import ReportsPage
+from frontend.pages.resource_availability_page import ResourceAvailabilityPage
 from frontend.pages.registration_page import RegistrationPage
 from frontend.pages.sign_in_page import OIDC_ERROR_KEY, PENDING_KEY, SignInPage
 from frontend.pages.retention_page import RetentionPage
@@ -44,6 +45,7 @@ _SIDEBAR_GROUPS = (
     )),
     ("Access & insight", (
         ("access_requests", "Request access", ":material/lock_open:"),
+        ("availability", "Resource availability", ":material/event_busy:"),
         ("analytics", "Analytics", ":material/insights:"),
         ("reports", "Reports", ":material/description:"),
         ("retention", "Data retention", ":material/inventory_2:"),
@@ -378,6 +380,13 @@ class App:
             icon=":material/edit_calendar:",
             url_path="booking-details" if user.role == "Manager" else "manage-booking",
         )
+        if access.can_manage_availability:
+            pages["availability"] = st.Page(
+                lambda: ResourceAvailabilityPage.render(api, user),
+                title="Resource availability",
+                icon=":material/event_busy:",
+                url_path="resource-availability",
+            )
         if access.can_view_analytics:
             pages["analytics"] = st.Page(
                 lambda: AnalyticsPage.render(api, user),

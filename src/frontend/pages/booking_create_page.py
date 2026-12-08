@@ -449,6 +449,18 @@ class BookingCreatePage:
                 st.caption(f"Joining a timetabled session? Choose **{_SESSION}** above.")
 
             busy = BookingViewModel(api).busy_intervals(resource.resource_id, booking_date)
+            closure = BookingViewModel(api).closure_reason(resource.resource_id, booking_date)
+            if closure is not None:
+                # Staff closed it that day: offer no times rather than refuse at Confirm.
+                st.error(
+                    f"{resource.name} is closed on {Ui.format_date(booking_date)}"
+                    + (f" ({closure})" if closure else "")
+                    + ". Choose another date or resource.",
+                    icon=":material/event_busy:",
+                )
+                with summary_col:
+                    BookingCreatePage._render_summary(resource, booking_date, busy)
+                return
             BookingCreatePage._render_availability(
                 api, user, resource.resource_id, busy, resource.name, booking_date
             )

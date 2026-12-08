@@ -248,3 +248,43 @@ def make_slot(
     ).lastrowid
     connection.commit()
     return slot_id
+
+
+def add_resource(
+    connection,
+    resource_id: int,
+    name: str,
+    resource_type: str,
+    capacity: int,
+    *,
+    weekend_open: int = 1,
+    open_time: str = "08:00",
+    close_time: str = "20:00",
+) -> int:
+    """Insert an extra resource (in its own location) and return its resource_id."""
+    connection.execute(
+        "INSERT INTO locations (location_id, location_name, location_type) VALUES (?, ?, 'Room')",
+        (resource_id, f"Building {resource_id}"),
+    )
+    connection.execute(
+        """
+        INSERT INTO resources (
+            resource_id, location_id, resource_type_id, department_id, name, capacity,
+            weekend_open, open_time, close_time
+        )
+        VALUES (?, ?, (SELECT resource_type_id FROM resource_type WHERE resource_type_name = ?),
+                1, ?, ?, ?, ?, ?)
+        """,
+        (resource_id, resource_id, resource_type, name, capacity, weekend_open, open_time, close_time),
+    )
+    connection.commit()
+    return resource_id
+
+
+def close_resource(connection, resource_id: int | None, day: date, reason: str = "Maintenance") -> None:
+    """Record a closure for one resource (or every resource when resource_id is None)."""
+    connection.execute(
+        "INSERT INTO resource_closure (closure_date, resource_id, reason) VALUES (?, ?, ?)",
+        (day.isoformat(), resource_id, reason),
+    )
+    connection.commit()

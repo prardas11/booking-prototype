@@ -150,3 +150,41 @@ def test_full_session_is_flagged_and_rejected_with_a_clear_message(
     app.button(key="session_submit").click().run()
 
     assert any("That session is full" in e.value for e in app.error)
+
+
+def test_closed_day_shows_the_closure_and_offers_no_times(
+    app_db, users, future_weekday, tmp_path, monkeypatch
+):
+    """A resource Staff closed that day: say so, rather than refuse at Confirm booking."""
+    import sqlite3
+
+    from streamlit.testing.v1 import AppTest
+
+    import config
+    from conftest import close_resource
+
+    close_resource(app_db, 1, future_weekday, "Maintenance")
+    db_path = tmp_path / "closed.db"
+    with sqlite3.connect(db_path) as disk_connection:
+        app_db.backup(disk_connection)
+    monkeypatch.setattr(config, "DB_PATH", db_path)
+    app_code = f"""
+from pathlib import Path
+from endpoints.endpoints import Endpoints
+from features.auth.auth_service import AuthService
+from frontend.pages.booking_create_page import BookingCreatePage
+api = Endpoints(Path({str(db_path)!r}))
+user = AuthService(api._connection).find_user("STU000001")
+BookingCreatePage.render(api, user)
+api.close()
+"""
+    app = AppTest.from_string(app_code, default_timeout=20).run()
+    resource_box = app.selectbox(key="create_resource")
+    index = next(i for i, label in enumerate(resource_box.options) if label.startswith("Study Room 1"))
+    resource_box.select_index(index).run()
+    app.date_input(key="create_date").set_value(future_weekday).run()
+
+    assert not app.exception, [e.value for e in app.exception]
+    assert any("is closed on" in e.value and "(Maintenance)" in e.value for e in app.error)
+    assert "create_start" not in [box.key for box in app.selectbox]
+    assert "Confirm booking" not in [button.label for button in app.button]
