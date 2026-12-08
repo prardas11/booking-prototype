@@ -12,6 +12,7 @@ from frontend.pages.booking_create_page import BookingCreatePage
 from frontend.pages.booking_manage_page import BookingManagePage
 from frontend.pages.booking_search_page import BookingSearchPage
 from frontend.pages.home_page import HomePage
+from frontend.pages.landing_page import LandingPage
 from frontend.pages.reports_page import ReportsPage
 from frontend.pages.registration_page import RegistrationPage
 from frontend.pages.sign_in_page import OIDC_ERROR_KEY, PENDING_KEY, SignInPage
@@ -218,12 +219,18 @@ class App:
     @staticmethod
     def _public_navigation_pages(api) -> dict[str, object]:
         pages: dict[str, object] = {}
+        pages["landing"] = st.Page(
+            lambda: LandingPage.render(pages),
+            title="Welcome",
+            icon=":material/home:",
+            url_path="welcome",
+            default=True,
+        )
         pages["sign_in"] = st.Page(
             lambda: SignInPage.render(api, pages, App._sign_in),
             title="Sign in",
             icon=":material/login:",
             url_path="sign-in",
-            default=True,
         )
         pages["create_account"] = st.Page(
             lambda: RegistrationPage.render(api, pages, App._sign_in),

@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 import streamlit as st
 
-from frontend.ui import APP_NAME, LOGO_LIGHT, Ui
+from frontend.ui import LOGO_LIGHT, Ui
 from models.user import User
 from frontend.viewmodels.auth_view_model import AuthViewModel
 
@@ -94,23 +94,24 @@ class SignInPage:
         st.caption(caption)
 
     @staticmethod
+    def render_back_link(pages: dict[str, object]) -> None:
+        """"Back to home" above the auth card, when the app has a landing page."""
+        landing = pages.get("landing")
+        if landing is not None and st.button(
+            "Back to home", key="auth_back", type="tertiary", icon=":material/arrow_back:"
+        ):
+            st.switch_page(landing)
+
+    @staticmethod
     def render(
         api,
         pages: dict[str, object],
         on_sign_in: Callable[[User], None],
     ) -> None:
-        # Top-aligned: centring re-centres the product panel whenever the form column
-        # grows (e.g. opening Demo accounts), which made the panel slide down the page.
-        left, right = st.columns([1.15, 1], gap="large", vertical_alignment="top")
-        with left:
-            Ui.product_panel(
-                APP_NAME,
-                "One place to find and book the spaces, equipment and support sessions "
-                "students and staff need, with live availability and clear reporting.",
-            )
-        with right:
+        with st.container(key="auth_shell"):
+            SignInPage.render_back_link(pages)
             with st.container(border=True, key="auth_card"):
-                st.image(str(LOGO_LIGHT), width=220)
+                st.image(str(LOGO_LIGHT), width=170)
                 pending = st.session_state.get(PENDING_KEY)
                 if pending is not None:
                     SignInPage.render_code_step(api, pending, on_sign_in)
@@ -157,7 +158,6 @@ class SignInPage:
                 )
             if AuthViewModel.mock_login_enabled():
                 SignInPage._render_mock_login(api, on_sign_in)
-            st.caption(":material/lock: Prototype: demo accounts use synthetic data only.")
 
     @staticmethod
     def _render_mock_login(api, on_sign_in: Callable[[User], None]) -> None:

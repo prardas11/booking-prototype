@@ -271,23 +271,32 @@ def test_log_out_clears_auth_state_and_restarts(monkeypatch, oidc_logged_in):
     rerun.assert_called_once_with()
 
 
-def test_public_navigation_pages_create_sign_in_and_registration_pages(monkeypatch):
+def test_public_navigation_pages_create_landing_sign_in_and_registration_pages(monkeypatch):
     page_factory = Mock(side_effect=lambda render, **options: (render, options))
+    landing_render = Mock()
     sign_in_render = Mock()
     registration_render = Mock()
     monkeypatch.setattr(app_module.st, "Page", page_factory)
+    monkeypatch.setattr(app_module.LandingPage, "render", landing_render)
     monkeypatch.setattr(app_module.SignInPage, "render", sign_in_render)
     monkeypatch.setattr(app_module.RegistrationPage, "render", registration_render)
 
     pages = App._public_navigation_pages(object())
 
-    assert set(pages) == {"sign_in", "create_account"}
+    assert set(pages) == {"landing", "sign_in", "create_account"}
     assert [options["title"] for _, options in pages.values()] == [
+        "Welcome",
         "Sign in",
         "Create account",
     ]
+    assert [options.get("default", False) for _, options in pages.values()] == [
+        True,
+        False,
+        False,
+    ]
     for render, _options in pages.values():
         render()
+    landing_render.assert_called_once()
     sign_in_render.assert_called_once()
     registration_render.assert_called_once()
 

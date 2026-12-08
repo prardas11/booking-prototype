@@ -4,7 +4,6 @@ import re
 from datetime import date, datetime, timedelta
 from html import escape
 from pathlib import Path
-from urllib.parse import quote
 
 import streamlit as st
 
@@ -111,28 +110,6 @@ h1, h2, h3 {letter-spacing: -0.01em;}
 .lrb-date .d {font-size:1.2rem; font-weight:700;}
 .lrb-date .m {font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em;}
 
-.lrb-auth-hero {position: relative; overflow: hidden; padding: 2.5rem 2.5rem 2rem;
-  min-height: 560px; display: flex; flex-direction: column;}
-.lrb-auth-hero::before, .lrb-auth-hero::after {content: ""; position: absolute; border-radius: 50%;
-  pointer-events: none;}
-.lrb-auth-hero::before {width: 420px; height: 420px; right: -160px; top: -170px;
-  background: radial-gradient(circle, rgba(255,255,255,.14) 0%, rgba(255,255,255,0) 70%);}
-.lrb-auth-hero::after {width: 320px; height: 320px; left: -140px; bottom: -150px;
-  background: radial-gradient(circle, rgba(255,255,255,.10) 0%, rgba(255,255,255,0) 70%);}
-.lrb-auth-hero > * {position: relative;}
-.lrb-auth-hero .lrb-chip {align-self: flex-start;}
-.lrb-auth-hero h1 {font-size: 2.1rem; line-height: 1.15; margin-bottom: .6rem;}
-.lrb-auth-hero p {max-width: 34rem; line-height: 1.55;}
-.lrb-features {display:grid; gap:1.1rem; margin-top:1.75rem; margin-bottom:1.6rem;}
-.lrb-feature {display:flex; gap:.9rem; align-items:flex-start;}
-.lrb-feature-icon {flex:0 0 38px; height:38px; border-radius:10px; background:rgba(255,255,255,.12);
-  border: 1px solid rgba(255,255,255,.18); display:flex; align-items:center; justify-content:center;}
-.lrb-feature-title {color:#fff; font-weight:700; font-size:.98rem; line-height:1.3;}
-.lrb-feature-text {color: rgba(255,255,255,.78); font-size:.88rem; line-height:1.45; margin-top:.15rem;}
-.lrb-trust {margin-top: auto; padding-top: 1.5rem; display:flex; flex-wrap: wrap; gap: .5rem 1.25rem;
-  border-top: 1px solid rgba(255,255,255,.16); color: rgba(255,255,255,.85); font-size: .8rem;
-  font-weight: 600;}
-.lrb-trust-item {display:inline-flex; align-items:center; gap:.35rem;}
 
 .st-key-auth_card {background: #fff; border-radius: 16px !important; padding: 1.5rem 1.6rem 1.25rem !important;
   box-shadow: 0 12px 32px rgba(59, 31, 69, .10), 0 2px 6px rgba(59, 31, 69, .05);}
@@ -240,8 +217,6 @@ code, .lrb-code-value {font-family: "JetBrains Mono", ui-monospace, Consolas, mo
 .lrb-hero p {color: rgba(226,233,240,.85);}
 .lrb-chip {background: rgba(200,137,43,.16); border-color: rgba(200,137,43,.5); color: #F2CE92;
   letter-spacing: .04em;}
-.lrb-feature-icon {background: rgba(63,191,168,.14); border-color: rgba(63,191,168,.3); color: #7FD8C6;}
-.lrb-trust {border-top-color: rgba(255,255,255,.12);}
 
 /* ---------- tiles, KPIs, metrics ---------- */
 .lrb-tile-icon {background: #E2F0EC; color: #0A5F52; border-radius: 8px;}
@@ -338,46 +313,89 @@ code, .lrb-code-value {font-family: "JetBrains Mono", ui-monospace, Consolas, mo
   color:#C5CFD9 !important;}
 .st-key-navlogout button:hover {border-color:#C8892B !important; color:#F2CE92 !important;}
 .lrbx-note {color:#6F8193; font-size:.7rem; text-align:center; margin-top:.6rem;}
+/* ---------- landing ---------- */
+.block-container:has(.st-key-landing) {padding-top: 4.4rem; padding-bottom: 1rem;}
+.stMainBlockContainer .st-key-landing, .stMainBlockContainer .st-key-auth_shell,
+.stMainBlockContainer .st-key-auth_shell_wide {background: transparent !important; box-shadow: none !important;}
+.st-key-lp_nav {gap: .4rem;}
+.st-key-lp_nav button {min-height: 2.4rem; padding: 0 1rem; font-weight: 600;}
+.lp-hero {padding: .5rem 0 0;}
+.lp-eyebrow {display: inline-flex; align-items: center; gap: .45rem; padding: .3rem .7rem;
+  border-radius: 999px; background: #E2F0EC; color: #0A5F52; font-size: .74rem; font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase;}
+.lp-hero h1 {font-family: "Inter Tight", "Inter", sans-serif; font-size: clamp(2.1rem, 3.4vw, 3rem);
+  line-height: 1.04; letter-spacing: -.035em; font-weight: 700; color: #0F1E2E;
+  margin: 1rem 0 .9rem; padding: 0;}
+.lp-hero h1 em {font-style: normal; color: #0E7C6B;}
+.lp-hero p {font-size: 1.06rem; line-height: 1.6; color: #4A5563; max-width: 33rem; margin: 0;}
+.st-key-lp_cta {gap: .6rem; margin-top: .35rem;}
+.st-key-lp_cta button {min-height: 2.9rem; padding: 0 1.3rem; font-weight: 600; font-size: .98rem;}
+.lp-proof {display: flex; align-items: center; gap: .4rem; color: #5B6573; font-size: .85rem;}
+.lp-proof .lrb-msym {font-size: 17px; color: #0E7C6B;}
+
+.lp-preview {background: #FFFFFF; border: 1px solid #E2DDD2; border-radius: 16px; overflow: hidden;
+  box-shadow: 0 30px 60px -20px rgba(15,30,46,.25), 0 2px 6px rgba(15,30,46,.06);
+  transform: rotate(-1deg);}
+.lp-preview-head {display: flex; justify-content: space-between; align-items: center;
+  padding: .85rem 1.2rem; background: #0F1E2E; color: #DCE3EA; font-size: .85rem; font-weight: 600;}
+.lp-live {display: inline-flex; align-items: center; gap: .4rem; color: #7FD8C6; font-size: .75rem;
+  text-transform: uppercase; letter-spacing: .08em;}
+.lp-live i {width: 7px; height: 7px; border-radius: 50%; background: #3FBFA8;
+  box-shadow: 0 0 0 4px rgba(63,191,168,.18);}
+.lp-row {display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+  padding: .8rem 1.2rem; border-bottom: 1px solid #EFEBE3;}
+.lp-res {font-weight: 600; color: #0F1E2E; font-size: .9rem;}
+.lp-kind {color: #8A93A0; font-size: .75rem; margin-top: .1rem;}
+.lp-slots {display: flex; gap: .3rem; flex-wrap: wrap; justify-content: flex-end;}
+.lp-slot {font-family: "JetBrains Mono", ui-monospace, monospace; font-size: .72rem; font-weight: 600;
+  padding: .28rem .45rem; border-radius: 6px; border: 1px solid #BFE0D8; color: #0A5F52;
+  background: #F2F9F7;}
+.lp-slot.busy {border-color: #E7E2D8; color: #A8ADB4; text-decoration: line-through;
+  background: repeating-linear-gradient(135deg, #F6F4EF 0 4px, #EFEBE3 4px 8px);}
+.lp-slot.picked {background: #0E7C6B; border-color: #0E7C6B; color: #fff;}
+.lp-ticket {display: flex; align-items: center; gap: .75rem; margin: .9rem 1.2rem 1.1rem;
+  padding: .75rem .9rem; border-radius: 10px; background: #F6F4EF; border-left: 4px solid #C8892B;}
+.lp-ticket .lrb-msym {font-size: 24px; color: #0E7C6B;}
+.lp-ticket-title {font-weight: 700; color: #0F1E2E; font-size: .88rem;}
+.lp-ticket-text {color: #5B6573; font-size: .78rem;}
+.lp-code {margin-left: auto; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: .72rem;
+  font-weight: 700; color: #0F1E2E; background: #fff; border: 1px solid #E2DDD2; border-radius: 6px;
+  padding: .25rem .45rem;}
+
+.lp-features {display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .9rem;
+  margin-top: 1.2rem;}
+.lp-feature {background: rgba(255,255,255,.7); border: 1px solid #E2DDD2; border-radius: 12px;
+  padding: 1rem 1.05rem;}
+.lp-feature .lrb-msym {font-size: 22px; color: #0E7C6B; display: block; margin-bottom: .45rem;}
+.lp-feature-title {font-weight: 700; color: #0F1E2E; font-size: .93rem;}
+.lp-feature-text {color: #5B6573; font-size: .82rem; line-height: 1.45; margin-top: .2rem;}
+.lp-foot {text-align: center; color: #8A93A0; font-size: .76rem; padding-top: .25rem;}
+@media (max-width: 900px) {
+  .lp-features {grid-template-columns: repeat(2, minmax(0, 1fr));}
+  .lp-preview {transform: none;}
+}
+@media (max-width: 640px) {
+  .st-key-lp_nav {display: none;}
+  .lp-eyebrow {font-size: .66rem; letter-spacing: .04em;}
+}
+@media (max-width: 520px) {
+  .lp-features {grid-template-columns: 1fr;}
+  .lp-row {flex-direction: column; align-items: flex-start;}
+  .lp-slots {justify-content: flex-start;}
+}
+
+/* ---------- sign-in / registration: one centred card ---------- */
+.st-key-auth_shell, .st-key-auth_shell_wide {width: 100%; max-width: 440px; margin: 0 auto;}
+.st-key-auth_shell_wide {max-width: 540px;}
+.block-container:has(.st-key-auth_shell), .block-container:has(.st-key-auth_shell_wide) {
+  padding-top: 3.9rem; padding-bottom: 1.5rem;}
+.st-key-auth_shell, .st-key-auth_shell_wide {gap: .5rem;}
+.st-key-auth_card [data-testid="stForm"] [data-testid="stVerticalBlock"] {gap: .7rem;}
+.st-key-auth_back button {color: #5B6573; padding-left: 0; font-weight: 600;}
+.st-key-auth_back button:hover {color: #0E7C6B;}
 </style>
 """
 
-def _svg(body: str, size: int = 18, color: str = "#fff", stroke: float = 2) -> str:
-    """A line icon as an <i> element painted with a data-URI SVG (st.html strips inline SVG)."""
-    svg = (
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" '
-        f'viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="{stroke}" '
-        f'stroke-linecap="round" stroke-linejoin="round">{body}</svg>'
-    )
-    uri = "data:image/svg+xml;charset=utf-8," + quote(svg)
-    return (
-        f'<i aria-hidden="true" style="display:inline-block;width:{size}px;height:{size}px;'
-        f"background:url('{uri}') center/contain no-repeat;flex:0 0 auto\"></i>"
-    )
-
-
-_ICON_CALENDAR = _svg(
-    '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'
-    '<path d="m9 16 2 2 4-4"/>'
-)
-_ICON_SHIELD = _svg('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>')
-_ICON_USERS = _svg(
-    '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>'
-    '<path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>'
-)
-_ICON_CHART = _svg('<path d="M3 3v18h18"/><path d="M7 16v-4M12 16V8M17 16v-7"/>')
-_ICON_CHECK = _svg('<path d="M20 6 9 17l-5-5"/>', size=14, color="#ffffff", stroke=2.5)
-
-_FEATURES = [
-    (_ICON_CALENDAR, "Book in seconds",
-     "Study rooms, computer labs, equipment, support sessions and group spaces."),
-    (_ICON_SHIELD, "No double bookings",
-     "Only free times are offered, and every booking is re-checked before it is saved."),
-    (_ICON_USERS, "Built for every role",
-     "Students, staff and the Learning Resources team each see what they need."),
-    (_ICON_CHART, "Insight for planning",
-     "Utilisation, peak times and pressure weeks, with privacy-safe exports."),
-]
-_TRUST_POINTS = ("Role-based access", "Privacy-safe reporting", "Live availability")
 
 
 class Ui:
@@ -399,27 +417,6 @@ class Ui:
             '<div class="lrb-hero">'
             + (f'<span class="lrb-chip">{escape(chip)}</span>' if chip else "")
             + f"<h1>{escape(title)}</h1><p>{escape(text)}</p></div>"
-        )
-
-    @staticmethod
-    def product_panel(title: str, text: str) -> None:
-        """The branded product panel shown beside the sign-in and registration forms."""
-        features = "".join(
-            f'<div class="lrb-feature"><div class="lrb-feature-icon">{icon}</div>'
-            f'<div><div class="lrb-feature-title">{escape(name)}</div>'
-            f'<div class="lrb-feature-text">{escape(body)}</div></div></div>'
-            for icon, name, body in _FEATURES
-        )
-        trust = "".join(
-            f'<span class="lrb-trust-item">{_ICON_CHECK}{escape(point)}</span>'
-            for point in _TRUST_POINTS
-        )
-        st.html(
-            '<div class="lrb-hero lrb-auth-hero">'
-            '<span class="lrb-chip">University of Warwick · learning resources</span>'
-            f"<h1>{escape(title)}</h1><p>{escape(text)}</p>"
-            f'<div class="lrb-features">{features}</div>'
-            f'<div class="lrb-trust">{trust}</div></div>'
         )
 
     @staticmethod
